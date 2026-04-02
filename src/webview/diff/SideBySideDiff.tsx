@@ -10,7 +10,7 @@ import { ConnectorStrip, forwardWheel, syncByLines } from './connectors';
 import { changeDecorations, flashExtension, flashRange, insertionDecorations } from './decorations';
 import type { DiffViewProps, FileDiffHandle } from './FileDiff';
 import { expandFoldIn, type Fold, foldExtension } from './folds';
-import { kindGutterClasses, lineNumberGutter } from './gutters';
+import { followedGutter, kindGutterClasses, lineNumberGutter } from './gutters';
 import { counterpartLine, layoutPanes, otherSide, type PaneLayout, type Side } from './layout';
 import {
   blockPlace,
@@ -19,12 +19,14 @@ import {
   diffBlocks,
   type EndingChange,
   endingChanges,
+  type FollowedLines,
   type Hunk,
   hunkActionLines,
   hunksOf,
   type Insertion,
   inlineLines,
   insertionLine,
+  keptLines,
   kindSpans,
   type LineKind,
   lineKinds,
@@ -39,6 +41,7 @@ import {
   centerStop,
   goToChange,
   type NavigationState,
+  scrollToLines,
   stopPositions,
   type Target,
 } from './navigation';
@@ -137,7 +140,12 @@ export const SideBySideDiff = forwardRef<FileDiffHandle, DiffViewProps>(function
     const kinds = lineKinds(layouts, data.result.alignment, endings, lineCounts);
     const blocks = diffBlocks(layouts, data.result.alignment, endings, lineCounts);
     const regions = collapseUnchanged
-      ? sideBySideFolds(data.result.alignment, changed, lineCounts, contextLines)
+      ? sideBySideFolds(
+          data.result.alignment,
+          keptLines(changed, data.followedLines),
+          lineCounts,
+          contextLines,
+        )
       : [];
 
     const places = stagingKind
@@ -172,6 +180,7 @@ export const SideBySideDiff = forwardRef<FileDiffHandle, DiffViewProps>(function
         insertions: aligned ? [] : insertionsOn(side, blocks),
         redraw,
         folds: regions.map((region, id) => ({ id, ...region[side] })),
+        followed: followedSet(data.followedLines, side),
         parent: parents[side],
         jump,
         expand,
@@ -224,7 +233,7 @@ export const SideBySideDiff = forwardRef<FileDiffHandle, DiffViewProps>(function
     const frame = scrolls
       ? requestAnimationFrame(() => {
           if (previous?.path === data.path) views.after.scrollDOM.scrollTop = previous.top;
-          else if (fill)
+          else if (fill && !showFollowed(created, data.followedLines))
             goToChange(
               created.navigation,
               created.targets,
@@ -279,6 +288,33 @@ export const SideBySideDiff = forwardRef<FileDiffHandle, DiffViewProps>(function
     </div>
   );
 });
+
+/** The lines of one side that a line history follows (0-based). */
+function followedSet(followed: FollowedLines, side: Side): Set<number> {
+  const range = followed?.[side];
+  const lines = new Set<number>();
+  if (range) for (let line = range.start; line < range.end; line++) lines.add(line);
+  return lines;
+}
+
+/** Scrolls to the lines a line history follows. False when there are none. */
+function showFollowed(panes: Panes, followed: FollowedLines): boolean {
+  const { before, after } = followed ?? {};
+  if (after && after.end > after.start) {
+    scrollToLines(panes.views.after, after.start, after.end - 1);
+    return true;
+  }
+  if (before && before.end > before.start) {
+    // Without padding, only the new side scrolls.
+    if (panes.aligned) scrollToLines(panes.views.before, before.start, before.end - 1);
+    else {
+      const from = panes.newSideLine(before.start);
+      scrollToLines(panes.views.after, from, Math.max(from, panes.newSideLine(before.end - 1)));
+    }
+    return true;
+  }
+  return false;
+}
 
 /** See `FileDiffHandle.showLine`. */
 /** The element a boxed diff scrolls in (its new side), when it's taller than the box. */
@@ -412,6 +448,8 @@ interface ViewOptions {
   /** Tells the strip between the sides to draw again. */
   redraw: Extension;
   folds: Fold[];
+  /** The lines a line history follows (0-based), marked with a bar. */
+  followed: ReadonlySet<number>;
   parent: HTMLElement;
   jump: (side: Side, from: number, to: number) => void;
   expand: (id: number) => void;
@@ -430,6 +468,7 @@ function createView({
   insertions,
   redraw,
   folds,
+  followed,
   parent,
   jump,
   expand,
@@ -450,9 +489,15 @@ function createView({
         // The old side's line numbers are after its text, next to the new side's, with » before
         // them. In a scrolling pane the old side has no scrollbar (see forwardWheel); its marks
         // go in an empty gutter before the text.
+        // The bar next to followed lines is next to the text on both sides.
         side === 'before'
-          ? [scrolls ? overviewGutter : [], staging?.gutter ?? [], lineNumberGutter('after')]
-          : [lineNumberGutter('before'), staging?.gutter ?? []],
+          ? [
+              scrolls ? overviewGutter : [],
+              staging?.gutter ?? [],
+              followedGutter(followed, 'after'),
+              lineNumberGutter('after'),
+            ]
+          : [lineNumberGutter('before'), staging?.gutter ?? [], followedGutter(followed, 'before')],
         staging?.listener ?? [],
         kindGutterClasses(layout.doc, kinds, insertions),
         redraw,

@@ -26,6 +26,7 @@ export async function compareWithRevision(
   revisionPath: string,
   label: string,
   placement?: ListPlacement,
+  followedLines?: DiffInput['followedLines'],
 ): Promise<void> {
   const before = await fileAtRevision(deps.git, file.root, revision, revisionPath);
   const beforeLabel = before === undefined ? `${label} (file not there)` : label;
@@ -42,6 +43,7 @@ export async function compareWithRevision(
       languageId: document.languageId,
       before: { label: beforeLabel, text: before ?? '' },
       after: { label: afterLabel, text: document.getText() },
+      ...(followedLines && { followedLines }),
     };
   };
 

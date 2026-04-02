@@ -549,6 +549,15 @@ body {
   background: color-mix(in srgb, var(--diff-moved) 12%, transparent);
 }
 
+/* A bar next to the lines a line history follows. */
+.cm-diff-followed-gutter {
+  width: 3px;
+}
+
+.cm-diff-followed-gutter .cm-gutterElement.cm-diff-followed {
+  background: var(--vscode-focusBorder);
+}
+
 /* A hidden block of unchanged code. */
 .cm-diff-fold {
   display: flex;

@@ -1,7 +1,7 @@
 // Line-level views of a diff: which lines changed, which unchanged blocks to collapse, and the
 // inline layout (one column). No DOM code, so it can be tested on its own.
 import { Text } from '@codemirror/state';
-import type { DiffViewData, DiffViewSettings } from '../../protocol/messages';
+import type { DiffViewData, DiffViewSettings, LineRange } from '../../protocol/messages';
 import { counterpartLine, otherSide, type PaneLayout, type PaneRange, type Side } from './layout';
 
 const SIDES = ['before', 'after'] as const;
@@ -236,11 +236,7 @@ export function insertionMark(
   };
 }
 
-/** Lines [start, end) (0-based). When empty, `start` is where lines would go: before that line. */
-export interface LineRange {
-  start: number;
-  end: number;
-}
+export type { LineRange };
 
 /**
  * A changed block, for the shapes that connect its two sides: its lines on each side (an empty
@@ -514,21 +510,69 @@ export function inlineLines(
   return lines;
 }
 
-/** Blocks to hide in the inline view: runs of unchanged lines (0-based inline lines, inclusive). */
-export function inlineFolds(lines: readonly InlineLine[], context: number): LineSpan[] {
+/**
+ * Blocks to hide in the inline view: runs of unchanged lines (0-based inline lines, inclusive).
+ * Lines in `kept` aren't hidden.
+ */
+export function inlineFolds(
+  lines: readonly InlineLine[],
+  context: number,
+  kept: ReadonlySet<number> = new Set(),
+): LineSpan[] {
   const spans: LineSpan[] = [];
+  const foldable = (index: number) => lines[index]?.kind === 'context' && !kept.has(index);
   let index = 0;
   while (index < lines.length) {
-    if (lines[index]?.kind !== 'context') {
+    if (!foldable(index)) {
       index++;
       continue;
     }
     const start = index;
-    while (index < lines.length && lines[index]?.kind === 'context') index++;
+    while (index < lines.length && foldable(index)) index++;
     const span = foldSpan(index - start, start === 0, index === lines.length, context);
     if (span) spans.push({ from: start + span[0], to: start + span[1] - 1 });
   }
   return spans;
+}
+
+/** The lines a line history follows, on each side (see `DiffInput.followedLines`). */
+export type FollowedLines = DiffViewData['followedLines'];
+
+/** True when line `line` (0-based) of `side` is one a line history follows. */
+export function isFollowed(followed: FollowedLines, side: Side, line: number): boolean {
+  const range = followed?.[side];
+  return range !== undefined && range.start <= line && line < range.end;
+}
+
+/** `changed` with the followed lines added, for folding: neither is hidden as unchanged code. */
+export function keptLines(
+  changed: Record<Side, Set<number>>,
+  followed: FollowedLines,
+): Record<Side, Set<number>> {
+  if (!followed) return changed;
+  const kept = { before: new Set(changed.before), after: new Set(changed.after) };
+  for (const side of SIDES) {
+    const range = followed[side];
+    if (range) for (let line = range.start; line < range.end; line++) kept[side].add(line);
+  }
+  return kept;
+}
+
+/** The inline lines (0-based) that show followed lines. */
+export function followedInlineLines(
+  lines: readonly InlineLine[],
+  followed: FollowedLines,
+): Set<number> {
+  const result = new Set<number>();
+  if (!followed) return result;
+  for (const [index, line] of lines.entries()) {
+    const shown =
+      line.kind === 'removed'
+        ? isFollowed(followed, 'before', line.before as number)
+        : isFollowed(followed, 'after', line.after as number);
+    if (shown) result.add(index);
+  }
+  return result;
 }
 
 /** The inline view's text, and how positions on each side map into it. */

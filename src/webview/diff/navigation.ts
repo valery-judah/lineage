@@ -56,6 +56,22 @@ export function centerPosition(view: EditorView, position: number): void {
 }
 
 /**
+ * Scrolls `view` to its lines `from` to `to` (0-based, inclusive): to the middle when they fit,
+ * else with the first of them near the top.
+ */
+export function scrollToLines(view: EditorView, from: number, to: number): void {
+  const doc = view.state.doc;
+  const start = (line: number) => doc.line(Math.max(1, Math.min(line + 1, doc.lines))).from;
+  const top = view.lineBlockAt(start(from)).top;
+  const bottom = view.lineBlockAt(start(to)).bottom;
+  const room = view.scrollDOM.clientHeight;
+  const margin = 2 * view.defaultLineHeight;
+  view.scrollDOM.scrollTop =
+    view.documentPadding.top +
+    (bottom - top + 2 * margin <= room ? (top + bottom - room) / 2 : top - margin);
+}
+
+/**
  * Scrolls `scroller` so the next (1), previous (-1), first, or last change is in the middle.
  * Returns false when there's no change in that direction.
  */

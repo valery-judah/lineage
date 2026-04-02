@@ -7,6 +7,7 @@ import {
   diffBlocks,
   endingChanges,
   foldSpan,
+  followedInlineLines,
   highlightPieces,
   hunkActionLines,
   hunksOf,
@@ -14,6 +15,7 @@ import {
   inlineFolds,
   inlineLines,
   insertionLine,
+  keptLines,
   kindSpans,
   lineKinds,
   lineTerminators,
@@ -162,6 +164,19 @@ describe('sideBySideFolds', () => {
       sideBySideFolds(pairs(5), { before: set(), after: set() }, { before: 5, after: 5 }, 3),
     ).toEqual([{ before: { from: 0, to: 4 }, after: { from: 0, to: 4 } }]);
   });
+
+  it('keeps the lines a line history follows, with context around them', () => {
+    const changed = { before: set(15), after: set(15) };
+    const kept = keptLines(changed, { before: { start: 5, end: 7 }, after: { start: 5, end: 7 } });
+    expect(kept.after).toEqual(set(15, 5, 6));
+    // `changed` itself stays as it was: it also decides which lines are colored.
+    expect(changed.after).toEqual(set(15));
+    expect(sideBySideFolds(pairs(20), kept, { before: 20, after: 20 }, 1)).toEqual([
+      { before: { from: 0, to: 3 }, after: { from: 0, to: 3 } },
+      { before: { from: 8, to: 13 }, after: { from: 8, to: 13 } },
+      { before: { from: 17, to: 19 }, after: { from: 17, to: 19 } },
+    ]);
+  });
 });
 
 describe('inlineLines', () => {
@@ -224,6 +239,30 @@ describe('inlineFolds', () => {
     expect(inlineFolds(lines, 2)).toEqual([
       { from: 0, to: 3 },
       { from: 9, to: 14 },
+    ]);
+  });
+
+  it('keeps the lines a line history follows', () => {
+    const lines = [
+      ...Array.from({ length: 8 }, (_, i) => ({ kind: 'context' as const, before: i, after: i })),
+      { kind: 'removed' as const, before: 8 },
+      { kind: 'added' as const, after: 8 },
+      ...Array.from({ length: 8 }, (_, i) => ({
+        kind: 'context' as const,
+        before: i + 9,
+        after: i + 9,
+      })),
+    ];
+    // Lines 2-3 and the changed line 8 on both sides; the removed line is the old side's.
+    const followed = followedInlineLines(lines, {
+      before: { start: 2, end: 9 },
+      after: { start: 2, end: 4 },
+    });
+    expect([...followed]).toEqual([2, 3, 8]);
+    expect(inlineFolds(lines, 1, followed)).toEqual([{ from: 11, to: 17 }]);
+    expect(inlineFolds(lines, 0, followed)).toEqual([
+      { from: 4, to: 7 },
+      { from: 10, to: 17 },
     ]);
   });
 });
