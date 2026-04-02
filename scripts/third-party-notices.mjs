@@ -1,17 +1,16 @@
-// Writes dist/ThirdPartyNotices.txt: the license of every npm package whose code goes into the .vsix.
+// Writes dist/ThirdPartyNotices.txt: the license of all third-party code that goes into the .vsix.
 // That is each package in `dependencies` (bundled into dist/), the packages they depend on,
-// and the tree-sitter grammars that grammars/ is copied from or built on.
+// the npm packages that grammars/ is copied from or built on, and the grammars downloaded from
+// GitHub releases (see scripts/grammar-sources.mjs).
 // `pnpm run build:prod` runs it, so the file matches the installed versions.
 
 import { existsSync, readdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { npmGrammars, releaseGrammars } from './grammar-sources.mjs';
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
 const out = process.argv[2] ?? join(root, 'dist', 'ThirdPartyNotices.txt');
-
-/** The packages that scripts/build-grammars.mjs copies .wasm files from. */
-const grammarPackages = ['tree-sitter-typescript', 'tree-sitter-python'];
 
 /** Finds a package's folder the way Node does: in node_modules of `fromDir` or of a folder above it. */
 function findPackage(name, fromDir) {
@@ -53,7 +52,7 @@ function add(name, fromDir, optional, grammar = false) {
 
 const own = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
 for (const name of Object.keys(own.dependencies ?? {})) add(name, root, false);
-for (const name of grammarPackages) add(name, root, false, true);
+for (const name of Object.keys(npmGrammars)) add(name, root, false, true);
 
 function licenseText(dir) {
   const files = readdirSync(dir)
@@ -68,14 +67,22 @@ function homepage(manifest) {
   return manifest.homepage ?? repo?.replace(/^git\+/, '').replace(/\.git$/, '');
 }
 
-const sections = [...packages.values()]
+const entries = [...packages.values()].map(({ name, version, dir, manifest }) => {
+  const text = licenseText(dir);
+  if (!text)
+    throw new Error(`${name}@${version} has no license file; add its license text by hand`);
+  return { name, version, license: manifest.license, url: homepage(manifest), text };
+});
+for (const grammar of releaseGrammars) {
+  // scripts/build-grammars.mjs saves the license next to the .wasm file.
+  const text = readFileSync(join(root, 'grammars/licenses', `${grammar.name}.txt`), 'utf8').trim();
+  entries.push({ ...grammar, url: grammar.repository, text });
+}
+
+const sections = entries
   .sort((a, b) => a.name.localeCompare(b.name))
-  .map(({ name, version, dir, manifest }) => {
-    const text = licenseText(dir);
-    if (!text)
-      throw new Error(`${name}@${version} has no license file; add its license text by hand`);
-    const lines = [`${name} ${version}`, `License: ${manifest.license ?? 'see below'}`];
-    const url = homepage(manifest);
+  .map(({ name, version, license, url, text }) => {
+    const lines = [`${name} ${version}`, `License: ${license ?? 'see below'}`];
     if (url) lines.push(url);
     return `${lines.join('\n')}\n\n${text}`;
   });
@@ -87,4 +94,4 @@ const header = [
 ].join('\n');
 
 writeFileSync(out, `${header}${rule}${sections.join(rule)}\n`);
-console.log(`Wrote ${packages.size} licenses to ${out}`);
+console.log(`Wrote ${entries.length} licenses to ${out}`);

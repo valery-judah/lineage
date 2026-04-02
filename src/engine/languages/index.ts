@@ -1,5 +1,6 @@
 import type { LanguageConfig } from './config';
 import { python } from './python';
+import { scala } from './scala';
 import { tsx, typescript } from './typescript';
 
 export type { LanguageConfig } from './config';
@@ -11,6 +12,7 @@ const byLanguageId: Readonly<Record<string, LanguageConfig>> = {
   javascript: tsx,
   javascriptreact: tsx,
   python,
+  scala,
 };
 
 export function languageForId(languageId: string): LanguageConfig | undefined {

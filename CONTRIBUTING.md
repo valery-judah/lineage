@@ -11,20 +11,20 @@ pnpm run build
 
 ## Commands
 
-| Command                                               | What it does                                                           |
-| ----------------------------------------------------- | ---------------------------------------------------------------------- |
-| `pnpm run build`                                      | Build the extension, the engine worker, and the webview into `dist/`   |
-| `pnpm run watch:extension` / `pnpm run watch:webview` | Rebuild on save                                                        |
-| `pnpm run typecheck`                                  | Type-check every part                                                  |
-| `pnpm run lint` / `pnpm run format`                   | Check / fix lint and formatting (Biome)                                |
-| `pnpm test`                                           | Unit tests (Vitest)                                                    |
-| `pnpm run test:integration`                           | Tests inside VS Code. The first run downloads VS Code.                 |
-| `pnpm run grammars`                                   | Copy the tree-sitter grammars from their npm packages into `grammars/` |
-| `pnpm run package`                                    | Build a production `.vsix` (see [publishing](docs/publishing.md))      |
-| `docker build --output type=local,dest=. .`           | Run every check and build the `.vsix` in Docker, the way CI does       |
-| `pnpm run test-repos`                                 | Rebuild the test Git repos in `test/repos/` (see below)                |
-| `pnpm run diff -- <old> <new>`                        | Run the diff engine on two files and print the changes                 |
-| `pnpm run preview`                                    | Show the webviews in a browser at http://localhost:5180 (see below)    |
+| Command                                               | What it does                                                                              |
+| ----------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| `pnpm run build`                                      | Build the extension, the engine worker, and the webview into `dist/`                      |
+| `pnpm run watch:extension` / `pnpm run watch:webview` | Rebuild on save                                                                           |
+| `pnpm run typecheck`                                  | Type-check every part                                                                     |
+| `pnpm run lint` / `pnpm run format`                   | Check / fix lint and formatting (Biome)                                                   |
+| `pnpm test`                                           | Unit tests (Vitest)                                                                       |
+| `pnpm run test:integration`                           | Tests inside VS Code. The first run downloads VS Code.                                    |
+| `pnpm run grammars`                                   | Copy the tree-sitter grammars from their npm packages or GitHub releases into `grammars/` |
+| `pnpm run package`                                    | Build a production `.vsix` (see [publishing](docs/publishing.md))                         |
+| `docker build --output type=local,dest=. .`           | Run every check and build the `.vsix` in Docker, the way CI does                          |
+| `pnpm run test-repos`                                 | Rebuild the test Git repos in `test/repos/` (see below)                                   |
+| `pnpm run diff -- <old> <new>`                        | Run the diff engine on two files and print the changes                                    |
+| `pnpm run preview`                                    | Show the webviews in a browser at http://localhost:5180 (see below)                       |
 
 ## Running the extension
 

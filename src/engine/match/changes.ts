@@ -26,8 +26,7 @@ export function extractChanges(
   const { moved, inOrder } = findMoves(mapping);
   const unmatchedBefore = new UnmatchedCounter(before, (n) => mapping.hasBefore(n));
   const unmatchedAfter = new UnmatchedCounter(after, (n) => mapping.hasAfter(n));
-  const isFormatting = (node: SyntaxNode) =>
-    node.children.length === 0 && (language.isFormattingToken?.(node) ?? false);
+  const isFormatting = (node: SyntaxNode) => language.isFormattingToken?.(node) ?? false;
 
   for (const node of moved) {
     const partner = mapping.afterOf(node) as SyntaxNode;

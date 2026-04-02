@@ -42,7 +42,12 @@ const { readConflictedFiles, readConflictVersions, readOperation } = await impor
 );
 const engine = await createEngine({ grammarDir: join(root, 'grammars') });
 
-const languageIds = { '.py': 'python', '.ts': 'typescript', '.tsx': 'typescriptreact' };
+const languageIds = {
+  '.py': 'python',
+  '.ts': 'typescript',
+  '.tsx': 'typescriptreact',
+  '.scala': 'scala',
+};
 const conflictRepos = ['merge-conflict', 'rebase-conflict'];
 const graphRepos = ['graph', 'history'];
 const graphGit = await import(pathToFileURL(join(root, 'out/graph/graph/graph-git.mjs')).href);
@@ -51,7 +56,7 @@ const { commitDetails } = await import(pathToFileURL(join(root, 'out/graph/git/c
 // --- Cases ---------------------------------------------------------------------------------
 
 function caseNames() {
-  return ['python', 'typescript'].flatMap((language) =>
+  return ['python', 'scala', 'typescript'].flatMap((language) =>
     readdirSync(join(fixturesDir, language), { withFileTypes: true })
       .filter((entry) => entry.isDirectory())
       .map((entry) => `${language}/${entry.name}`),

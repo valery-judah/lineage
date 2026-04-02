@@ -57,6 +57,21 @@
     "onStartupFinished"
   ],
   "contributes": {
+    "languages": [
+      {
+        "id": "scala",
+        "aliases": [
+          "Scala",
+          "scala"
+        ],
+        "extensions": [
+          ".scala",
+          ".sbt",
+          ".sc",
+          ".mill"
+        ]
+      }
+    ],
     "commands": [
       {
         "command": "lineage.showDiffWithHead",

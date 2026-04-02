@@ -1,0 +1,4 @@
+# Stats.scala
+mode: structure
+moved                 15:3-18:4     → 4:3-7:4        "def average(values: Seq[Double]): Double = { if (…"
+updated               16:32-35      → 5:32-42        "0.0" → "Double.NaN"

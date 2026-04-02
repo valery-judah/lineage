@@ -12,7 +12,7 @@ Settings are under `lineage.blame.*` (text templates, on/off switches, size limi
 
 ## Authors above functions
 
-Above each function, method, and class, a CodeLens names who last changed most of its lines, such as `Alice Ng +2 *`: `+2` means two other people changed it too, and `*` that it has uncommitted or unsaved edits. Hovering it lists everyone with their line counts; clicking it shows file blame. Blank lines don't count. TypeScript, JavaScript, and Python use Lineage's own parser; other languages use the outline their language extension provides. `lineage.codeLens.authors.enabled` turns it off.
+Above each function, method, and class, a CodeLens names who last changed most of its lines, such as `Alice Ng +2 *`: `+2` means two other people changed it too, and `*` that it has uncommitted or unsaved edits. Hovering it lists everyone with their line counts; clicking it shows file blame. Blank lines don't count. TypeScript, JavaScript, Python, and Scala use Lineage's own parser; other languages use the outline their language extension provides. `lineage.codeLens.authors.enabled` turns it off.
 
 ## File blame
 
@@ -125,6 +125,8 @@ The ← button in the editor title (**Lineage: Open Previous Revision**) opens t
 ## Diff viewer
 
 The comparison with HEAD uses the active file's current text (including unsaved edits) and updates as you type. The viewer highlights added, removed, changed, and moved code, keeps both sides aligned and scrolling together, hides formatting-only changes unless you turn them on, and moves between changes with F7 / Shift+F7. Clicking moved code jumps to its other location.
+
+TypeScript, JavaScript, Python, and Scala are compared by structure; other languages, and files with syntax errors, get a line diff. In Scala, optional semicolons, trailing commas, and Scala 3 `end` markers count as formatting. VS Code has no built-in Scala language, so Lineage registers `.scala`, `.sc`, `.sbt`, and `.mill` files as Scala. If Metals or the Scala Syntax extension is installed, VS Code combines their registration with Lineage's.
 
 When the diff was opened from a list of files (a commit page, a file in the Commits view, a comparison page, or the unstaged or staged changes), the toolbar shows **↑ File**, **File 2 of 5**, and **↓ File**, and F7 at the last change says which file is next; a second F7 opens it at its first change. Shift+F7 at the first change goes back the same way, to the previous file's last change. Binary files are left out of the list. `lineage.diff.continueToNextFile` turns off moving on with F7 (the file buttons stay).
 

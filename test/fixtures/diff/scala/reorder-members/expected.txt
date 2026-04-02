@@ -1,0 +1,5 @@
+# Shapes.scala
+mode: structure
+moved                 4:3-19        → 6:3-19         "def name: String"
+moved                 16:3-42       → 10:3-42        "def isSquare: Boolean = width == height"
+moved                 12:3-36       → 16:3-36        "def area: Double = width * height"

@@ -35,6 +35,7 @@ const grammars: Record<string, () => GrammarModule> = {
   cpp: () => import('shiki/langs/cpp.mjs'),
   csharp: () => import('shiki/langs/csharp.mjs'),
   ruby: () => import('shiki/langs/ruby.mjs'),
+  scala: () => import('shiki/langs/scala.mjs'),
   php: () => import('shiki/langs/php.mjs'),
   sql: () => import('shiki/langs/sql.mjs'),
   toml: () => import('shiki/langs/toml.mjs'),
