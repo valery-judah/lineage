@@ -1,0 +1,9 @@
+# pricing.py
+mode: structure
+added                 —             → 2:5-12         "taxed ="
+moved                 2:18-45       → 2:13-40        "order.subtotal * (1 + rate)"
+added                 —             → 3:18-23        "taxed"
+added                 —             → 7:5-11         "cost ="
+moved                 6:8-30        → 7:12-34        "order.weight * 0.5 + 4"
+added                 —             → 8:8-12         "cost"
+updated               8:12-34       → 10:12-16       "order.weight * 0.5 + 4" → "cost"

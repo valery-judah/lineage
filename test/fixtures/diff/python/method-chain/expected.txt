@@ -1,0 +1,7 @@
+# totals.py
+mode: structure
+added                 —             → 4:9-37         ".dropna(subset=[\"customer\"])"
+added                 —             → 6:39-55        ", as_index=False"
+added                 —             → 7:39-66        "average=(\"amount\", \"mean\"),"
+updated               7:10-21       → 8:10-21        "reset_index" → "sort_values"
+added                 —             → 8:22-46        "\"total\", ascending=False"

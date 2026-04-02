@@ -18,7 +18,9 @@ export interface Moves {
  *   (code wrapped in a new block, such as a `try`, has not moved: the closest matched
  *   ancestor is the same on both sides), or
  * - it changed order among its matched siblings. The siblings that stay put are the longest
- *   run that kept its order, preferring to keep large siblings in place.
+ *   run that kept its order, preferring to keep large siblings in place. Punctuation and
+ *   keywords don't move this way: when two arguments swap, the "," between them changed order
+ *   only because they did.
  */
 export function findMoves(mapping: Mapping): Moves {
   const { before } = mapping;
@@ -58,7 +60,9 @@ export function findMoves(mapping: Mapping): Moves {
     const kept: SyntaxNode[] = [];
     siblings.forEach((child, index) => {
       if (keep.has(index)) kept.push(child);
-      else if (!movedIds.has(child.id)) {
+      else if (!child.named && child.children.length === 0) {
+        // A "," or ")" out of order: it stays paired, and its gap reports the changes around it.
+      } else if (!movedIds.has(child.id)) {
         moved.push(child);
         movedIds.add(child.id);
       }

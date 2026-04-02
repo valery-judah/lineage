@@ -1,0 +1,15 @@
+# What PyCharm shows for this case: written by scripts/compare-pycharm.mjs.
+# Each block: its kind and its lines before → after. Under it, the colored words:
+# ~ changed, + added, - removed, with line:column.
+
+# load.js
+changed  1-2 → 1-2
+    + 1:22 " options,"
+    ~ 2:3 "let" → 2:3 "const"
+    ~ 2:17 "[]" → 2:19 "new Array(ids.length)"
+changed  4-5 → 4-5
+    + 4:27 ", index"
+    + 5:13 " options,"
+changed  9 → 9
+    ~ 9:14 ".push(" → 9:14 "[index] = "
+    - 9:24 ")"

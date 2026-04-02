@@ -1,0 +1,9 @@
+# copy.ts
+mode: structure
+added                 —             → 1:10-16        "mkdir,"
+added                 —             → 2:10-18        "dirname,"
+added                 —             → 7:3-17         "const target ="
+moved                 7:19-40       → 7:18-39        "join(to, config.name)"
+added (formatting)    —             → 7:39-40        ";"
+added                 —             → 8:3-53         "await mkdir(dirname(target), { recursive: true });"
+added                 —             → 9:19-25        "target"

@@ -1,0 +1,7 @@
+# What PyCharm shows for this case: written by scripts/compare-pycharm.mjs.
+# Each block: its kind and its lines before → after. Under it, the colored words:
+# ~ changed, + added, - removed, with line:column.
+
+# Stats.scala
+added    — → 4-8
+removed  14-18 → —

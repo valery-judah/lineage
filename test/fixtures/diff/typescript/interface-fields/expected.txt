@@ -1,0 +1,7 @@
+# order.ts
+mode: structure
+updated               3:3-11        → 3:3-13         "customer" → "customerId"
+added                 —             → 4:10-18        "readonly"
+added                 —             → 6:3-20         "discount?: number"
+added (formatting)    —             → 6:20-21        ";"
+added                 —             → 10:49-62       "| 'cancelled'"

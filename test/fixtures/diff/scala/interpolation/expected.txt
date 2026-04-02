@@ -1,0 +1,7 @@
+# Receipts.scala
+mode: structure
+updated               3:7-12        → 3:7-14         "Order" → "Order #"
+  added                 —             → 3:12-14        "#"
+added                 —             → 3:75-92        "${order.currency}"
+updated               6:28-37       → 6:28-76        "%.2f EUR\"" → "%.2f ${order.currency}%s (paid ${order.paidAt})\""
+  updated               6:33-36       → 6:33-75        "EUR" → "${order.currency}%s (paid ${order.paidAt})"

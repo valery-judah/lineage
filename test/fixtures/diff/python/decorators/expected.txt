@@ -1,0 +1,7 @@
+# rates.py
+mode: structure
+updated               4:30-33       → 4:30-33        "128" → "256"
+added                 —             → 9:20-37        ", methods=[\"GET\"]"
+added                 —             → 10:1-16        "@login_required"
+updated               15:6-18       → 16:6-17        "staticmethod" → "classmethod"
+added                 —             → 17:15-19       "cls,"

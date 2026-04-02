@@ -26,9 +26,21 @@ const MAX_AMBIGUOUS_PAIRS = 400;
 const MAX_WEIGHTED_PAIRS = 2500;
 /** Moved subtrees with fewer nodes than this are reported as removed and added instead. */
 const MIN_MOVE_SIZE = 4;
+/**
+ * Recovery: weight of shared characters when children compete for a partner. Small enough to
+ * decide only between candidates that pair the same descendants and tokens.
+ */
+const TEXT_WEIGHT = 0.001;
+/** Subtrees above this size don't compare characters. */
+const MAX_TEXT_SIMILARITY_SIZE = 200;
 
-export function matchTrees(before: SyntaxTree, after: SyntaxTree): Mapping {
-  const mapping = new Mapping(before, after);
+export function matchTrees(
+  before: SyntaxTree,
+  after: SyntaxTree,
+  /** The type nodes are matched by (see Mapping.kindOf). */
+  kindOf?: (type: string) => string,
+): Mapping {
+  const mapping = new Mapping(before, after, kindOf);
   topDown(mapping);
   if (!mapping.hasBefore(before.root)) mapping.link(before.root, after.root);
   recover(mapping, before.root, after.root);
@@ -130,21 +142,72 @@ function matchChildren(mapping: Mapping, a: SyntaxNode, b: SyntaxNode): void {
   // Declarations with the same type and name, such as a function that moved within the file.
   matchUnique(mapping, unmatched1(), unmatched2(), (n) => {
     const name = declarationName(n);
-    return name === undefined ? undefined : `${n.type}\u0001${name}`;
+    return name === undefined ? undefined : `${mapping.kindOf(n.type)}\u0001${name}`;
   });
 
   // Same type and label: tokens like "(" and ",", and statements of the same kind. In a gap,
-  // when a child could pair with several, the one with more tokens in common wins: with an
-  // argument added right before a renamed one, the renamed one pairs with its old version.
+  // when a child could pair with several, the one whose descendants are already paired with its
+  // own wins, then the one with more tokens in common, then the one with more characters in
+  // common. So an `elif` branch whose body is already paired keeps its partner when a shorter
+  // `elif` is added after it; with an argument added right before a renamed one, the renamed one
+  // pairs with its old version; and `("created", …)` pairs with `("created_at", …)` rather than
+  // with a new `("phone", …)` above it.
   const tokens = new Map<SyntaxNode, TokenCounts>();
+  const characters = new Map<SyntaxNode, Map<string, number>>();
   inOrder(
-    (x, y) => x.type === y.type && x.label === y.label && similarEnough(mapping, x, y),
+    (x, y) => mapping.sameKind(x, y) && x.label === y.label && similarEnough(mapping, x, y),
     (x, y) => mapping.link(x, y),
-    (x, y) => tokenSimilarity(tokens, x, y),
+    (x, y) =>
+      2 * mapping.dice(x, y) +
+      tokenSimilarity(tokens, x, y) +
+      TEXT_WEIGHT * textSimilarity(characters, mapping, x, y),
   );
 
   // The only remaining node of its type on both sides, such as a renamed identifier.
-  matchUnique(mapping, unmatched1(), unmatched2(), (n) => n.type, true);
+  matchUnique(mapping, unmatched1(), unmatched2(), (n) => mapping.kindOf(n.type), true);
+
+  // Code that new code wraps, such as `orders` → `orders.filter(…)`: pair it with its copy inside
+  // the new code, so only `.filter(…)` shows as added. The same the other way around, for code
+  // taken out of a wrapper. The top-down phase skips single tokens, so nothing else pairs them.
+  for (const [gap1, gap2] of gaps(mapping, a, b)) {
+    for (const x of gap1) {
+      for (const y of gap2) {
+        if (mapping.hasBefore(x) || mapping.hasAfter(y)) continue;
+        const inside2 = findUnmatched(y, x.hash, mapping.after.nodes, (n) => mapping.hasAfter(n));
+        if (inside2) {
+          mapping.linkSubtrees(x, inside2);
+          break;
+        }
+        const inside1 = findUnmatched(x, y.hash, mapping.before.nodes, (n) => mapping.hasBefore(n));
+        if (inside1) {
+          mapping.linkSubtrees(inside1, y);
+          break;
+        }
+      }
+    }
+  }
+}
+
+/**
+ * The first node inside `root` (not `root` itself) with the given hash and nothing matched in
+ * its subtree. `nodes` is the tree's node list.
+ */
+function findUnmatched(
+  root: SyntaxNode,
+  hash: number,
+  nodes: readonly SyntaxNode[],
+  isMatched: (node: SyntaxNode) => boolean,
+): SyntaxNode | undefined {
+  for (let id = root.id + 1; id < root.id + root.size; id++) {
+    const node = nodes[id] as SyntaxNode;
+    if (node.hash !== hash) continue;
+    let free = true;
+    for (let inner = id; free && inner < id + node.size; inner++) {
+      if (isMatched(nodes[inner] as SyntaxNode)) free = false;
+    }
+    if (free) return node;
+  }
+  return undefined;
 }
 
 /**
@@ -200,6 +263,47 @@ interface TokenCounts {
   total: number;
 }
 
+/**
+ * The share of characters that two subtrees' texts have in common, from 0 to 1 (Dice coefficient
+ * over pairs of neighboring characters, so `created` is close to `created_at`). 0 for large
+ * subtrees. `cache` keeps each subtree's character pairs.
+ */
+function textSimilarity(
+  cache: Map<SyntaxNode, Map<string, number>>,
+  mapping: Mapping,
+  x: SyntaxNode,
+  y: SyntaxNode,
+): number {
+  if (Math.max(x.size, y.size) > MAX_TEXT_SIMILARITY_SIZE) return 0;
+  const pairs1 = characterPairs(cache, mapping.before.text, x);
+  const pairs2 = characterPairs(cache, mapping.after.text, y);
+  let total = 0;
+  let common = 0;
+  for (const count of pairs1.values()) total += count;
+  for (const [pair, count] of pairs2) {
+    total += count;
+    common += Math.min(count, pairs1.get(pair) ?? 0);
+  }
+  return total === 0 ? 0 : (2 * common) / total;
+}
+
+function characterPairs(
+  cache: Map<SyntaxNode, Map<string, number>>,
+  text: string,
+  node: SyntaxNode,
+): Map<string, number> {
+  let pairs = cache.get(node);
+  if (!pairs) {
+    pairs = new Map();
+    for (let i = node.start; i + 1 < node.end; i++) {
+      const pair = text.slice(i, i + 2);
+      pairs.set(pair, (pairs.get(pair) ?? 0) + 1);
+    }
+    cache.set(node, pairs);
+  }
+  return pairs;
+}
+
 function tokenCounts(cache: Map<SyntaxNode, TokenCounts>, node: SyntaxNode): TokenCounts {
   let tokens = cache.get(node);
   if (!tokens) {
@@ -224,6 +328,10 @@ function tokenCounts(cache: Map<SyntaxNode, TokenCounts>, node: SyntaxNode): Tok
  * When a child of `a` is paired with a node nested inside an unmatched child of `b` that has the
  * same type, pair the child with that node of `b` instead. Its own children stay paired with
  * the inner block's children, so the wrapper shows as added around unchanged code.
+ *
+ * Only with a wrapper in between, such as the `try`: when the node sits right inside the new node
+ * of its type, the code was extended, such as `'a' | 'b'` → `'a' | 'b' | 'c'` (the grammar nests
+ * the old union in the new one), and the old node keeps its identical partner.
  */
 function unwrap(mapping: Mapping, a: SyntaxNode, b: SyntaxNode): void {
   for (const child of a.children) {
@@ -231,7 +339,8 @@ function unwrap(mapping: Mapping, a: SyntaxNode, b: SyntaxNode): void {
     if (!partner || partner.parent === b) continue;
     let outer = partner.parent;
     while (outer && outer.parent !== b) outer = outer.parent;
-    if (!outer || outer.type !== child.type || mapping.hasAfter(outer)) continue;
+    if (!outer || partner.parent === outer) continue;
+    if (!mapping.sameKind(outer, child) || mapping.hasAfter(outer)) continue;
     mapping.unlink(child);
     mapping.link(child, outer);
   }
@@ -301,7 +410,7 @@ function bottomUp(mapping: Mapping): void {
       ) {
         if (seen.has(candidate.id)) break;
         seen.add(candidate.id);
-        if (candidate.type !== node.type || mapping.hasAfter(candidate)) continue;
+        if (!mapping.sameKind(candidate, node) || mapping.hasAfter(candidate)) continue;
         const score = mapping.dice(node, candidate);
         if (score >= bestScore) {
           best = candidate;

@@ -1,0 +1,10 @@
+# What PyCharm shows for this case: written by scripts/compare-pycharm.mjs.
+# Each block: its kind and its lines before → after. Under it, the colored words:
+# ~ changed, + added, - removed, with line:column.
+
+# scoring.py
+added    — → 9
+changed  14 → 15
+    ~ 14:9 "total_score" → 15:9 "transaction_total_score"
+changed  22 → 23-24
+    ~ 22:9 "total_score" → 23:9 "invoice_total_score=None,⏎        statement_total_score"

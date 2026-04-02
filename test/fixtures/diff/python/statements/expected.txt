@@ -1,0 +1,8 @@
+# ledger.py
+mode: structure
+added                 —             → 8:5-9:31       "if len(fields) < 2: raise ValueError(line)"
+removed               17:9-37       → —              "log.debug(\"parsed %s\", name)"
+updated               24:5-10       → 25:5-13        "print" → "log.info"
+updated               24:12-18      → 25:15-28       "lines:" → "read %d lines"
+  added                 —             → 25:15-23       "read %d"
+  removed               24:17-18      → —              ":"

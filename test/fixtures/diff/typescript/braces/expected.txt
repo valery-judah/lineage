@@ -1,0 +1,4 @@
+# tokens.ts
+mode: structure
+added                 —             → 7:5-9:6        "if (part.startsWith('#')) { break; }"
+added                 —             → 19:3-21:4      "if (/^[+\\-*/]$/.test(text)) { return { kind: 'ope…"

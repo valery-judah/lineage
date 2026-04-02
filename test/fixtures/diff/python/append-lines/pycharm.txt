@@ -1,0 +1,8 @@
+# What PyCharm shows for this case: written by scripts/compare-pycharm.mjs.
+# Each block: its kind and its lines before → after. Under it, the colored words:
+# ~ changed, + added, - removed, with line:column.
+
+# account.py
+added    — → 5
+added    — → 9
+added    — → 13-16

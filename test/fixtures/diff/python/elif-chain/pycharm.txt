@@ -1,0 +1,11 @@
+# What PyCharm shows for this case: written by scripts/compare-pycharm.mjs.
+# Each block: its kind and its lines before → after. Under it, the colored words:
+# ~ changed, + added, - removed, with line:column.
+
+# shipping.py
+changed  4 → 4
+    ~ 4:18 "== " → 4:18 "in ("
+    + 4:26 ", \"BE\")"
+added    — → 6-7
+changed  8 → 10-12
+    + 10:16 " 20:⏎        rate *= 3⏎    elif weight >"

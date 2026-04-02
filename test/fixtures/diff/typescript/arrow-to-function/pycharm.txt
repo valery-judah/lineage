@@ -1,0 +1,16 @@
+# What PyCharm shows for this case: written by scripts/compare-pycharm.mjs.
+# Each block: its kind and its lines before → after. Under it, the colored words:
+# ~ changed, + added, - removed, with line:column.
+
+# handlers.ts
+changed  7 → 7
+    ~ 7:8 "const" → 7:8 "function"
+    - 7:22 " = "
+    - 7:52 " =>"
+changed  11 → 11
+    - 11:2 ";"
+changed  13 → 13-15
+    ~ 13:8 "const" → 13:8 "function"
+    - 13:22 " = "
+    ~ 13:52 "=>" → 13:52 "{⏎ "
+    + 15:1 "}⏎"

@@ -60,7 +60,7 @@ export function diffTexts(
     const hasher = new SubtreeHasher();
     const beforeTree = buildSyntaxTree(tree1, before, syntax.language, hasher, key);
     const afterTree = buildSyntaxTree(tree2, after, syntax.language, hasher, key);
-    const mapping = matchTrees(beforeTree, afterTree);
+    const mapping = matchTrees(beforeTree, afterTree, kindsOf(syntax.language));
     const { changes, alignment } = extractChanges(mapping, syntax.language, key);
     const lines = { before: splitLines(before).lines, after: splitLines(after).lines };
     return {
@@ -89,4 +89,13 @@ function changedLines(changes: readonly Change[], side: 'before' | 'after', text
     for (let line = lineOf(range.start); line <= last; line++) lines.add(line);
   }
   return lines;
+}
+
+/** The type the matcher compares nodes by: each group of interchangeable types maps to its first. */
+function kindsOf(language: LanguageConfig): (type: string) => string {
+  const kinds = new Map<string, string>();
+  for (const group of language.interchangeableTypes ?? []) {
+    for (const type of group) kinds.set(type, group[0] ?? type);
+  }
+  return (type) => kinds.get(type) ?? type;
 }

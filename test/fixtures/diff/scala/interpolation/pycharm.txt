@@ -1,0 +1,10 @@
+# What PyCharm shows for this case: written by scripts/compare-pycharm.mjs.
+# Each block: its kind and its lines before → after. Under it, the colored words:
+# ~ changed, + added, - removed, with line:column.
+
+# Receipts.scala
+changed  3 → 3
+    + 3:13 "#"
+    + 3:74 " ${order.currency}"
+changed  6 → 6
+    ~ 6:33 "EUR" → 6:33 "${order.currency}%s (paid ${order.paidAt})"

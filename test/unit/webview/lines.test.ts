@@ -540,6 +540,50 @@ describe('diffBlocks', () => {
       [2, 'changed'],
     ]);
   });
+
+  it('calls a block changed when a line keeps code of its own next to code that moved out', () => {
+    // `a * b` moved into a new variable: the old line keeps `return round(… - d)`.
+    const data = {
+      before: { label: '', text: 'return round(a * b - d)\n' },
+      after: { label: '', text: 't = a * b\nreturn round(t - d)\n' },
+      result: {
+        alignment: [[0, 1]],
+        changes: [
+          { kind: 'moved', before: { start: 13, end: 18 }, after: { start: 4, end: 9 } },
+          { kind: 'added', after: { start: 0, end: 4 } },
+          { kind: 'added', after: { start: 23, end: 24 } },
+        ],
+      },
+    } as unknown as DiffViewData;
+    const args = [
+      layoutPanes(data),
+      data.result.alignment,
+      { before: [], after: [] },
+      { before: 1, after: 2 },
+    ] as const;
+    expect(diffBlocks(...args)).toEqual([
+      { kind: 'changed', before: { start: 0, end: 1 }, after: { start: 0, end: 2 } },
+    ]);
+    expect(lineKinds(...args).before.get(1)).toBe('changed');
+  });
+
+  it('keeps a line that moved whole as moved, with the ";" at its end', () => {
+    const data = {
+      before: { label: '', text: 'a: string;\nb: number;\n' },
+      after: { label: '', text: 'b: number;\na: string;\n' },
+      result: {
+        alignment: [[0, 1]],
+        changes: [{ kind: 'moved', before: { start: 11, end: 20 }, after: { start: 0, end: 9 } }],
+      },
+    } as unknown as DiffViewData;
+    const blocks = diffBlocks(
+      layoutPanes(data),
+      data.result.alignment,
+      { before: [], after: [] },
+      { before: 2, after: 2 },
+    );
+    expect(blocks.map((block) => block.kind)).toEqual(['moved', 'moved']);
+  });
 });
 
 describe('syncPoints and mapLine', () => {

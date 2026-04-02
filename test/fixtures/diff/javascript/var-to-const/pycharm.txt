@@ -1,0 +1,20 @@
+# What PyCharm shows for this case: written by scripts/compare-pycharm.mjs.
+# Each block: its kind and its lines before → after. Under it, the colored words:
+# ~ changed, + added, - removed, with line:column.
+
+# server.js
+changed  1-2 → 1-2
+    ~ 1:1 "var" → 1:1 "const"
+    ~ 2:1 "var" → 2:1 "const"
+changed  4-5 → 4-5
+    - 4:19 " function"
+    + 4:30 " =>"
+    ~ 5:7 "send(" → 5:7 "json({ status: "
+    + 5:26 " }"
+changed  8-9 → 8-9
+    + 8:12 "process.env.PORT || "
+    - 8:17 " function"
+    + 8:40 " =>"
+    ~ 9:15 "'" → 9:15 "`"
+    + 9:28 " ${process.env.PORT ||"
+    ~ 9:33 "'" → 9:55 "}`"

@@ -1,0 +1,10 @@
+# What PyCharm shows for this case: written by scripts/compare-pycharm.mjs.
+# Each block: its kind and its lines before → after. Under it, the colored words:
+# ~ changed, + added, - removed, with line:column.
+
+# totals.py
+added    — → 4
+changed  5-7 → 6-8
+    + 6:39 ", as_index=False"
+    + 7:38 " average=(\"amount\", \"mean\"),"
+    ~ 7:10 "reset_index(" → 8:10 "sort_values(\"total\", ascending=False"

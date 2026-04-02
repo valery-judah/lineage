@@ -1,0 +1,21 @@
+# What PyCharm shows for this case: written by scripts/compare-pycharm.mjs.
+# Each block: its kind and its lines before → after. Under it, the colored words:
+# ~ changed, + added, - removed, with line:column.
+
+# users.ts
+changed  1-8 → 1-9
+    + 1:7 " async"
+    ~ 2:3 "return" → 2:3 "try {⏎    const response = await"
+    + 3:53 ";"
+    ~ 3:5 ".then((response) =>" → 4:5 "const data = await"
+    ~ 3:40 ")" → 4:39 ";"
+    ~ 4:5 ".then((data) =>" → 5:5 "return"
+    ~ 4:36 ")" → 5:27 ";"
+    ~ 5:3 "  ." → 6:3 "} "
+    + 6:10 " "
+    - 5:12 "("
+    - 5:19 " =>"
+    - 6:1 "  "
+    - 7:1 "  "
+    - 8:1 "  "
+    - 8:6 ");"
