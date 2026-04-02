@@ -51,6 +51,7 @@ import {
 import { REVISION_SCHEME, RevisionDocumentProvider } from './revisions/revision-documents';
 import { showStagedChanges, showUnstagedChanges } from './staging/staging';
 import { CommitsView } from './views/commits-view';
+import { FILE_HISTORY_CHART_VIEW_ID, FileHistoryChartView } from './views/file-history-chart';
 import { type FileHistoryNode, FileHistoryView } from './views/file-history-view';
 import {
   CommitFileDecorations,
@@ -80,6 +81,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   const links = { git, gitApi, blame };
   const fileHistoryView = new FileHistoryView(revisions);
   const graphView = new GraphView(revisions);
+  const fileHistoryChart = new FileHistoryChartView(revisions);
   const graphCommand = (id: string, run: (deps: typeof revisions, arg: unknown) => Promise<void>) =>
     registerCommand(`lineage.graph.${id}`, (arg) => run(revisions, arg));
 
@@ -121,6 +123,11 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
       webviewOptions: { retainContextWhenHidden: true },
     }),
     registerCommand('lineage.showGraph', () => graphView.reveal(undefined, undefined)),
+    fileHistoryChart,
+    vscode.window.registerWebviewViewProvider(FILE_HISTORY_CHART_VIEW_ID, fileHistoryChart, {
+      webviewOptions: { retainContextWhenHidden: true },
+    }),
+    registerCommand('lineage.showFileHistoryChart', () => fileHistoryChart.reveal()),
     registerCommand('lineage.graph.showCommit', async (arg) => {
       const ref = commitRefOf(arg);
       await graphView.reveal(ref?.root, ref?.sha);

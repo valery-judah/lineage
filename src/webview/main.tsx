@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { ChangesApp } from './changes/ChangesApp';
 import { DiffApp } from './diff/DiffApp';
 import { GraphApp } from './graph/GraphApp';
+import { HistoryChartApp } from './history-chart/HistoryChartApp';
 import { ConflictsApp } from './merge/ConflictsApp';
 import { MergeApp } from './merge/MergeApp';
 import './styles.css';
@@ -25,6 +26,8 @@ createRoot(root).render(
       <MergeApp />
     ) : view === 'graph' ? (
       <GraphApp />
+    ) : view === 'historyChart' ? (
+      <HistoryChartApp />
     ) : (
       <p className="status">Unknown view: {view}</p>
     )}

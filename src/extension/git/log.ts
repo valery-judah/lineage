@@ -91,6 +91,55 @@ export function parseFileLog(output: string): FileRevision[] {
   return revisions;
 }
 
+/** The lines one commit added to and deleted from a file. Git doesn't count lines of binary files. */
+export interface LineCounts {
+  added: number;
+  deleted: number;
+  binary?: boolean;
+}
+
+/**
+ * The lines each commit added to and deleted from the file, by commit, following renames. It
+ * lists the same commits as fileHistory; Git can't show line counts and file status in one log.
+ */
+export async function fileLineCounts(
+  git: GitRunner,
+  root: string,
+  path: string,
+): Promise<Map<string, LineCounts>> {
+  const output = await git.run(
+    ['log', '--follow', '--numstat', `--format=${RECORD}%H`, '--', path],
+    { cwd: root },
+  );
+  return parseLineCounts(output);
+}
+
+export function parseLineCounts(output: string): Map<string, LineCounts> {
+  const counts = new Map<string, LineCounts>();
+  for (const record of output.split(RECORD)) {
+    const [sha = '', ...lines] = record.split('\n');
+    if (!sha.trim()) continue;
+    let added = 0;
+    let deleted = 0;
+    let binary = false;
+    let found = false;
+    for (const line of lines) {
+      // "<added>\t<deleted>\t<path>"; a binary file has "-" for both counts.
+      const match = /^(\d+|-)\t(\d+|-)\t/.exec(line);
+      if (!match) continue;
+      found = true;
+      if (match[1] === '-' || match[2] === '-') binary = true;
+      else {
+        added += Number(match[1]);
+        deleted += Number(match[2]);
+      }
+    }
+    if (found)
+      counts.set(sha.trim(), binary ? { added: 0, deleted: 0, binary } : { added, deleted });
+  }
+  return counts;
+}
+
 export interface GitRef {
   /** Short name, such as "main", "origin/main", or "v1.0.0". */
   name: string;

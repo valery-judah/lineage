@@ -64,8 +64,8 @@ const builds = [
 
 if (!production) {
   // Development tools, not part of the extension: the diff engine's command-line tool
-  // (`pnpm run diff`), and the engine, theme loader, merge helpers, and graph helpers as modules for the
-  // viewer preview (`pnpm run preview`).
+  // (`pnpm run diff`), and the engine, theme loader, merge helpers, graph helpers, and the File
+  // History Chart's data as modules for the viewer preview (`pnpm run preview`).
   builds.push(
     {
       ...shared,
@@ -104,7 +104,11 @@ if (!production) {
     },
     {
       ...shared,
-      entryPoints: ['src/extension/graph/graph-git.ts', 'src/extension/git/commits.ts'],
+      entryPoints: [
+        'src/extension/graph/graph-git.ts',
+        'src/extension/git/commits.ts',
+        'src/extension/views/history-chart-data.ts',
+      ],
       outdir: 'out/graph',
       outExtension: { '.js': '.mjs' },
       format: 'esm',

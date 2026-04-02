@@ -10,7 +10,8 @@
 // merge commit, and with "&staged" made-up staged counts. The conflicts page and the merge tool
 // show the conflicts of the merge-conflict and rebase-conflict test repos ("&apply=false" opens
 // the merge tool without applying the non-conflicting changes). The commit graph shows the graph
-// and history test repos. The page stands in for the VS Code
+// and history test repos, and the File History Chart a file of the file-chart and history test
+// repos. The page stands in for the VS Code
 // webview API and sets the CSS variables VS Code would set. Colors come from VS Code's built-in
 // themes when VS Code is installed in the usual place (pick one on the start page), read with the
 // extension's own theme loader.
@@ -52,6 +53,14 @@ const conflictRepos = ['merge-conflict', 'rebase-conflict'];
 const graphRepos = ['graph', 'history'];
 const graphGit = await import(pathToFileURL(join(root, 'out/graph/graph/graph-git.mjs')).href);
 const { commitDetails } = await import(pathToFileURL(join(root, 'out/graph/git/commits.mjs')).href);
+const { readChartCommits } = await import(
+  pathToFileURL(join(root, 'out/graph/views/history-chart-data.mjs')).href
+);
+/** Files for the File History Chart: [test repo, file]. */
+const chartFiles = [
+  ['file-chart', 'src/ledger/report.py'],
+  ['history', 'src/textkit/strings.py'],
+];
 
 // --- Cases ---------------------------------------------------------------------------------
 
@@ -173,6 +182,13 @@ ${graphRepos
   .map(
     (repo) =>
       `<p><a href="/graph?repo=${repo}&theme=${encodeURIComponent(themeId)}">Commit graph (${repo})</a> <span>every branch of the ${repo} test repo, with filters and commit details</span></p>`,
+  )
+  .join('\n')}
+${chartFiles
+  .filter(([repo]) => existsSync(join(root, 'test/repos', repo)))
+  .map(
+    ([repo, file]) =>
+      `<p><a href="/history-chart?repo=${repo}&theme=${encodeURIComponent(themeId)}">File History Chart (${repo})</a> <span>${file} by author over time</span></p>`,
   )
   .join('\n')}
 ${conflictRepos
@@ -731,6 +747,34 @@ function onOtherMessage(message) {
   );
 }
 
+// --- File History Chart: a file of the file-chart and history test repos ----------------------
+
+async function historyChartData(repo, file) {
+  const cwd = join(root, 'test/repos', repo);
+  const { commits } = await readChartCommits(repoGit(repo), cwd, file, {
+    locale: 'en-US',
+    source: 'authored',
+    format: '',
+  });
+  return { path: file, root: cwd, commits, locale: 'en-US' };
+}
+
+async function historyChartPage(themeId, repo, file) {
+  return webviewPage(
+    `File History Chart: ${repo}`,
+    'historyChart',
+    await loadTheme(themeId),
+    `const page = ${json(await historyChartData(repo, file))};
+const onReady = () => send({ type: 'showHistoryChart', data: page });
+const onEngineOptionsChange = () => {};
+function onOtherMessage(message) {
+  if (message.type !== 'historyChartOpen') return false;
+  console.log('Open the change of', message.sha);
+  return true;
+}`,
+  );
+}
+
 /** The engine options in a /data or /changes/file request. */
 function engineOptions(url) {
   const whitespace = url.searchParams.get('ignoreWhitespace');
@@ -794,6 +838,15 @@ createServer(async (request, response) => {
             : await graphDetails(repo, url.searchParams.get('sha') ?? 'HEAD');
         response.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify(body));
       }
+      return;
+    }
+    if (url.pathname === '/history-chart') {
+      const repo = url.searchParams.get('repo') ?? 'file-chart';
+      const entry = chartFiles.find(([name]) => name === repo);
+      if (!entry) throw new Error(`Unknown repo: ${repo}`);
+      response
+        .writeHead(200, { 'content-type': 'text/html; charset=utf-8' })
+        .end(await historyChartPage(themeId, repo, entry[1]));
       return;
     }
     if (url.pathname === '/conflicts' || url.pathname === '/merge') {

@@ -59,6 +59,7 @@ Discarding edits the file in the editor, so Undo brings the lines back. Picking 
 | `lineage.autolinks.enabled`         | Issue links                          |
 | `lineage.staging.enabled`           | Unstaged and staged changes          |
 | `lineage.graph.enabled`             | Commit Graph                         |
+| `lineage.fileHistoryChart.enabled`  | File History Chart                   |
 | `lineage.merge.enabled`             | Conflicts page and merge tool        |
 
 A feature that's off disappears from buttons, menus, views, and the Command Palette.
@@ -85,6 +86,19 @@ Double-click or Enter opens the commit's page; ↑ and ↓ move the selection; 5
 Right-click a commit to open it, compare it with HEAD or the working tree, switch to it, create a branch or tag there, cherry-pick or revert it, reset the current branch to it (soft, mixed, hard, or keep), copy its SHA, or open it on the remote. Right-click a branch label or a branch in the panel to check it out, branch from it, merge it into the current branch, rebase the current branch onto it, compare it with the current branch, or delete it. A cherry-pick, revert, merge, or rebase that stops on conflicts offers the conflicts page.
 
 **Show in Commit Graph** in the right-click menu of the Commits and File History views selects a commit there. `lineage.graph.enabled` turns the graph off.
+
+## File History Chart
+
+The File History Chart tab in the panel (**Lineage: Show File History Chart**, or the chart button in the File History view) shows the commits that changed the active file, following renames, on a time axis. It follows the active editor, as the File History view does.
+
+- Each author has a row, with the author who made the most commits at the top. The number after the name counts their commits. Pointing at a name highlights that author's commits.
+- Each commit is a dot in its author's row. A dot's area grows with the lines the commit changed; binary files get an empty circle. When the editor shows an older version of the file, its commit is selected and has a dashed outline.
+- Under the rows, a bar for each commit shows the lines it added (up, green) and deleted (down, red), scaled to the commits in view.
+- Pointing at a dot or bar shows the commit's message, SHA, author, date, and line counts. Clicking it opens the commit's change to the file in the diff viewer, with Older / Newer.
+
+Scrolling over the chart zooms the time axis around the pointer, and scrolling sideways or dragging moves along it. **Show All**, double-click, or **0** shows the whole history again. With the chart focused, ← and → select the previous and next commit, Home and End the first and last, Enter opens the selected commit's change, and + and − zoom.
+
+Right-click a commit to open its page, show it in the Commit Graph, or copy its SHA. Dates follow `lineage.dates.source`. `lineage.fileHistoryChart.enabled` turns the chart off.
 
 ## Merge conflicts
 

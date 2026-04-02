@@ -13,6 +13,8 @@
 //                    staged/unstaged/untracked changes
 //   graph            develop/feature/release/hotfix branches with merges, a rebase, a revert,
 //                    a cherry-pick, and a merge with a resolved conflict
+//   file-chart       one file changed about 50 times by four people over two years, renamed once,
+//                    with a busy week, for the File History Chart (src/ledger/report.py)
 //   merge-conflict   a merge in progress: content conflicts, a modify/delete conflict, a clean file
 //   rebase-conflict  a rebase stopped on a conflict
 //   edge-cases       spaces and non-ASCII in file names, a symlink, a binary file, missing final
@@ -34,6 +36,7 @@ const PEOPLE = {
   alice: { name: 'Alice Ng', email: 'alice@example.com' },
   bob: { name: 'Bob Okafor', email: 'bob@example.com' },
   carol: { name: 'Carol Diaz', email: 'carol@example.com' },
+  dan: { name: 'Dan Kowalski', email: 'dan@example.com' },
 };
 
 /** Git date for the given local time in UTC+1, in Git's "<seconds> <offset>" form. */
@@ -929,6 +932,93 @@ async function makeEdgeCases(submoduleUrl) {
 }
 
 // ---------------------------------------------------------------------------------------------
+// file-chart
+
+/** A random number generator that gives the same numbers on every run. */
+function seededRandom(seed) {
+  let state = seed;
+  return () => {
+    state = (state * 1103515245 + 12345) % 2147483648;
+    return state / 2147483648;
+  };
+}
+
+async function makeFileChart() {
+  const repo = await Repo.init('file-chart');
+  const random = seededRandom(7);
+  const pick = (list) => list[Math.floor(random() * list.length)];
+  const between = (min, max) => min + Math.floor(random() * (max - min + 1));
+
+  const verbs = ['total', 'average', 'group', 'filter', 'count', 'rank', 'sort', 'match'];
+  const nouns = ['sales', 'refunds', 'invoices', 'taxes', 'payouts', 'accounts', 'fees', 'orders'];
+  const fields = ['amount', 'quantity', 'discount', 'tax', 'shipping', 'balance'];
+  const bodyLine = () =>
+    `        value = row.${pick(fields)} ${pick(['*', '+', '-'])} ${between(1, 99)}`;
+  /** The file's functions, in order: a name and its body lines. */
+  const functions = [];
+  const unusedName = () => {
+    for (;;) {
+      const name = `${pick(verbs)}_${pick(nouns)}`;
+      if (!functions.some((fn) => fn.name === name)) return name;
+    }
+  };
+  const addFunction = (size) => {
+    const fn = { name: unusedName(), body: Array.from({ length: size }, bodyLine) };
+    functions.splice(between(0, functions.length), 0, fn);
+    return fn.name;
+  };
+  const text = () =>
+    `"""Reports over ledger rows."""\n\n${functions
+      .map(
+        (fn) =>
+          `def ${fn.name}(rows):\n    result = []\n    for row in rows:\n${fn.body.join('\n')}\n        result.append(value)\n    return result\n`,
+      )
+      .join('\n\n')}`;
+
+  let file = 'src/ledger/summary.py';
+  let time = Date.parse('2024-01-08T10:00:00Z');
+  const people = ['alice', 'alice', 'alice', 'bob', 'bob', 'carol', 'carol', 'dan'];
+  const commitAs = async (person, message) => {
+    repo.as(person, new Date(time).toISOString().slice(0, 19));
+    await repo.write(file, text());
+    repo.commit(message);
+  };
+
+  await repo.write('README.md', '# ledger\n\nReports over ledger rows.\n');
+  await repo.write('src/ledger/__init__.py', 'from . import summary\n');
+  for (let i = 0; i < 3; i++) addFunction(between(2, 5));
+  await commitAs('alice', 'Start the ledger reports');
+
+  for (let step = 1; step <= 48; step++) {
+    // A busy week in August 2024: six commits in five days, by Bob and Carol.
+    const busy = step >= 18 && step <= 23;
+    time += busy ? between(10, 20) * 3_600_000 : between(4, 26) * 86_400_000;
+    const person = busy ? pick(['bob', 'carol']) : pick(people);
+    let message;
+    if (step === 12) {
+      repo.git('mv', 'src/ledger/summary.py', 'src/ledger/report.py');
+      await repo.write('src/ledger/__init__.py', 'from . import report\n');
+      file = 'src/ledger/report.py';
+      message = 'Rename summary.py to report.py';
+    } else if (step === 30) {
+      const names = [addFunction(8), addFunction(10), addFunction(12)];
+      message = `Add ${names.join(', ')}`;
+    } else if (step === 41) {
+      const removed = functions.splice(0, 2).map((fn) => fn.name);
+      message = `Remove ${removed.join(' and ')}`;
+    } else if (random() < 0.3 || functions.length < 3) {
+      message = `Add ${addFunction(between(2, 6))}`;
+    } else {
+      const fn = pick(functions);
+      const at = between(0, fn.body.length - 1);
+      fn.body.splice(at, between(1, 2), ...Array.from({ length: between(1, 3) }, bodyLine));
+      message = pick([`Fix rounding in ${fn.name}`, `Simplify ${fn.name}`, `Speed up ${fn.name}`]);
+    }
+    await commitAs(person, message);
+  }
+}
+
+// ---------------------------------------------------------------------------------------------
 
 async function makeEmpty() {
   const repo = await Repo.init('empty');
@@ -962,6 +1052,7 @@ await prepareOutDir();
 await makeStructureDiff();
 await makeHistory();
 await makeGraph();
+await makeFileChart();
 await makeMergeConflict();
 await makeRebaseConflict();
 await makeEdgeCases(join(outDir, 'history-origin.git'));
@@ -972,6 +1063,7 @@ for (const name of [
   'structure-diff',
   'history',
   'graph',
+  'file-chart',
   'merge-conflict',
   'rebase-conflict',
   'edge-cases',

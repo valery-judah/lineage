@@ -382,6 +382,42 @@ export interface GraphCommitDetails {
   files: CommitFile[];
 }
 
+/** One commit in the File History Chart. */
+export interface HistoryChartCommit {
+  sha: string;
+  author: string;
+  authorEmail: string;
+  /** Milliseconds since 1970: when the change was written or committed (lineage.dates.source). */
+  time: number;
+  /** The same date, written the way Lineage shows dates. */
+  date: string;
+  summary: string;
+  /** Lines the commit added to and deleted from the file; both 0 for a binary file. */
+  added: number;
+  deleted: number;
+  binary?: boolean;
+  /** A = the commit added the file, R = renamed it, M = changed it. */
+  status: string;
+  /** The file's path before the commit renamed it. */
+  renamedFrom?: string;
+}
+
+/** The File History Chart's data: the commits that changed one file. */
+export interface HistoryChartData {
+  /** The file, relative to the repository root; missing when no file is shown. */
+  path?: string;
+  /** The repository's folder, for the commands of the right-click menu. */
+  root?: string;
+  /** Newest first, as Git lists them. */
+  commits: HistoryChartCommit[];
+  /** The commit the editor shows the file at, when it shows an older version. */
+  shownSha?: string;
+  /** VS Code's display language, for the dates on the time axis. */
+  locale: string;
+  /** Shown in place of the chart: no file, a file outside Git, no commits yet, or a Git error. */
+  message?: string;
+}
+
 /** One file's diff on a changes page. The extension sends them one by one. */
 export type FileDiffState =
   | { status: 'loading' }
@@ -404,6 +440,7 @@ export type ExtensionToWebview =
   | { type: 'graphDetails'; details: GraphCommitDetails | undefined }
   /** Graph: select a commit and scroll to it, such as after a command made it the new HEAD. */
   | { type: 'graphSelect'; sha: string }
+  | { type: 'showHistoryChart'; data: HistoryChartData }
   /** null: the active theme couldn't be read; use a built-in light or dark theme. */
   | { type: 'theme'; theme: SyntaxTheme | null };
 
@@ -452,4 +489,6 @@ export type WebviewToExtension =
   /** Graph: open one changed file of the selected commit in the diff viewer. */
   | { type: 'graphOpenFile'; sha: string; index: number }
   /** Graph: open a commit's page. */
-  | { type: 'graphOpenCommit'; sha: string };
+  | { type: 'graphOpenCommit'; sha: string }
+  /** File History Chart: open what the commit changed in the file. */
+  | { type: 'historyChartOpen'; sha: string };

@@ -72,6 +72,11 @@ export const FEATURE_SWITCHES: readonly FeatureSwitch[] = [
     detail: 'Every branch’s commits with the lines between them, in the panel',
   },
   {
+    setting: 'lineage.fileHistoryChart.enabled',
+    label: 'File History Chart',
+    detail: 'The active file’s commits on a time axis, by author, in the panel',
+  },
+  {
     setting: 'lineage.merge.enabled',
     label: 'Merge tool',
     detail: 'The conflicts page and the three-pane merge tool for conflicted files',
