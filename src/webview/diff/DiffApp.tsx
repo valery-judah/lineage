@@ -270,7 +270,12 @@ function FileListControls({ list }: { list: FileListPosition }) {
 /** Older / Newer for stepping through the commits that changed the file, or the followed lines. */
 function HistoryControls({ history }: { history: HistoryPosition }) {
   const navigate = (direction: 'older' | 'newer') => postMessage({ type: 'navigate', direction });
-  const changed = history.of === 'lines' ? 'changed these lines' : 'changed the file';
+  const changed =
+    history.of === 'lines'
+      ? 'changed these lines'
+      : history.of === 'function'
+        ? 'changed this function'
+        : 'changed the file';
   return (
     <ToolGroup>
       <TextButton
