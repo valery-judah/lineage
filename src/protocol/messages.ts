@@ -1,7 +1,13 @@
 // Messages between the extension host and the webviews. Types only.
 import type { DiffResult } from '../engine/api';
 
-export type { Change, ChangeKind, DiffResult, TextRange } from '../engine/api';
+export type {
+  Change,
+  ChangeKind,
+  DiffResult,
+  OutlineChange,
+  TextRange,
+} from '../engine/api';
 
 export interface DiffSide {
   label: string;
@@ -95,6 +101,11 @@ export interface DiffViewSettings {
    * PyCharm, shapes join the blocks' two sides. Pages of several diffs always pad.
    */
   alignChanges: boolean;
+  /**
+   * Commit and comparison pages: list the functions, classes, and methods with changes under each
+   * file in the file list.
+   */
+  showOutline: boolean;
 }
 
 export interface HistoryPosition {

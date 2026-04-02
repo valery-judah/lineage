@@ -136,7 +136,7 @@ This is the main reason for the project. The diff parses both versions of a file
 | Line diff fallback        | Use a normal line diff for unsupported languages, files that don't parse, and very large files. The toolbar shows which mode is active.                       | difftastic                                     | P0  |
 | Moved code (same file)    | Show moved code as a move, link the old and new places, and highlight only the edits inside it.                                                               | SemanticDiff, SemanticMerge                    | P0  |
 | Rename detection          | Show a renamed variable or function as one rename, instead of a change at every place it's used.                                                              | —                                              | P1  |
-| Change outline            | A list of the functions, classes, and methods that were added, removed, changed, or moved, with a link to each.                                               | SemanticMerge                                  | P1  |
+| Change outline            | A list of the functions, classes, and methods that were added, removed, changed, or moved, with a link to each. Done (work queue item 14).                    | SemanticMerge                                  | P1  |
 | Ignore import order       | Hide changes that only reorder imports.                                                                                                                       | JetBrains                                      | P1  |
 | Function history          | Commits that changed a chosen function, following it when it moves inside the file.                                                                           | `git log -L` (built into Git), JetBrains       | P1  |
 | Moved code (across files) | Detect a function moved from one file to another in the same commit.                                                                                          | SemanticMerge                                  | P2  |
@@ -288,6 +288,14 @@ Items found while comparing with PyCharm (see [pycharm-review.md](pycharm-review
 - **What:** GitLens's Visual File History in the panel: the active file's commits on a time axis, one row per author, with dots sized by the lines changed and bars for the lines added and deleted.
 - **Done when:** `src/ledger/report.py` in the `file-chart` test repo shows its 49 commits by four authors across the rename; zooming in on August 2024 separates the busy week's commits; clicking a commit opens its change with Older / Newer.
 - **Notes:** a webview view in its own panel tab, following the active editor like the File History view, and listing the same commits (merges that didn't change the file are left out). Line counts come from a second `git log --follow --numstat`, since Git can't print them with the file's status in one log. Zoom and the selection reset when the file changes, and stay when its history is read again after a commit.
+
+### 14. Change outline (P1, section 11) — done
+
+- **What:** the functions, classes, and methods a change added, removed, changed, or moved, each a link to its first change.
+- **Where:** under each file in the file list of commit and comparison pages, and in a toolbar menu of the diff viewer.
+- **Settings:** `lineage.diff.showOutline` (on), also a button at the top of the file list.
+- **Done when:** the `structure-diff` test repo's changes page lists the changed methods of `cache.py` under `TTLCache`, `set` as removed, and `balance` and `history` in `account.py` as moved; clicking one scrolls to it.
+- **Notes:** the engine lists both versions' definitions as the author CodeLens does (top-level functions and classes, and what's inside classes), pairs them by the structure diff's node pairs, so a renamed function stays one function, then by name inside the same class, and counts the changes inside each. A class with changed methods counts as changed and lists them under it. A definition moved with its class isn't marked as moved on its own. Only the structure diff has an outline: files with syntax errors and other languages have none, since their definitions can be missing or cut short. Removed definitions are listed where they would be in the new version. Interfaces, type aliases, and enums aren't listed, as in the CodeLens.
 
 ## Out of scope
 

@@ -18,6 +18,7 @@ export const DEFAULT_DIFF_SETTINGS: DiffViewSettings = {
   ignoreLineEndings: true,
   continueToNextFile: true,
   alignChanges: false,
+  showOutline: true,
 };
 
 /** The current settings, and a function that changes them (here at once, and in VS Code). */

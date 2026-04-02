@@ -422,10 +422,13 @@ const flashField = StateField.define<DecorationSet>({
 
 export const flashExtension: Extension = flashField;
 
-/** Scrolls a range to the middle of the pane and highlights it briefly. */
-export function flashRange(view: EditorView, from: number, to: number): void {
+/** Highlights a range briefly and, unless `scroll` is false, scrolls it to the middle of the pane. */
+export function flashRange(view: EditorView, from: number, to: number, scroll = true): void {
   view.dispatch({
-    effects: [setFlash.of({ from, to }), EditorView.scrollIntoView(from, { y: 'center' })],
+    effects: [
+      setFlash.of({ from, to }),
+      ...(scroll ? [EditorView.scrollIntoView(from, { y: 'center' })] : []),
+    ],
   });
   setTimeout(() => {
     if (view.dom.isConnected) view.dispatch({ effects: setFlash.of(null) });

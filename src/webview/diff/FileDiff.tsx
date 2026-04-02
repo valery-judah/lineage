@@ -1,6 +1,7 @@
 import { forwardRef } from 'react';
 import type { DiffViewData, DiffViewSettings, SyntaxTheme } from '../../protocol/messages';
 import { InlineDiff } from './InlineDiff';
+import type { Side } from './layout';
 import { SideBySideDiff } from './SideBySideDiff';
 import type { StagingControls } from './staging-ui';
 import { type SyntaxRuns, useSyntaxRuns } from './use-syntax';
@@ -13,6 +14,11 @@ export interface FileDiffHandle {
   goToChange(direction: 1 | -1 | 'first' | 'last'): boolean;
   /** Screen positions (y) of the changes, top to bottom. */
   changePositions(): number[];
+  /**
+   * Scrolls line `line` (0-based) of one side to the middle and highlights it for a moment.
+   * Hidden unchanged code around the line is shown first.
+   */
+  showLine(side: Side, line: number): void;
 }
 
 /** Props of the side-by-side and inline views. */

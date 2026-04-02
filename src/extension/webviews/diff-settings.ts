@@ -21,6 +21,7 @@ export function readDiffSettings(): DiffViewSettings {
     ignoreLineEndings: config.get('ignoreLineEndings', true),
     continueToNextFile: config.get('continueToNextFile', true),
     alignChanges: config.get('alignChanges', false),
+    showOutline: config.get('showOutline', true),
   };
 }
 

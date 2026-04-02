@@ -47,27 +47,53 @@ function definitionOf(
   return undefined;
 }
 
-export function outlineOf(root: Node, config: OutlineConfig): OutlineItem[] {
-  const items: OutlineItem[] = [];
-  const visit = (node: Node, inClass: boolean): void => {
+/** A function, method, or class, with where it is in the text. */
+export interface Definition extends OutlineItem {
+  /** Offsets of the definition with what belongs to it (decorators, `export`), end exclusive. */
+  start: number;
+  end: number;
+  /** The definition's own node, without the nodes around it: its type and offsets. */
+  node: { type: string; start: number; end: number };
+  /** Index of the class it's in, when it's in one. */
+  parent?: number;
+}
+
+/**
+ * Top-level functions and classes, and what's inside classes, in the order of the text. Functions
+ * inside functions aren't listed.
+ */
+export function definitionsOf(root: Node, config: OutlineConfig): Definition[] {
+  const items: Definition[] = [];
+  const visit = (node: Node, parent: number | undefined): void => {
     for (const child of node.namedChildren) {
       const definition = definitionOf(child, config);
       if (definition) {
         const outer = withWrappers(child, config);
+        const index = items.length;
         items.push({
-          kind: definition.kind === 'function' && inClass ? 'method' : definition.kind,
+          kind: definition.kind === 'function' && parent !== undefined ? 'method' : definition.kind,
           name: definition.name,
           startLine: outer.startPosition.row,
           endLine: lastLine(outer),
+          start: outer.startIndex,
+          end: outer.endIndex,
+          node: { type: child.type, start: child.startIndex, end: child.endIndex },
+          ...(parent !== undefined && { parent }),
         });
         // Methods of classes are listed; functions inside functions aren't.
-        if (definition.kind === 'class') visit(child, true);
+        if (definition.kind === 'class') visit(child, index);
         continue;
       }
       if (config.scopes.includes(child.type)) continue;
-      visit(child, inClass);
+      visit(child, parent);
     }
   };
-  visit(root, false);
-  return items.sort((a, b) => a.startLine - b.startLine);
+  visit(root, undefined);
+  return items;
+}
+
+export function outlineOf(root: Node, config: OutlineConfig): OutlineItem[] {
+  return definitionsOf(root, config)
+    .map(({ kind, name, startLine, endLine }) => ({ kind, name, startLine, endLine }))
+    .sort((a, b) => a.startLine - b.startLine);
 }
