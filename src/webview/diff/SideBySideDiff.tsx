@@ -4,6 +4,7 @@ import { forwardRef, useEffect, useImperativeHandle, useRef } from 'react';
 import type { DiffViewData } from '../../protocol/messages';
 import { diffSplit } from '../../protocol/pane-sizes';
 import { Sash } from '../shared/Sash';
+import { syncSideways } from '../shared/scroll-sideways';
 import { vscodeTheme } from '../shared/theme';
 import { ConnectorStrip, syncByLines } from './connectors';
 import { changeDecorations, flashExtension, flashRange, insertionDecorations } from './decorations';
@@ -186,6 +187,7 @@ export const SideBySideDiff = forwardRef<FileDiffHandle, DiffViewProps>(function
     const stopWheel = fill
       ? forwardWheel(views.before.scrollDOM, views.after.scrollDOM)
       : undefined;
+    const stopSideways = syncSideways(SIDES.map((side) => views[side].scrollDOM));
     const previous = lastScroll.current;
     const frame = fill
       ? requestAnimationFrame(() => {
@@ -204,6 +206,7 @@ export const SideBySideDiff = forwardRef<FileDiffHandle, DiffViewProps>(function
       cancelAnimationFrame(frame);
       lastScroll.current = { path: data.path, top: views.after.scrollDOM.scrollTop };
       stopSync?.();
+      stopSideways();
       for (const side of SIDES) views[side].scrollDOM.removeEventListener('scroll', drawOnScroll);
       strip?.destroy();
       stopWheel?.();
@@ -422,8 +425,8 @@ const overviewGutter = gutter({
 /**
  * The old side of a scrolling diff has no vertical scrollbar, so the two line number columns
  * sit next to each other (the new side's scrollbar serves both). Turning the wheel over the old
- * side scrolls the new side, which the old side follows. Sideways scrolling stays with the old
- * side. Returns a function that stops it.
+ * side scrolls the new side, which the old side follows. Sideways scrolling scrolls the old side
+ * itself, and `syncSideways` moves the new side with it. Returns a function that stops it.
  */
 function forwardWheel(from: HTMLElement, to: HTMLElement): () => void {
   const onWheel = (event: WheelEvent) => {

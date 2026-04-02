@@ -24,6 +24,7 @@ import {
 import type { MergeViewChunk, MergeViewData, SyntaxTheme } from '../../protocol/messages';
 import { LINE_HEIGHT } from '../diff/decorations';
 import { applySyntax, highlight, syntaxExtension } from '../diff/syntax';
+import { syncSideways } from '../shared/scroll-sideways';
 import { vscodeTheme } from '../shared/theme';
 import {
   acceptChange,
@@ -315,7 +316,10 @@ export interface MergeEditorOptions {
   onProgress(progress: MergeProgress): void;
 }
 
-/** Scroll the panes together. Returns a function that stops it. */
+/**
+ * Scrolls the panes up and down together (`syncSideways` does it sideways). Returns a function
+ * that stops it.
+ */
 function syncScrolling(scrollers: HTMLElement[], onScroll: () => void): () => void {
   let leader: HTMLElement | null = null;
   let frame = 0;
@@ -393,10 +397,13 @@ export class MergeEditor {
         }),
       });
     this.views = { ours: side('ours'), result, theirs: side('theirs') };
-    this.stopSync = syncScrolling(
-      PANES.map((pane) => this.views[pane].scrollDOM),
-      () => this.scheduleLayout(),
-    );
+    const scrollers = PANES.map((pane) => this.views[pane].scrollDOM);
+    const stopScrolling = syncScrolling(scrollers, () => this.scheduleLayout());
+    const stopSideways = syncSideways(scrollers);
+    this.stopSync = () => {
+      stopScrolling();
+      stopSideways();
+    };
     this.updateSides();
     this.scheduleLayout();
     options.onProgress(this.progress());
