@@ -8,10 +8,12 @@ All notable changes to Lineage are listed here.
 
 - A File History Chart in the panel: the active file's commits on a time axis, one row per author, with dots sized by the lines each commit changed and bars for the lines added and deleted. It zooms, pans, and opens a commit's change on click.
 - Scala 2 and Scala 3 in the structure diff, the authors above functions and classes, and the merge tool's syntax check, and Scala colors in the diff and merge views. Optional semicolons, trailing commas, and Scala 3 `end` markers count as formatting.
+- Marks on the diff viewer's scrollbars show where the changes are; clicking one goes there.
 - Dragging the line next to the commit page's file list, or between the two sides of a side by side diff, changes their widths. A double-click on the line puts back the default width. Lineage remembers the widths between sessions.
 
 ### Changed
 
+- The diff colors follow PyCharm: in side by side mode, a block with lines on both sides is blue on both sides, a block that only adds lines is green, and one that only removes lines is gray. The inline view shows old lines gray and new lines green.
 - The diff viewer, commit page, and merge tool toolbars use VS Code's icons, laid out as in PyCharm: ↑ ↓ for changes, ← 2/5 files → for files, and icon buttons for collapsing unchanged code, side by side or inline, and the settings menu. The collapse switch is no longer repeated in the settings menu.
 
 ## 0.1.0 (unreleased)

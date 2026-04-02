@@ -18,10 +18,12 @@ import {
   inlineDoc,
   inlineFolds,
   inlineLines,
+  kindSpans,
   moveLines,
   realLineCount,
 } from './lines';
 import { goToChange, type NavigationState, stopPositions, type Target } from './navigation';
+import { changeOverview } from './overview';
 import { pageTheme } from './SideBySideDiff';
 import { blockGutter, type StagingControls, selectionListener } from './staging-ui';
 import { applySyntax, syntaxExtension, type TokenRun } from './syntax';
@@ -76,7 +78,7 @@ export const InlineDiff = forwardRef<FileDiffHandle, DiffViewProps>(function Inl
     const folds = collapseUnchanged
       ? inlineFolds(lines, contextLines).map((span, id) => ({ id, ...span }))
       : [];
-    const { decorations, moves, targets } = inlineDecorations(
+    const { decorations, moves, targets, kinds } = inlineDecorations(
       inline,
       layouts,
       endings,
@@ -108,6 +110,7 @@ export const InlineDiff = forwardRef<FileDiffHandle, DiffViewProps>(function Inl
           vscodeTheme,
           fill ? [] : pageTheme,
           EditorView.decorations.of(decorations),
+          fill ? changeOverview(kindSpans(kinds)) : [],
           foldExtension(folds, (id) => expandFoldIn(view, id)),
           flashExtension,
           syntaxExtension,

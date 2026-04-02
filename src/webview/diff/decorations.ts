@@ -3,7 +3,7 @@
 import { type Extension, type Range, StateEffect, StateField, type Text } from '@codemirror/state';
 import { Decoration, type DecorationSet, EditorView, WidgetType } from '@codemirror/view';
 import { otherSide, type PaneLayout, type PaneRange, type Side } from './layout';
-import type { EndingChange, InlineDoc } from './lines';
+import type { EndingChange, InlineDoc, LineKind } from './lines';
 
 /** Line height in em; the theme uses the same value, so spacer heights match real lines. */
 export const LINE_HEIGHT = 1.5;
@@ -75,11 +75,15 @@ function endingMark(label: string): Decoration {
   return mark;
 }
 
-/** Highlight class and tooltip for a change on one side. */
+/**
+ * Highlight class and tooltip for a change on one side. In the side by side view, text replaced in
+ * place is "changed" on both sides; in the inline view, old text is "removed" and new text "added".
+ */
 function changeMark(
   change: PaneLayout['changes'][number]['change'],
   side: Side,
   partnerLine: number | undefined,
+  inline: boolean,
 ): Decoration {
   if (change.formatting) {
     return Decoration.mark({
@@ -94,53 +98,45 @@ function changeMark(
         : `Moved from line ${partnerLine}. Click to go there.`;
     return Decoration.mark({ class: 'cm-diff-moved', attributes: { title } });
   }
-  return Decoration.mark({ class: side === 'before' ? 'cm-diff-removed' : 'cm-diff-added' });
+  if (change.kind === 'updated' && !inline) return changedMark;
+  return side === 'before' ? removedMark : addedMark;
 }
 
+const changedMark = Decoration.mark({ class: 'cm-diff-changed' });
+const removedMark = Decoration.mark({ class: 'cm-diff-removed' });
+const addedMark = Decoration.mark({ class: 'cm-diff-added' });
+
+/** The line background class of each kind of line. */
+export const LINE_CLASSES: Record<LineKind, string> = {
+  added: 'cm-diff-line-added',
+  removed: 'cm-diff-line-removed',
+  changed: 'cm-diff-line-changed',
+  moved: 'cm-diff-line-moved',
+};
+
+/** The side by side view's decorations for one side. `kinds` comes from `lineKinds`. */
 export function changeDecorations(
   side: Side,
   layout: PaneLayout,
   otherDoc: Text,
+  kinds: ReadonlyMap<number, LineKind>,
   endings: readonly EndingChange[] = [],
 ): DecorationSet {
   const { doc } = layout;
   const ranges: Range<Decoration>[] = [];
-  /** Line number → background class. Added/removed wins over moved. */
-  const lineClasses = new Map<number, string>();
 
   for (const { change, range, partner } of layout.changes) {
     if (range.to <= range.from) continue;
     const partnerLine = partner && otherDoc.lineAt(partner.from).number;
-    ranges.push(changeMark(change, side, partnerLine).range(range.from, range.to));
-
-    if (change.formatting) continue;
-    const lineClass =
-      change.kind === 'moved'
-        ? 'cm-diff-line-moved'
-        : side === 'before'
-          ? 'cm-diff-line-removed'
-          : 'cm-diff-line-added';
-    const first = doc.lineAt(range.from).number;
-    const last = doc.lineAt(range.to).number;
-    for (let line = first; line <= last; line++) {
-      const existing = lineClasses.get(line);
-      if (!existing || (existing === 'cm-diff-line-moved' && lineClass !== existing)) {
-        lineClasses.set(line, lineClass);
-      }
-    }
-  }
-
-  const ownLineClass = side === 'before' ? 'cm-diff-line-removed' : 'cm-diff-line-added';
-  for (const line of layout.modifiedLines) {
-    if (!lineClasses.has(line) && line <= doc.lines) lineClasses.set(line, ownLineClass);
+    ranges.push(changeMark(change, side, partnerLine, false).range(range.from, range.to));
   }
   for (const { line, label } of endings) {
-    if (!lineClasses.has(line + 1)) lineClasses.set(line + 1, ownLineClass);
     ranges.push(endingMark(label).range(doc.line(line + 1).to));
   }
-
-  for (const [line, lineClass] of lineClasses) {
-    ranges.push(Decoration.line({ class: lineClass }).range(doc.line(line).from));
+  for (const [line, kind] of kinds) {
+    if (line <= doc.lines) {
+      ranges.push(Decoration.line({ class: LINE_CLASSES[kind] }).range(doc.line(line).from));
+    }
   }
 
   const lineHeight = lineHeightPixels();
@@ -166,14 +162,21 @@ export interface InlineMove {
 
 /**
  * Decorations for the inline view: each side's changes on the lines shown from that side.
- * Also returns the moved blocks (for click-to-jump) and the position of each changed block.
+ * Also returns the moved blocks (for click-to-jump), the position of each changed block, and the
+ * kind of each changed line.
  */
 export function inlineDecorations(
   inline: InlineDoc,
   layouts: Record<Side, PaneLayout>,
   endings: Record<Side, readonly EndingChange[]>,
   showFormatting: boolean,
-): { decorations: DecorationSet; moves: InlineMove[]; targets: number[] } {
+): {
+  decorations: DecorationSet;
+  moves: InlineMove[];
+  targets: number[];
+  /** The kind of each changed line (1-based): old lines are "removed", new lines "added". */
+  kinds: Map<number, LineKind>;
+} {
   const { doc, lines } = inline;
   const ranges: Range<Decoration>[] = [];
   const moves: InlineMove[] = [];
@@ -188,7 +191,7 @@ export function inlineDecorations(
       const parts = inline.mapRange(side, range.from, range.to);
       if (parts.length === 0) continue;
       const partnerLine = partner && otherDoc.lineAt(partner.from).number;
-      const mark = changeMark(change, side, partnerLine);
+      const mark = changeMark(change, side, partnerLine, true);
       const counts = !change.formatting || showFormatting;
       for (const part of parts) {
         if (part.to > part.from) ranges.push(mark.range(part.from, part.to));
@@ -217,20 +220,18 @@ export function inlineDecorations(
   }
 
   const targets: number[] = [];
+  const kinds = new Map<number, LineKind>();
   for (const [index, line] of lines.entries()) {
     if (line.kind === 'context') continue;
     const position = doc.line(index + 1).from;
     if (index === 0 || lines[index - 1]?.kind === 'context') targets.push(position);
     const onlyMoved = movedLines.has(index) && !edited.has(index);
-    const lineClass = onlyMoved
-      ? 'cm-diff-line-moved'
-      : line.kind === 'removed'
-        ? 'cm-diff-line-removed'
-        : 'cm-diff-line-added';
-    ranges.push(Decoration.line({ class: lineClass }).range(position));
+    const kind: LineKind = onlyMoved ? 'moved' : line.kind;
+    kinds.set(index + 1, kind);
+    ranges.push(Decoration.line({ class: LINE_CLASSES[kind] }).range(position));
   }
 
-  return { decorations: Decoration.set(ranges, true), moves, targets };
+  return { decorations: Decoration.set(ranges, true), moves, targets, kinds };
 }
 
 const setFlash = StateEffect.define<{ from: number; to: number } | null>();

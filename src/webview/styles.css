@@ -12,11 +12,27 @@ body {
   color: var(--vscode-foreground);
   background: var(--vscode-editor-background);
 
-  /* Diff colors from the VS Code theme, with fallbacks for themes that don't set them. */
+  /*
+   * Diff colors, as PyCharm uses them: added code green (VS Code's own color), changed code blue,
+   * removed code gray. Taken from the VS Code theme, with fallbacks for themes that don't set them.
+   */
+  --diff-added-color: var(--vscode-editorGutter-addedBackground, #2ea043);
   --diff-added-text: var(--vscode-diffEditor-insertedTextBackground, rgba(156, 204, 44, 0.25));
-  --diff-removed-text: var(--vscode-diffEditor-removedTextBackground, rgba(255, 0, 0, 0.25));
   --diff-added-line: var(--vscode-diffEditor-insertedLineBackground, rgba(155, 185, 85, 0.15));
-  --diff-removed-line: var(--vscode-diffEditor-removedLineBackground, rgba(255, 0, 0, 0.15));
+  --diff-changed-color: var(--vscode-editorGutter-modifiedBackground, #0078d4);
+  --diff-changed-text: color-mix(in srgb, var(--diff-changed-color) 40%, transparent);
+  --diff-changed-line: color-mix(in srgb, var(--diff-changed-color) 18%, transparent);
+  --diff-removed-color: color-mix(
+    in srgb,
+    var(--vscode-editor-foreground, #cccccc) 45%,
+    transparent
+  );
+  --diff-removed-text: color-mix(
+    in srgb,
+    var(--vscode-editor-foreground, #cccccc) 22%,
+    transparent
+  );
+  --diff-removed-line: color-mix(in srgb, var(--vscode-editor-foreground, #cccccc) 9%, transparent);
   --diff-moved: var(--vscode-charts-purple, #b180d7);
   --diff-fill: var(--vscode-diffEditor-diagonalFill, rgba(204, 204, 204, 0.2));
   --diff-border: var(--vscode-panel-border, rgba(128, 128, 128, 0.35));
@@ -270,12 +286,20 @@ body {
   background: var(--diff-removed-text);
 }
 
+.cm-diff-changed {
+  background: var(--diff-changed-text);
+}
+
 .cm-diff-line-added {
   background: var(--diff-added-line);
 }
 
 .cm-diff-line-removed {
   background: var(--diff-removed-line);
+}
+
+.cm-diff-line-changed {
+  background: var(--diff-changed-line);
 }
 
 .cm-diff-line-moved {
@@ -359,6 +383,39 @@ body {
   border-radius: 3px;
   color: var(--vscode-descriptionForeground);
   font-size: 0.85em;
+}
+
+/* Marks on the scrollbar where the changes are. */
+.cm-diff-overview {
+  position: absolute;
+  top: 0;
+  right: 0;
+  z-index: 1;
+  pointer-events: none;
+}
+
+.cm-diff-overview-mark {
+  position: absolute;
+  left: 2px;
+  right: 2px;
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+.cm-diff-overview-mark.added {
+  background: var(--diff-added-color);
+}
+
+.cm-diff-overview-mark.changed {
+  background: var(--diff-changed-color);
+}
+
+.cm-diff-overview-mark.removed {
+  background: var(--diff-removed-color);
+}
+
+.cm-diff-overview-mark.moved {
+  background: var(--diff-moved);
 }
 
 /* Blank lines that keep the two sides aligned. */

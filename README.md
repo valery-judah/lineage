@@ -27,6 +27,7 @@ The [user guide](docs/user-guide.md) describes each feature in full.
 - For TypeScript, JavaScript, Python, and Scala, the diff compares code by its structure: it finds moved code and links both places, and hides formatting-only changes (quote style, trailing commas) unless you turn them on. Other languages, and files with syntax errors, get a line diff.
 - Both sides stay aligned and scroll together. **F7** / **Shift+F7** move between changes, and when the diff was opened from a list of files (a commit, a comparison, or your staged or unstaged changes), F7 at the last change moves on to the next file.
 - The toolbar uses VS Code's icons, laid out as in PyCharm: ↑ ↓ for changes, ← → for files, a button that collapses unchanged code, side by side or inline (also **Alt+I**), and a gear menu for what the comparison ignores (whitespace, blank lines, letter case, line endings). Drag the line between the two sides to change their widths.
+- Changes are colored as in PyCharm: changed lines blue on both sides, added lines green, removed lines gray, moved code purple. Marks on the scrollbars show where the changes are.
 - Code is colored with your current VS Code theme, using the same grammars as the editor.
 - **Lineage: Compare with HEAD / Previous Revision / Branch or Tag… / Commit…** open the viewer for the active file against those versions. The comparison with HEAD includes unsaved edits and updates as you type.
 

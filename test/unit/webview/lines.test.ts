@@ -1,6 +1,7 @@
 import { Text } from '@codemirror/state';
 import { describe, expect, it } from 'vitest';
 import type { DiffViewData } from '../../../src/protocol/messages';
+import { layoutPanes } from '../../../src/webview/diff/layout';
 import {
   endingChanges,
   foldSpan,
@@ -9,7 +10,10 @@ import {
   inlineDoc,
   inlineFolds,
   inlineLines,
+  kindSpans,
+  lineKinds,
   lineTerminators,
+  realLineCount,
   rowSelection,
   sideBySideFolds,
 } from '../../../src/webview/diff/lines';
@@ -244,5 +248,120 @@ describe('rowSelection', () => {
       after: [1, 2],
     });
     expect(rowSelection(alignment, 'before', [2], counts)).toEqual({ before: [2], after: [3] });
+  });
+});
+
+describe('lineKinds', () => {
+  type TestChange = {
+    kind: string;
+    before?: [number, number];
+    after?: [number, number];
+    formatting?: boolean;
+  };
+  const kindsOf = (
+    before: string,
+    after: string,
+    changes: TestChange[],
+    alignment: [number, number][],
+  ) => {
+    const data = {
+      before: { label: '', text: before },
+      after: { label: '', text: after },
+      result: {
+        alignment,
+        changes: changes.map((change) => ({
+          kind: change.kind,
+          formatting: change.formatting,
+          ...(change.before && { before: { start: change.before[0], end: change.before[1] } }),
+          ...(change.after && { after: { start: change.after[0], end: change.after[1] } }),
+        })),
+      },
+    } as unknown as DiffViewData;
+    const layouts = layoutPanes(data);
+    const lineCounts = {
+      before: realLineCount(before, layouts.before.doc),
+      after: realLineCount(after, layouts.after.doc),
+    };
+    const kinds = lineKinds(layouts, alignment, { before: [], after: [] }, lineCounts);
+    return { before: Object.fromEntries(kinds.before), after: Object.fromEntries(kinds.after) };
+  };
+
+  it('colors a block with lines on both sides as changed, and one-sided blocks as added or removed', () => {
+    // b → B, and d added after c.
+    const kinds = kindsOf(
+      'a\nb\nc\n',
+      'a\nB\nc\nd\n',
+      [
+        { kind: 'updated', before: [2, 3], after: [2, 3] },
+        { kind: 'added', after: [6, 7] },
+      ],
+      [
+        [0, 0],
+        [1, 1],
+        [2, 2],
+      ],
+    );
+    expect(kinds).toEqual({ before: { 2: 'changed' }, after: { 2: 'changed', 4: 'added' } });
+  });
+
+  it('colors a removed block gray on the old side only', () => {
+    const kinds = kindsOf(
+      'a\nx\nb\n',
+      'a\nb\n',
+      [{ kind: 'removed', before: [2, 3] }],
+      [
+        [0, 0],
+        [2, 1],
+      ],
+    );
+    expect(kinds).toEqual({ before: { 2: 'removed' }, after: {} });
+  });
+
+  it('colors every line of a block as changed when one line became several', () => {
+    const kinds = kindsOf(
+      'a\nx\nb\n',
+      'a\ny\nz\nb\n',
+      [
+        { kind: 'updated', before: [2, 3], after: [2, 3] },
+        { kind: 'added', after: [4, 5] },
+      ],
+      [
+        [0, 0],
+        [2, 3],
+      ],
+    );
+    expect(kinds).toEqual({ before: { 2: 'changed' }, after: { 2: 'changed', 3: 'changed' } });
+  });
+
+  it('keeps moved code apart, and leaves formatting changes uncolored', () => {
+    const kinds = kindsOf(
+      'f\na\nb\n',
+      'a\nb\nf\n',
+      [
+        { kind: 'moved', before: [0, 1], after: [4, 5] },
+        { kind: 'updated', before: [2, 3], after: [0, 1], formatting: true },
+      ],
+      [
+        [1, 0],
+        [2, 1],
+      ],
+    );
+    expect(kinds).toEqual({ before: { 1: 'moved' }, after: { 3: 'moved' } });
+  });
+});
+
+describe('kindSpans', () => {
+  it('joins neighboring lines of the same kind', () => {
+    const kinds = new Map([
+      [5, 'changed'],
+      [1, 'added'],
+      [2, 'added'],
+      [4, 'added'],
+    ] as const);
+    expect(kindSpans(kinds)).toEqual([
+      { from: 1, to: 2, kind: 'added' },
+      { from: 4, to: 4, kind: 'added' },
+      { from: 5, to: 5, kind: 'changed' },
+    ]);
   });
 });
