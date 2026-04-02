@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { DiffViewSettings } from '../../protocol/messages';
 import { MenuCheck, MenuRadio, MenuTitle, PopupMenu } from '../shared/PopupMenu';
+import { Icon, IconButton, ToolGroup } from '../shared/toolbar';
 import { onMessage, postMessage } from '../shared/vscode-api';
 
 /** Used until the extension sends the user's settings (the defaults in package.json). */
@@ -56,39 +57,32 @@ interface ControlProps {
 /** Side by side or inline, at the right of the toolbar (Alt+I switches). */
 export function LayoutToggle({ settings, onChange }: ControlProps) {
   return (
-    <span className="segmented" title="Switch with Alt+I">
-      <button
-        type="button"
-        className="segment"
-        aria-pressed={settings.layout === 'sideBySide'}
+    <ToolGroup>
+      <IconButton
+        icon="split-horizontal"
+        title="Side by side (Alt+I switches)"
+        pressed={settings.layout === 'sideBySide'}
         onClick={() => onChange({ layout: 'sideBySide' })}
-      >
-        Side by Side
-      </button>
-      <button
-        type="button"
-        className="segment"
-        aria-pressed={settings.layout === 'inline'}
+      />
+      <IconButton
+        icon="window"
+        title="Inline (Alt+I switches)"
+        pressed={settings.layout === 'inline'}
         onClick={() => onChange({ layout: 'inline' })}
-      >
-        Inline
-      </button>
-    </span>
+      />
+    </ToolGroup>
   );
 }
 
 /** Hides unchanged code, as PyCharm's "Collapse unchanged fragments" does. */
 export function CollapseToggle({ settings, onChange }: ControlProps) {
   return (
-    <button
-      type="button"
-      className="toggle-button"
-      aria-pressed={settings.collapseUnchanged}
-      title={`Hide unchanged code, keeping ${settings.contextLines} lines around each change`}
+    <IconButton
+      icon="fold"
+      title={`Collapse unchanged code, keeping ${settings.contextLines} lines around each change`}
+      pressed={settings.collapseUnchanged}
       onClick={() => onChange({ collapseUnchanged: !settings.collapseUnchanged })}
-    >
-      Collapse Unchanged
-    </button>
+    />
   );
 }
 
@@ -110,10 +104,14 @@ const WHITESPACE_CHOICES: {
   },
 ];
 
-/** The ⚙ menu: what the comparison ignores, and what the viewer shows. */
+/** The gear menu: what the comparison ignores, and what the viewer shows. */
 export function DiffSettingsMenu({ settings, onChange }: ControlProps) {
   return (
-    <PopupMenu label="⚙" title="Diff settings: what to ignore and what to show">
+    <PopupMenu
+      label={<Icon name="settings-gear" />}
+      title="Diff settings: what to ignore and what to show"
+      className="tool-button"
+    >
       <MenuTitle>Ignore Differences</MenuTitle>
       {WHITESPACE_CHOICES.map((choice) => (
         <MenuRadio
@@ -149,12 +147,6 @@ export function DiffSettingsMenu({ settings, onChange }: ControlProps) {
         title="Highlight changes that don’t affect the code: quote style, trailing commas, optional semicolons"
         checked={settings.showFormatting}
         onChange={(checked) => onChange({ showFormatting: checked })}
-      />
-      <MenuCheck
-        label="Collapse unchanged code"
-        title={`Hide unchanged code, keeping ${settings.contextLines} lines around each change`}
-        checked={settings.collapseUnchanged}
-        onChange={(checked) => onChange({ collapseUnchanged: checked })}
       />
       <MenuTitle>Navigation</MenuTitle>
       <MenuCheck

@@ -16,6 +16,8 @@ import {
   otherLayout,
   useDiffSettings,
 } from '../diff/settings';
+import { ChangeSteps, FileSteps } from '../diff/step-buttons';
+import { ToolGroup, ToolSeparator } from '../shared/toolbar';
 import { onMessage, postMessage } from '../shared/vscode-api';
 import { CommitLists } from './CommitLists';
 import { FileBlock, type FileBlockHandle } from './FileBlock';
@@ -201,23 +203,26 @@ export function ChangesApp() {
       </aside>
       <div className="changes-main">
         <header className="toolbar">
-          <span className="change-steps">
-            <button type="button" title="Previous change (Shift+F7)" onClick={() => goToChange(-1)}>
-              ↑
-            </button>
-            <button type="button" title="Next change (F7)" onClick={() => goToChange(1)}>
-              ↓
-            </button>
-          </span>
-          <span className="file-steps">
-            <button type="button" title="Previous file (Alt+↑)" onClick={() => goToFile(-1)}>
-              ↑ File
-            </button>
-            <button type="button" title="Next file (Alt+↓)" onClick={() => goToFile(1)}>
-              ↓ File
-            </button>
-          </span>
-          <CollapseToggle settings={settings} onChange={changeSettings} />
+          <ToolGroup>
+            <ChangeSteps onStep={goToChange} />
+            {page.files.length > 0 && (
+              <>
+                <ToolSeparator />
+                <FileSteps
+                  index={Math.min(activeFile, page.files.length - 1) + 1}
+                  count={page.files.length}
+                  previous={{ title: 'Previous file (Alt+↑)', enabled: true }}
+                  next={{
+                    title: 'Next file (Alt+↓)',
+                    enabled: activeFile < page.files.length - 1,
+                  }}
+                  onStep={goToFile}
+                />
+              </>
+            )}
+            <ToolSeparator />
+            <CollapseToggle settings={settings} onChange={changeSettings} />
+          </ToolGroup>
           <span className="path">{page.title}</span>
           <span className="muted">
             {page.labels.before} → {page.labels.after}
