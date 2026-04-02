@@ -33,7 +33,7 @@ These are open, and each one blocks publishing:
    git push origin main v0.2.0
    ```
 
-5. The tag starts the **Release** workflow. It checks that the tag matches `package.json`, runs CI, and publishes a GitHub release with the `.vsix` and the changelog section. While `package.json` has `"preview": true`, the release is marked as a prerelease. Follow it under the repository's **Actions** tab.
+5. The tag starts the **Release** workflow. It checks that the tag matches `package.json`, runs CI, and publishes a GitHub release with the `.vsix`, an archive of the test repos (`lineage-test-repos-<version>.tar.gz`, see [CONTRIBUTING](../CONTRIBUTING.md#test-repos)), and the changelog section. While `package.json` has `"preview": true`, the release is marked as a prerelease. Follow it under the repository's **Actions** tab.
 6. Download the `.vsix` from the release, install it in VS Code, and try it on a real repository (see below).
 7. Publish that file to both registries (see below).
 

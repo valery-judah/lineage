@@ -3,6 +3,7 @@ dist/
 out/
 .vscode-test/
 *.vsix
+lineage-test-repos-*.tar.gz
 .DS_Store
 *.swp
 test/repos/
