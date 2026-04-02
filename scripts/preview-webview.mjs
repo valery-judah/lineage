@@ -276,6 +276,8 @@ let settings = { ...defaults, ...JSON.parse(localStorage.getItem('lineage.diff')
 if (typeof settings.ignoreWhitespace === 'boolean') {
   settings.ignoreWhitespace = settings.ignoreWhitespace ? 'all' : 'none';
 }
+// The sizes set by dragging the lines between columns.
+let paneSizes = JSON.parse(localStorage.getItem('lineage.paneSizes') ?? '{}');
 const send = (message) => window.postMessage(message, '*');
 const engineQuery = () =>
   \`&ignoreWhitespace=\${settings.ignoreWhitespace}&ignoreCase=\${settings.ignoreCase}\` +
@@ -287,6 +289,7 @@ window.acquireVsCodeApi = () => ({
       setTimeout(() => {
         send({ type: 'theme', theme });
         send({ type: 'settings', settings });
+        send({ type: 'paneSizes', sizes: paneSizes });
         void onReady();
       });
     } else if (message.type === 'changeSettings') {
@@ -298,6 +301,10 @@ window.acquireVsCodeApi = () => ({
       if (engineKeys.some((key) => before[key] !== settings[key])) {
         void onEngineOptionsChange();
       }
+    } else if (message.type === 'savePaneSizes') {
+      paneSizes = message.sizes;
+      localStorage.setItem('lineage.paneSizes', JSON.stringify(paneSizes));
+      send({ type: 'paneSizes', sizes: paneSizes });
     } else if (typeof onOtherMessage === 'function' && onOtherMessage(message)) {
       // Handled by the page's script.
     } else {

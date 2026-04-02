@@ -29,6 +29,7 @@ import {
   updateDiffSettings,
 } from './diff-settings';
 import { getWebviewHtml, webviewResourceRoots } from './html';
+import { onPaneSizesChange, readPaneSizes, savePaneSizes } from './pane-sizes';
 
 /** Files larger than this (both versions together) aren't compared on the page. */
 const MAX_PAGE_FILE_CHARS = 5_000_000;
@@ -143,6 +144,7 @@ export class ChangesPanel {
         this.postSettings();
         if (!sameEngineOptions(previous, this.settings)) void this.computeAll();
       }),
+      onPaneSizesChange((sizes) => this.post({ type: 'paneSizes', sizes })),
     );
     this.panel.onDidDispose(() => {
       this.version++;
@@ -158,9 +160,12 @@ export class ChangesPanel {
     if (message.type === 'ready') {
       await this.postTheme();
       this.postSettings();
+      this.post({ type: 'paneSizes', sizes: readPaneSizes() });
       this.postPage();
     } else if (message.type === 'changeSettings') {
       await updateDiffSettings(message.settings);
+    } else if (message.type === 'savePaneSizes') {
+      await savePaneSizes(message.sizes);
     } else if (message.type === 'copySha' && source?.data.commit) {
       const sha = source.data.commit.sha;
       await vscode.env.clipboard.writeText(sha);

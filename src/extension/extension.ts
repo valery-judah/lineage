@@ -60,9 +60,10 @@ import {
   OPEN_FILE_CHANGE_COMMAND,
   SHOW_COMMIT_DETAILS_COMMAND,
 } from './views/items';
+import { storePaneSizesIn } from './webviews/pane-sizes';
 
 export async function activate(context: vscode.ExtensionContext): Promise<void> {
-  context.subscriptions.push(createLog());
+  context.subscriptions.push(createLog(), storePaneSizesIn(context.globalState));
   const gitApi = await getGitApi();
   const git = new GitRunner(gitApi.git.path);
   void warnIfGitTooOld(git);

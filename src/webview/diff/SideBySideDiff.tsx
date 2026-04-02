@@ -2,6 +2,8 @@ import { EditorState, type Extension } from '@codemirror/state';
 import { EditorView, lineNumbers } from '@codemirror/view';
 import { forwardRef, useEffect, useImperativeHandle, useRef } from 'react';
 import type { DiffViewData } from '../../protocol/messages';
+import { diffSplit } from '../../protocol/pane-sizes';
+import { Sash } from '../shared/Sash';
 import { vscodeTheme } from '../shared/theme';
 import { changeDecorations, flashExtension, flashRange } from './decorations';
 import type { DiffViewProps, FileDiffHandle } from './FileDiff';
@@ -162,6 +164,15 @@ export const SideBySideDiff = forwardRef<FileDiffHandle, DiffViewProps>(function
     <div className={`panes${fill ? '' : ' page'}`}>
       <div className="code-pane" ref={beforeParent} />
       <div className="code-pane" ref={afterParent} />
+      <Sash
+        className="diff-sash"
+        size="diffSplit"
+        label="Width of the two sides"
+        measure={(x, sash) => {
+          const panes = sash.parentElement?.getBoundingClientRect();
+          return panes ? diffSplit(x - panes.left, panes.width) : 0.5;
+        }}
+      />
     </div>
   );
 });

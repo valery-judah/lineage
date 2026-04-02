@@ -8,6 +8,7 @@ import type {
   StagingInfo,
   SyntaxTheme,
 } from '../../protocol/messages';
+import { usePaneSizes } from '../shared/Sash';
 import { TextButton, ToolGroup, ToolSeparator } from '../shared/toolbar';
 import { onMessage, postMessage } from '../shared/vscode-api';
 import { FileDiff, type FileDiffHandle } from './FileDiff';
@@ -29,6 +30,7 @@ export function DiffApp() {
   const [data, setData] = useState<DiffViewData>();
   const [theme, setTheme] = useState<SyntaxTheme | null>();
   const [settings, changeSettings] = useDiffSettings();
+  usePaneSizes();
   const fileDiff = useRef<FileDiffHandle>(null);
   const settingsRef = useRef(settings);
   settingsRef.current = settings;

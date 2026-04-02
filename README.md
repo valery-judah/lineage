@@ -19,14 +19,14 @@ The [user guide](docs/user-guide.md) describes each feature in full.
 - **Commits view** (in the Lineage sidebar): the current branch with its upstream status (`↑2 ↓1 · origin/main`), incoming commits, and the branch's commits, 50 at a time, with unpushed ones marked. Expand a commit to list its changed files; click a file to open its change.
 - **File History view**: the commits that changed the active file, following renames. Click a commit to open its change, or use the inline button to open the file at that commit.
 - **File History Chart** (in the bottom panel): the active file's commits on a time axis, one row per author, with dots sized by the lines each commit changed and bars for the lines added and deleted. Scroll to zoom, drag to move along the time axis, and click a commit to open its change.
-- **Commit page**: the message, author and committer, SHA, parents, and the diff of every changed file on one scrolling page, with the file list on the side. For a merge commit, **Compare with** switches between the first parent, the second parent, and **Conflict resolutions**: only the files where the merge differs from every parent.
+- **Commit page**: the message, author and committer, SHA, parents, and the diff of every changed file on one scrolling page, with the file list on the side, whose width you can drag. For a merge commit, **Compare with** switches between the first parent, the second parent, and **Conflict resolutions**: only the files where the merge differs from every parent.
 - **Stepping through revisions**: the ← button in the editor title opens the file as it was at the last commit that changed it, keeping the cursor line. On a file at a commit, ← and → step through its history. **Lineage: Open Changes of the Line's Commit** opens the commit that last changed the cursor line.
 
 ### Diff viewer
 
 - For TypeScript, JavaScript, Python, and Scala, the diff compares code by its structure: it finds moved code and links both places, and hides formatting-only changes (quote style, trailing commas) unless you turn them on. Other languages, and files with syntax errors, get a line diff.
 - Both sides stay aligned and scroll together. **F7** / **Shift+F7** move between changes, and when the diff was opened from a list of files (a commit, a comparison, or your staged or unstaged changes), F7 at the last change moves on to the next file.
-- The toolbar uses VS Code's icons, laid out as in PyCharm: ↑ ↓ for changes, ← → for files, a button that collapses unchanged code, side by side or inline (also **Alt+I**), and a gear menu for what the comparison ignores (whitespace, blank lines, letter case, line endings).
+- The toolbar uses VS Code's icons, laid out as in PyCharm: ↑ ↓ for changes, ← → for files, a button that collapses unchanged code, side by side or inline (also **Alt+I**), and a gear menu for what the comparison ignores (whitespace, blank lines, letter case, line endings). Drag the line between the two sides to change their widths.
 - Code is colored with your current VS Code theme, using the same grammars as the editor.
 - **Lineage: Compare with HEAD / Previous Revision / Branch or Tag… / Commit…** open the viewer for the active file against those versions. The comparison with HEAD includes unsaved edits and updates as you type.
 

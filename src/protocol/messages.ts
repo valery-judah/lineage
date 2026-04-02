@@ -56,6 +56,17 @@ export interface LineSelection {
   after: number[];
 }
 
+/**
+ * Sizes set by dragging the lines between columns. Left out: the default size. The extension
+ * keeps them in its global state, so every diff and changes page uses them.
+ */
+export interface PaneSizes {
+  /** The width of the changes page's file list, in pixels. */
+  fileListWidth?: number;
+  /** In a side by side diff, the left side's share of the width, from 0 to 1. */
+  diffSplit?: number;
+}
+
 /** The diff viewer's settings (lineage.diff.*), which its toolbar changes. */
 export interface DiffViewSettings {
   layout: 'sideBySide' | 'inline';
@@ -433,6 +444,7 @@ export type ExtensionToWebview =
   /** Changes page: the staged counts changed (see `ChangesViewData.staged`). */
   | { type: 'stagedCounts'; counts: (StagedCount | null)[] }
   | { type: 'settings'; settings: DiffViewSettings }
+  | { type: 'paneSizes'; sizes: PaneSizes }
   | { type: 'showConflicts'; data: ConflictsViewData }
   | { type: 'showMerge'; data: MergeViewData }
   | { type: 'showGraph'; data: GraphViewData }
@@ -448,6 +460,8 @@ export type WebviewToExtension =
   | { type: 'ready' }
   /** Saves toolbar changes to the lineage.diff.* settings. */
   | { type: 'changeSettings'; settings: Partial<DiffViewSettings> }
+  /** Saves the sizes after a drag (all of them: a size left out goes back to its default). */
+  | { type: 'savePaneSizes'; sizes: PaneSizes }
   /** Show the change before (older) or after (newer) the current one in the file's history. */
   | { type: 'navigate'; direction: 'older' | 'newer' }
   /** Diff viewer: show the next (1) or previous (-1) file of the list, at its first or last change. */
