@@ -1,0 +1,856 @@
+// Shows the diff viewer in a normal browser, without VS Code, for working on the viewer.
+//
+//   pnpm run build && pnpm run preview        then open http://localhost:5180
+//
+// The start page lists the diff fixture cases (test/fixtures/diff), plus the large file from the
+// structure-diff test repo when it exists. Each one opens the viewer with the engine's real output.
+// The changes page shows all uncommitted changes of that test repo on one page, as the commit page
+// does; with "&commit" it also shows a made-up commit header with issue links, and with "&lists"
+// the commit lists of comparing two branches of the history test repo, with "&merge" a made-up
+// merge commit, and with "&staged" made-up staged counts. The conflicts page and the merge tool
+// show the conflicts of the merge-conflict and rebase-conflict test repos ("&apply=false" opens
+// the merge tool without applying the non-conflicting changes). The commit graph shows the graph
+// and history test repos. The page stands in for the VS Code
+// webview API and sets the CSS variables VS Code would set. Colors come from VS Code's built-in
+// themes when VS Code is installed in the usual place (pick one on the start page), read with the
+// extension's own theme loader.
+import { execFileSync } from 'node:child_process';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { readFile } from 'node:fs/promises';
+import { createServer } from 'node:http';
+import { dirname, extname, join, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
+
+const root = resolve(import.meta.dirname, '..');
+const fixturesDir = join(root, 'test/fixtures/diff');
+const webviewDir = join(root, 'dist/webview');
+const testRepo = join(root, 'test/repos/structure-diff');
+const largeFile = 'python/large/handlers.py';
+const port = Number(process.env.PORT ?? 5180);
+
+const vscodeThemes =
+  process.env.VSCODE_THEMES ??
+  '/Applications/Visual Studio Code.app/Contents/Resources/app/extensions/theme-defaults';
+
+const { createEngine } = await import(pathToFileURL(join(root, 'out/engine.mjs')).href);
+const { loadThemeFile } = await import(pathToFileURL(join(root, 'out/theme-file.mjs')).href);
+const { mergeViewChunks, chunkCounts, withUnixEndings } = await import(
+  pathToFileURL(join(root, 'out/merge-data.mjs')).href
+);
+const { readConflictedFiles, readConflictVersions, readOperation } = await import(
+  pathToFileURL(join(root, 'out/conflict-state.mjs')).href
+);
+const engine = await createEngine({ grammarDir: join(root, 'grammars') });
+
+const languageIds = { '.py': 'python', '.ts': 'typescript', '.tsx': 'typescriptreact' };
+const conflictRepos = ['merge-conflict', 'rebase-conflict'];
+const graphRepos = ['graph', 'history'];
+const graphGit = await import(pathToFileURL(join(root, 'out/graph/graph/graph-git.mjs')).href);
+const { commitDetails } = await import(pathToFileURL(join(root, 'out/graph/git/commits.mjs')).href);
+
+// --- Cases ---------------------------------------------------------------------------------
+
+function caseNames() {
+  return ['python', 'typescript'].flatMap((language) =>
+    readdirSync(join(fixturesDir, language), { withFileTypes: true })
+      .filter((entry) => entry.isDirectory())
+      .map((entry) => `${language}/${entry.name}`),
+  );
+}
+
+/** File name → text for one side of a case; ".crlf." files get CRLF line endings. */
+function readSide(caseName, side) {
+  const dir = join(fixturesDir, caseName, side);
+  const files = new Map();
+  if (!existsSync(dir)) return files;
+  for (const file of readdirSync(dir).sort()) {
+    const text = readFileSync(join(dir, file), 'utf8');
+    if (file.includes('.crlf.'))
+      files.set(file.replace('.crlf.', '.'), text.replace(/\r?\n/g, '\r\n'));
+    else files.set(file, text);
+  }
+  return files;
+}
+
+/** The file pairs of a case: [label, before, after, file name]. A renamed file is one pair. */
+function filePairs(caseName) {
+  if (caseName === 'repo/large') {
+    const before = execFileSync('git', ['-C', testRepo, 'show', `HEAD:${largeFile}`], {
+      encoding: 'utf8',
+      maxBuffer: 64 * 1024 * 1024,
+    });
+    return [[largeFile, before, readFileSync(join(testRepo, largeFile), 'utf8'), largeFile]];
+  }
+  const before = readSide(caseName, 'before');
+  const after = readSide(caseName, 'after');
+  if (caseName.endsWith('/rename-file')) {
+    const [[beforeName, beforeText]] = before;
+    const [[afterName, afterText]] = after;
+    return [[`${beforeName} → ${afterName}`, beforeText, afterText, afterName]];
+  }
+  return [...new Set([...before.keys(), ...after.keys()])]
+    .sort()
+    .map((name) => [name, before.get(name) ?? '', after.get(name) ?? '', name]);
+}
+
+// --- Themes --------------------------------------------------------------------------------
+
+/** VS Code's built-in themes: id → { path, type }. Empty when VS Code isn't found. */
+function builtInThemes() {
+  const manifest = join(vscodeThemes, 'package.json');
+  if (!existsSync(manifest)) return new Map();
+  const themes = JSON.parse(readFileSync(manifest, 'utf8')).contributes?.themes ?? [];
+  return new Map(
+    themes.map((theme) => [
+      theme.id ?? theme.label,
+      {
+        path: join(vscodeThemes, theme.path),
+        type: theme.uiTheme === 'vs' || theme.uiTheme === 'hc-light' ? 'light' : 'dark',
+      },
+    ]),
+  );
+}
+
+async function loadTheme(id) {
+  const entry = builtInThemes().get(id);
+  if (!entry) return null;
+  const file = await loadThemeFile(entry.path, {
+    read: (location) => readFile(location, 'utf8'),
+    resolve: (from, relative) => join(dirname(from), relative),
+  });
+  for (const warning of file.warnings) console.warn(warning);
+  return { name: id, type: entry.type, colors: file.colors, tokenColors: file.tokenColors };
+}
+
+/** CSS variables for the theme's colors, named the way VS Code names them for webviews. */
+function themeVariables(theme) {
+  if (!theme) return '';
+  return Object.entries(theme.colors)
+    .map(([key, value]) => `--vscode-${key.replaceAll('.', '-')}: ${value};`)
+    .join('\n  ');
+}
+
+// --- Pages ---------------------------------------------------------------------------------
+
+function indexPage(themeId) {
+  const themes = [...builtInThemes().keys()];
+  const themeLinks = themes.length
+    ? themes
+        .map((id) =>
+          id === themeId
+            ? `<b>${escapeHtml(id)}</b>`
+            : `<a href="/?theme=${encodeURIComponent(id)}">${escapeHtml(id)}</a>`,
+        )
+        .join(' · ')
+    : 'VS Code not found; using the viewer’s built-in colors.';
+  const cases = [...caseNames(), ...(existsSync(join(testRepo, largeFile)) ? ['repo/large'] : [])];
+  const items = cases
+    .flatMap((caseName) =>
+      caseName === 'repo/large'
+        ? [[caseName, 0, `${largeFile} from the structure-diff test repo`]]
+        : filePairs(caseName).map(([label], index) => [caseName, index, label]),
+    )
+    .map(([caseName, index, label]) => {
+      const href = `/view?case=${encodeURIComponent(caseName)}&file=${index}&theme=${encodeURIComponent(themeId)}`;
+      return `<li><a href="${href}">${caseName}</a> <span>${escapeHtml(label)}</span></li>`;
+    })
+    .join('\n');
+  return `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Diff viewer preview</title>
+<style>body{font:14px -apple-system,sans-serif;background:#1e1e1e;color:#ccc;padding:16px}a{color:#4daafc}span{color:#888}</style>
+</head><body><h1>Diff viewer preview</h1><p>Theme: ${themeLinks}</p>
+<p><a href="/changes?theme=${encodeURIComponent(themeId)}">Changes page</a> <span>all uncommitted changes of the structure-diff test repo</span></p>
+<p><a href="/changes?staged&theme=${encodeURIComponent(themeId)}">Changes page with staged counts</a> <span>the same changes, with made-up staged counts on the first files</span></p>
+<p><a href="/changes?merge&theme=${encodeURIComponent(themeId)}">Merge commit page</a> <span>the same changes under a made-up merge, with the parent buttons and the “resolved” and “vs” marks</span></p>
+<p><a href="/changes?lists&theme=${encodeURIComponent(themeId)}">Comparison page</a> <span>the same changes with the commit lists of old/experiment and main from the history test repo</span></p>
+<p><a href="/changes?commit&theme=${encodeURIComponent(themeId)}">Commit page</a> <span>the same changes under a made-up commit whose message has issue links</span></p>
+${graphRepos
+  .filter((repo) => existsSync(join(root, 'test/repos', repo)))
+  .map(
+    (repo) =>
+      `<p><a href="/graph?repo=${repo}&theme=${encodeURIComponent(themeId)}">Commit graph (${repo})</a> <span>every branch of the ${repo} test repo, with filters and commit details</span></p>`,
+  )
+  .join('\n')}
+${conflictRepos
+  .filter((repo) => existsSync(join(root, 'test/repos', repo)))
+  .map(
+    (repo) =>
+      `<p><a href="/conflicts?repo=${repo}&theme=${encodeURIComponent(themeId)}">Conflicts page (${repo})</a> <span>the conflicted files of the ${repo} test repo; Merge… opens the merge tool</span></p>`,
+  )
+  .join('\n')}
+<ul>${items}</ul></body></html>`;
+}
+
+/** The viewer's data for one file of a case, compared with the given engine options. */
+async function viewData(caseName, fileIndex, options) {
+  const pair = filePairs(caseName)[fileIndex];
+  if (!pair) return undefined;
+  const [label, before, after, fileName] = pair;
+  const languageId = languageIds[extname(fileName)] ?? 'plaintext';
+  const result = await engine.diff(languageId, before, after, options);
+  return {
+    path: `${caseName}/${label}`,
+    languageId,
+    before: { label: 'before', text: before },
+    after: { label: 'after', text: after },
+    result,
+  };
+}
+
+const json = (value) => JSON.stringify(value).replace(/</g, '\\u003c');
+
+/**
+ * A page that runs the webview. `script` stands in for the extension: it defines `onReady()`
+ * and `onEngineOptionsChange()`, which send messages with `send(message)`. Settings stay in
+ * localStorage, standing in for VS Code's lineage.diff.* settings.
+ */
+function webviewPage(title, view, theme, script) {
+  const bodyClass = theme?.type === 'light' ? 'vscode-light' : 'vscode-dark';
+  return `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${escapeHtml(title)}</title>
+<link rel="stylesheet" href="/webview.css">
+<style>
+:root {
+  --vscode-font-family: -apple-system, BlinkMacSystemFont, sans-serif;
+  --vscode-font-size: 13px;
+  --vscode-editor-font-family: Menlo, Monaco, "Courier New", monospace;
+  --vscode-editor-font-size: 12px;
+  --vscode-editor-background: #1e1e1e;
+  --vscode-editor-foreground: #d4d4d4;
+  --vscode-foreground: #cccccc;
+  --vscode-descriptionForeground: rgba(204, 204, 204, 0.7);
+  --vscode-editorLineNumber-foreground: #858585;
+  --vscode-editor-selectionBackground: #264f78;
+  --vscode-panel-border: rgba(128, 128, 128, 0.35);
+  --vscode-badge-background: #616161;
+  --vscode-badge-foreground: #ffffff;
+  --vscode-button-background: #0078d4;
+  --vscode-button-foreground: #ffffff;
+  --vscode-button-secondaryBackground: #3a3d41;
+  --vscode-button-secondaryForeground: #cccccc;
+  --vscode-button-secondaryHoverBackground: #45494e;
+  --vscode-diffEditor-insertedTextBackground: rgba(156, 204, 44, 0.2);
+  --vscode-diffEditor-removedTextBackground: rgba(255, 0, 0, 0.2);
+  --vscode-diffEditor-insertedLineBackground: rgba(155, 185, 85, 0.2);
+  --vscode-diffEditor-removedLineBackground: rgba(255, 0, 0, 0.2);
+  --vscode-diffEditor-diagonalFill: rgba(204, 204, 204, 0.2);
+  --vscode-charts-purple: #b180d7;
+  ${themeVariables(theme)}
+}
+</style></head>
+<body class="${bodyClass}" data-view="${view}"><div id="root"></div>
+<script>
+const theme = ${json(theme)};
+const defaults = {
+  layout: 'sideBySide',
+  collapseUnchanged: true,
+  contextLines: 3,
+  showFormatting: false,
+  ignoreWhitespace: 'none',
+  ignoreBlankLines: false,
+  ignoreCase: false,
+  ignoreLineEndings: true,
+  continueToNextFile: true,
+};
+let settings = { ...defaults, ...JSON.parse(localStorage.getItem('lineage.diff') ?? '{}') };
+// Before it was a choice, ignoreWhitespace was true or false.
+if (typeof settings.ignoreWhitespace === 'boolean') {
+  settings.ignoreWhitespace = settings.ignoreWhitespace ? 'all' : 'none';
+}
+const send = (message) => window.postMessage(message, '*');
+const engineQuery = () =>
+  \`&ignoreWhitespace=\${settings.ignoreWhitespace}&ignoreCase=\${settings.ignoreCase}\` +
+  \`&ignoreBlankLines=\${settings.ignoreBlankLines}\`;
+${script}
+window.acquireVsCodeApi = () => ({
+  postMessage(message) {
+    if (message.type === 'ready') {
+      setTimeout(() => {
+        send({ type: 'theme', theme });
+        send({ type: 'settings', settings });
+        void onReady();
+      });
+    } else if (message.type === 'changeSettings') {
+      const before = settings;
+      settings = { ...settings, ...message.settings };
+      localStorage.setItem('lineage.diff', JSON.stringify(settings));
+      send({ type: 'settings', settings });
+      const engineKeys = ['ignoreWhitespace', 'ignoreCase', 'ignoreBlankLines'];
+      if (engineKeys.some((key) => before[key] !== settings[key])) {
+        void onEngineOptionsChange();
+      }
+    } else if (typeof onOtherMessage === 'function' && onOtherMessage(message)) {
+      // Handled by the page's script.
+    } else {
+      console.log('Message to the extension', message);
+    }
+  },
+  getState() {},
+  setState() {},
+});
+</script>
+<script type="module" src="/webview.js"></script>
+</body></html>`;
+}
+
+/**
+ * `staging` ("unstaged" or "staged") shows the staging buttons; their messages go to the console.
+ * `list` shows the case as one file of a list of every case (each case's first file), so ↑ File,
+ * ↓ File, and F7 past the last change move between cases.
+ */
+async function viewPage(caseName, fileIndex, themeId, staging, list) {
+  if (!filePairs(caseName)[fileIndex]) return undefined;
+  if (list) {
+    const cases = caseNames();
+    return webviewPage(
+      caseName,
+      'diff',
+      await loadTheme(themeId),
+      `const cases = ${json(cases)};
+let listIndex = Math.max(0, cases.indexOf(${json(caseName)}));
+let start;
+const position = () => ({
+  title: 'Fixture cases',
+  index: listIndex + 1,
+  count: cases.length,
+  ...(listIndex > 0 && { previousPath: cases[listIndex - 1] }),
+  ...(listIndex < cases.length - 1 && { nextPath: cases[listIndex + 1] }),
+});
+const sendDiff = async () => {
+  const url = '/data?case=' + encodeURIComponent(cases[listIndex]) + '&file=0' + engineQuery();
+  const data = await (await fetch(url)).json();
+  send({ type: 'showDiff', data: { ...data, fileList: position(), ...(start && { start }) } });
+};
+const onReady = sendDiff;
+const onEngineOptionsChange = sendDiff;
+function onOtherMessage(message) {
+  if (message.type !== 'openListFile') return false;
+  listIndex = Math.min(cases.length - 1, Math.max(0, listIndex + message.direction));
+  start = message.start;
+  void sendDiff();
+  return true;
+}`,
+    );
+  }
+  const dataUrl = `/data?case=${encodeURIComponent(caseName)}&file=${fileIndex}`;
+  const stagingInfo =
+    staging === 'unstaged' || staging === 'staged' ? { kind: staging, version: 1 } : null;
+  return webviewPage(
+    caseName,
+    'diff',
+    await loadTheme(themeId),
+    `const staging = ${json(stagingInfo)};
+const sendDiff = async () => {
+  const data = await (await fetch(${json(dataUrl)} + engineQuery())).json();
+  send({ type: 'showDiff', data: staging ? { ...data, staging } : data });
+};
+const onReady = sendDiff;
+const onEngineOptionsChange = sendDiff;`,
+  );
+}
+
+// --- Changes page: the structure-diff test repo's uncommitted changes --------------------------
+
+/** Changed files between HEAD and the working tree, in the form the changes page uses. */
+function repoChanges() {
+  const run = (...args) =>
+    execFileSync('git', ['-C', testRepo, 'diff', '-M', '-z', 'HEAD', ...args], {
+      encoding: 'utf8',
+      maxBuffer: 64 * 1024 * 1024,
+    });
+  const tokens = run('--name-status').split('\0');
+  const files = [];
+  for (let i = 0; i < tokens.length; ) {
+    const status = tokens[i]?.charAt(0);
+    if (!status) {
+      i++;
+    } else if (status === 'R' || status === 'C') {
+      files.push({ status, previousPath: tokens[i + 1], path: tokens[i + 2] });
+      i += 3;
+    } else {
+      files.push({ status, path: tokens[i + 1] });
+      i += 2;
+    }
+  }
+  const counts = new Map();
+  const numTokens = run('--numstat').split('\0');
+  for (let i = 0; i < numTokens.length; ) {
+    const [added, deleted, path] = (numTokens[i] ?? '').split('\t');
+    if (!added) {
+      i++;
+      continue;
+    }
+    const lines = added === '-' ? {} : { added: Number(added), deleted: Number(deleted) };
+    if (path === '') {
+      counts.set(numTokens[i + 2], lines);
+      i += 3;
+    } else {
+      counts.set(path, lines);
+      i += 1;
+    }
+  }
+  return files.map((file) => ({ ...file, ...counts.get(file.path) }));
+}
+
+async function repoFileDiff(index, options) {
+  const file = repoChanges()[index];
+  if (!file) return undefined;
+  if (file.added === undefined) return { status: 'binary' };
+  const before =
+    file.status === 'A'
+      ? ''
+      : execFileSync('git', ['-C', testRepo, 'show', `HEAD:${file.previousPath ?? file.path}`], {
+          encoding: 'utf8',
+          maxBuffer: 64 * 1024 * 1024,
+        });
+  const after = file.status === 'D' ? '' : readFileSync(join(testRepo, file.path), 'utf8');
+  const languageId = languageIds[extname(file.path)] ?? 'plaintext';
+  const result = await engine.diff(languageId, before, after, options);
+  return {
+    status: 'ready',
+    data: {
+      path: file.path,
+      languageId,
+      before: { label: 'HEAD', text: before },
+      after: { label: 'Working Tree', text: after },
+      result,
+    },
+  };
+}
+
+/** A made-up commit for the commit page's header, with issue IDs linked as the extension does. */
+function sampleCommit() {
+  const message =
+    'Fix unicode handling in normalize (PROJ-7, #12)\n\nCombined characters were counted as two words.\nFollows up on #9.\n';
+  const ids = [
+    ['PROJ-7', 'https://jira.example.com/browse/PROJ-7'],
+    ['#12', 'https://github.com/example-org/textkit/issues/12'],
+    ['#9', 'https://github.com/example-org/textkit/issues/9'],
+  ];
+  return {
+    sha: '903041312c4e2b0cfa3a5c0b6f3d1e2a7b8c9d0e',
+    parents: ['9cce04e5a1b2c3d4e5f60718293a4b5c6d7e8f90'],
+    author: 'Alice Ng',
+    authorEmail: 'alice@example.com',
+    date: 'Jan 12, 2026',
+    ago: '3 months ago',
+    message,
+    messageLinks: ids.map(([id, url]) => {
+      const start = message.indexOf(id);
+      return { start, end: start + id.length, url };
+    }),
+  };
+}
+
+const historyRepo = join(root, 'test/repos/history');
+
+/** Commits in `ref` that `otherRef` doesn't have, from the history test repo. */
+function historyCommitList(ref, otherRef) {
+  const output = execFileSync(
+    'git',
+    ['-C', historyRepo, 'log', '--format=%H%x1f%s%x1f%an%x1f%at', `${otherRef}..${ref}`, '--'],
+    { encoding: 'utf8' },
+  );
+  const relative = new Intl.RelativeTimeFormat('en', { numeric: 'auto' });
+  const commits = output
+    .split('\n')
+    .filter(Boolean)
+    .map((line) => {
+      const [sha, summary, author, time] = line.split('\x1f');
+      const date = new Date(Number(time) * 1000);
+      const days = Math.round((date.getTime() - Date.now()) / 86_400_000);
+      return {
+        sha,
+        summary,
+        author,
+        ago: relative.format(days, 'day'),
+        date: date.toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' }),
+      };
+    });
+  return { ref, otherRef, commits, total: commits.length };
+}
+
+/**
+ * The commit lists of comparing old/experiment with main in the history test repo, when that
+ * repo exists.
+ */
+function sampleCommitLists() {
+  if (!existsSync(historyRepo)) return undefined;
+  return [historyCommitList('old/experiment', 'main'), historyCommitList('main', 'old/experiment')];
+}
+
+/**
+ * Turns the made-up commit into a merge: two parents, the first file marked as resolved, and the
+ * second marked as compared with the second parent (the diffs stay the test repo's).
+ */
+function asMerge(commit, files) {
+  const parents = [
+    {
+      sha: 'd3d6163a1b2c3d4e5f60718293a4b5c6d7e8f901',
+      summary: 'Read payment settings from config',
+    },
+    { sha: '18393412c4e2b0cfa3a5c0b6f3d1e2a7b8c9d0e1', summary: 'Add database_url setting' },
+  ];
+  const [first, second] = files;
+  if (first) first.resolved = true;
+  if (second) {
+    second.against = 'second parent';
+    second.againstDetail = 'Compared with the second parent, 1839341';
+  }
+  return {
+    commit: { ...commit, parents: parents.map((parent) => parent.sha) },
+    merge: { parents, view: 0, resolvedCount: 1 },
+  };
+}
+
+/** Made-up staged counts for the first files: partly, fully, and some blocks staged. */
+function sampleStaged(files) {
+  const samples = [
+    { blocks: 3, staged: 1, partly: 1 },
+    { blocks: 1, staged: 1, partly: 0 },
+    { blocks: 4, staged: 0, partly: 1 },
+    { blocks: 5, staged: 0, partly: 0 },
+  ];
+  return files.map((_, index) => samples[index] ?? null);
+}
+
+async function changesPage(themeId, { withCommit, withLists, withMerge, withStaged }) {
+  const lists = withLists ? sampleCommitLists() : undefined;
+  const files = repoChanges();
+  const commit = withCommit || withMerge ? sampleCommit() : undefined;
+  const data = {
+    title: 'structure-diff test repo',
+    labels: { before: 'HEAD', after: 'Working Tree' },
+    files,
+    ...(commit && (withMerge ? asMerge(commit, files) : { commit })),
+    ...(lists && { commitLists: lists }),
+    ...(withStaged && { staged: sampleStaged(files) }),
+  };
+  return webviewPage(
+    'Changes',
+    'changes',
+    await loadTheme(themeId),
+    `const page = ${json(data)};
+const sendFiles = async () => {
+  for (const [index] of page.files.entries()) {
+    const diff = await (await fetch('/changes/file?index=' + index + engineQuery())).json();
+    send({ type: 'fileDiff', index, diff });
+  }
+};
+const onReady = () => {
+  send({ type: 'showChanges', data: page });
+  return sendFiles();
+};
+const onEngineOptionsChange = sendFiles;`,
+  );
+}
+
+// --- Merge tool: the conflicts of the merge-conflict and rebase-conflict test repos -------------
+
+/** Runs git in a test repo, the way the extension's GitRunner does. */
+function repoGit(repo) {
+  const cwd = join(root, 'test/repos', repo);
+  return {
+    run: async (args) =>
+      execFileSync('git', args, { cwd, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }),
+  };
+}
+
+const syntaxCheck = (languageId) => async (text) => {
+  const summary = await engine.parse(languageId, text);
+  return summary ? summary.hasErrors : undefined;
+};
+
+async function conflictsData(repo) {
+  const git = repoGit(repo);
+  const cwd = join(root, 'test/repos', repo);
+  const [operation, files] = await Promise.all([
+    readOperation(git, cwd),
+    readConflictedFiles(git, cwd),
+  ]);
+  const infos = [];
+  for (const file of files) {
+    const info = { path: file.path, ours: file.ours, theirs: file.theirs };
+    if (file.ours !== 'deleted' && file.theirs !== 'deleted') {
+      const { versions } = withUnixEndings(await readConflictVersions(git, cwd, file.path));
+      const languageId = languageIds[extname(file.path)] ?? 'plaintext';
+      Object.assign(
+        info,
+        chunkCounts(await mergeViewChunks(versions, languageId, syntaxCheck(languageId))),
+      );
+    }
+    infos.push(info);
+  }
+  return {
+    repository: repo,
+    files: infos,
+    ...(operation && {
+      operation: {
+        kind: operation.kind,
+        title: operation.title,
+        ...(operation.progress && { progress: operation.progress }),
+      },
+      ours: operation.ours,
+      theirs: operation.theirs,
+    }),
+  };
+}
+
+async function conflictsPage(themeId, repo) {
+  const data = await conflictsData(repo);
+  return webviewPage(
+    'Conflicts',
+    'conflicts',
+    await loadTheme(themeId),
+    `const page = ${json(data)};
+const onReady = () => send({ type: 'showConflicts', data: page });
+const onEngineOptionsChange = () => {};
+function onOtherMessage(message) {
+  if (message.type !== 'openConflict') return false;
+  location.href = '/merge?repo=${repo}&theme=${encodeURIComponent(themeId)}&file=' + encodeURIComponent(message.path);
+  return true;
+}`,
+  );
+}
+
+async function mergePage(themeId, repo, path, settings) {
+  const git = repoGit(repo);
+  const cwd = join(root, 'test/repos', repo);
+  const operation = await readOperation(git, cwd);
+  const { versions } = withUnixEndings(await readConflictVersions(git, cwd, path));
+  const languageId = languageIds[extname(path)] ?? 'plaintext';
+  const data = {
+    path,
+    languageId,
+    title: operation?.title ?? 'Conflicted file',
+    ours: operation?.ours ?? { name: 'Yours', detail: 'Your version' },
+    theirs: operation?.theirs ?? { name: 'Theirs', detail: 'The version being merged' },
+    base: versions.base,
+    oursText: versions.ours,
+    theirsText: versions.theirs,
+    chunks: await mergeViewChunks(versions, languageId, syntaxCheck(languageId)),
+    ...settings,
+  };
+  return webviewPage(
+    `Merge: ${path}`,
+    'merge',
+    await loadTheme(themeId),
+    `const page = ${json(data)};
+const onReady = () => send({ type: 'showMerge', data: page });
+const onEngineOptionsChange = () => {};`,
+  );
+}
+
+// --- Commit graph: the graph and history test repos --------------------------------------------
+
+const shortDate = (time) => new Date(time).toISOString().slice(0, 16).replace('T', ' ');
+
+async function graphData(repo, filters, limit) {
+  const git = repoGit(repo);
+  const cwd = join(root, 'test/repos', repo);
+  const { commits, hasMore } = await graphGit.readGraphCommits(git, cwd, filters, limit);
+  const refs = await graphGit.readGraphRefs(git, cwd);
+  const inHead = await graphGit.headCommits(git, cwd, limit + 1);
+  const shown = new Set(commits.map((commit) => commit.sha));
+  return {
+    repository: repo,
+    root: cwd,
+    commits: commits.map((commit) => ({
+      sha: commit.sha,
+      parents: commit.parents,
+      author: commit.author,
+      authorEmail: commit.authorEmail,
+      ...(commit.committer !== commit.author && { committer: commit.committer }),
+      date: shortDate(commit.authorTime),
+      summary: commit.summary,
+    })),
+    refs: refs.refs,
+    ...(refs.head && { head: refs.head }),
+    inHead: inHead.filter((sha) => shown.has(sha)),
+    userEmail: 'alice@example.com',
+    hasMore,
+    filters,
+    lines: !graphGit.filtersHideCommits(filters),
+    authors: [...new Set(commits.map((commit) => commit.author))].sort(),
+  };
+}
+
+async function graphDetails(repo, sha) {
+  const git = repoGit(repo);
+  const cwd = join(root, 'test/repos', repo);
+  const details = await commitDetails(git, cwd, sha);
+  return {
+    sha: details.sha,
+    parents: details.parents,
+    message: details.message,
+    author: details.author,
+    authorEmail: details.authorEmail,
+    date: shortDate(details.authorTime),
+    branches: await graphGit.branchesContaining(git, cwd, sha),
+    files: details.files,
+  };
+}
+
+async function graphPage(themeId, repo) {
+  return webviewPage(
+    `Commit graph: ${repo}`,
+    'graph',
+    await loadTheme(themeId),
+    `let filters = {};
+let limit = 500;
+const sendGraph = async () => {
+  const url = '/graph/data?repo=${repo}&limit=' + limit + '&filters=' + encodeURIComponent(JSON.stringify(filters));
+  send({ type: 'showGraph', data: await (await fetch(url)).json() });
+};
+const onReady = sendGraph;
+const onEngineOptionsChange = () => {};
+function onOtherMessage(message) {
+  if (message.type === 'graphFilter') {
+    filters = message.filters;
+    limit = 500;
+    void sendGraph();
+  } else if (message.type === 'graphLoadMore') {
+    limit += 500;
+    void sendGraph();
+  } else if (message.type === 'graphRefresh') {
+    void sendGraph();
+  } else if (message.type === 'graphSelectCommit') {
+    if (!message.sha) send({ type: 'graphDetails', details: undefined });
+    else
+      fetch('/graph/details?repo=${repo}&sha=' + message.sha)
+        .then((response) => response.json())
+        .then((details) => send({ type: 'graphDetails', details }));
+  } else {
+    return false;
+  }
+  return true;
+}`,
+  );
+}
+
+/** The engine options in a /data or /changes/file request. */
+function engineOptions(url) {
+  const whitespace = url.searchParams.get('ignoreWhitespace');
+  return {
+    ignoreWhitespace:
+      whitespace === 'true'
+        ? 'all'
+        : whitespace === 'trailing' || whitespace === 'all'
+          ? whitespace
+          : 'none',
+    ignoreCase: url.searchParams.get('ignoreCase') === 'true',
+    ignoreBlankLines: url.searchParams.get('ignoreBlankLines') === 'true',
+  };
+}
+
+function escapeHtml(text) {
+  return text.replace(
+    /[&<>"]/g,
+    (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c],
+  );
+}
+
+const contentTypes = { '.js': 'text/javascript', '.css': 'text/css', '.map': 'application/json' };
+
+createServer(async (request, response) => {
+  const url = new URL(request.url ?? '/', 'http://localhost');
+  const themeId = url.searchParams.get('theme') ?? 'Dark Modern';
+  try {
+    if (url.pathname === '/') {
+      response
+        .writeHead(200, { 'content-type': 'text/html; charset=utf-8' })
+        .end(indexPage(themeId));
+      return;
+    }
+    if (url.pathname === '/changes') {
+      response.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }).end(
+        await changesPage(themeId, {
+          withCommit: url.searchParams.has('commit'),
+          withLists: url.searchParams.has('lists'),
+          withMerge: url.searchParams.has('merge'),
+          withStaged: url.searchParams.has('staged'),
+        }),
+      );
+      return;
+    }
+    if (url.pathname.startsWith('/graph')) {
+      const repo = url.searchParams.get('repo') ?? 'graph';
+      if (!graphRepos.includes(repo)) throw new Error(`Unknown repo: ${repo}`);
+      if (url.pathname === '/graph') {
+        response
+          .writeHead(200, { 'content-type': 'text/html; charset=utf-8' })
+          .end(await graphPage(themeId, repo));
+      } else {
+        const body =
+          url.pathname === '/graph/data'
+            ? await graphData(
+                repo,
+                JSON.parse(url.searchParams.get('filters') ?? '{}'),
+                Number(url.searchParams.get('limit') ?? 500),
+              )
+            : await graphDetails(repo, url.searchParams.get('sha') ?? 'HEAD');
+        response.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify(body));
+      }
+      return;
+    }
+    if (url.pathname === '/conflicts' || url.pathname === '/merge') {
+      const repo = url.searchParams.get('repo') ?? 'merge-conflict';
+      if (!conflictRepos.includes(repo)) throw new Error(`Unknown repo: ${repo}`);
+      const page =
+        url.pathname === '/conflicts'
+          ? await conflictsPage(themeId, repo)
+          : await mergePage(themeId, repo, url.searchParams.get('file') ?? '', {
+              applyNonConflicting: url.searchParams.get('apply') !== 'false',
+              resolveImports: true,
+            });
+      response.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }).end(page);
+      return;
+    }
+    if (url.pathname === '/changes/file') {
+      const diff = await repoFileDiff(
+        Number(url.searchParams.get('index') ?? 0),
+        engineOptions(url),
+      );
+      if (diff) {
+        response.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify(diff));
+        return;
+      }
+    }
+    if (url.pathname === '/data') {
+      const data = await viewData(
+        url.searchParams.get('case') ?? '',
+        Number(url.searchParams.get('file') ?? 0),
+        engineOptions(url),
+      );
+      if (data) {
+        response.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify(data));
+        return;
+      }
+    }
+    if (url.pathname === '/view') {
+      const page = await viewPage(
+        url.searchParams.get('case') ?? '',
+        Number(url.searchParams.get('file') ?? 0),
+        themeId,
+        url.searchParams.get('staging'),
+        url.searchParams.has('list'),
+      );
+      if (page) {
+        response.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }).end(page);
+        return;
+      }
+    }
+    const file = join(webviewDir, url.pathname.replace(/^\/+/, ''));
+    if (file.startsWith(webviewDir) && existsSync(file)) {
+      response
+        .writeHead(200, {
+          'content-type': contentTypes[extname(file)] ?? 'application/octet-stream',
+        })
+        .end(readFileSync(file));
+      return;
+    }
+    response.writeHead(404).end('Not found');
+  } catch (error) {
+    response.writeHead(500).end(String(error?.stack ?? error));
+  }
+}).listen(port, '127.0.0.1', () => {
+  console.log(`Diff viewer preview: http://localhost:${port}`);
+});

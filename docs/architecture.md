@@ -1,0 +1,112 @@
+# Tech stack and project layout
+
+Terms used below:
+
+- **Extension host**: the Node.js process where VS Code runs extensions. Most of our code runs here.
+- **Webview**: a web page embedded in a VS Code panel. It can't call VS Code or Git directly; it only exchanges messages with the extension host. The diff viewer and commit details panel are webviews.
+
+## Choices
+
+| Area                          | Choice                                                                                                                                                                                                                                                                | Why                                                                                                                                                                                                                          |
+| ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Platform                      | VS Code extension, published to the VS Code Marketplace and Open VSX                                                                                                                                                                                                  | Open VSX makes it available in Cursor, Windsurf, and VSCodium.                                                                                                                                                               |
+| Language                      | TypeScript, strict mode                                                                                                                                                                                                                                               | One language for every part. Standard for VS Code extensions.                                                                                                                                                                |
+| Git access                    | Run the `git` command and parse its output. Requires Git 2.30 or later.                                                                                                                                                                                               | Same approach as GitLens and VS Code's own Git support. Pure JavaScript Git libraries (isomorphic-git) lack features and are slow at blame. Native bindings (nodegit) must be rebuilt for each platform and VS Code version. |
+| Finding repos                 | VS Code's built-in Git extension API                                                                                                                                                                                                                                  | Gives the Git binary path and the list of open repos, so we don't duplicate that work.                                                                                                                                       |
+| Code parser                   | web-tree-sitter (WebAssembly) with TypeScript, TSX, and Python grammars                                                                                                                                                                                               | WebAssembly runs on every platform, so one package works on macOS, Windows, and Linux.                                                                                                                                       |
+| Tree matching                 | Our own TypeScript implementation of the GumTree algorithm                                                                                                                                                                                                            | No maintained JavaScript version exists. GumTree finds moved and renamed code; difftastic's algorithm doesn't find moves. If it's too slow on large files, we port the engine to Rust compiled to WebAssembly.               |
+| Line diff                     | Our own histogram diff (the algorithm behind `git diff --histogram`), plus a token diff inside changed lines                                                                                                                                                          | Used for the fallback mode and for unsaved files, so it can't depend on Git.                                                                                                                                                 |
+| Where diffing runs            | A worker thread in the extension host                                                                                                                                                                                                                                 | Diffing a large file must not freeze VS Code.                                                                                                                                                                                |
+| Webview UI                    | React                                                                                                                                                                                                                                                                 | The most widely known UI library, with ready-made parts such as virtual lists for long histories.                                                                                                                            |
+| Code panes in the diff viewer | CodeMirror 6                                                                                                                                                                                                                                                          | Draws only the visible lines, so large files stay fast. Supports custom highlights, blank spacer lines (to keep both sides aligned), and editing. Monaco would bring back VS Code's diff behavior and adds several MB.       |
+| Syntax colors                 | Shiki with its JavaScript regex engine, colored with the user's current VS Code theme. The extension host reads the theme file (following `include`) and sends it to the webview. Grammars load on demand, one file each; large files are colored 400 lines at a time | Shiki uses the same TextMate grammars and theme format as VS Code, so colors in our diff match the editor. The JavaScript engine needs no WebAssembly in the webview.                                                        |
+| Build                         | esbuild for the extension and worker; Vite for the webview                                                                                                                                                                                                            | Both are fast. Both rebuild on save during development (`watch` scripts).                                                                                                                                                    |
+| Package manager               | pnpm                                                                                                                                                                                                                                                                  | Fast, and fails on dependencies that aren't declared.                                                                                                                                                                        |
+| Lint and format               | Biome                                                                                                                                                                                                                                                                 | One fast tool for both.                                                                                                                                                                                                      |
+| Tests                         | Vitest for unit tests; `@vscode/test-cli` for tests inside a real VS Code                                                                                                                                                                                             |                                                                                                                                                                                                                              |
+| Packaging                     | `@vscode/vsce` for the Marketplace, `ovsx` for Open VSX                                                                                                                                                                                                               | Everything is bundled and the grammars are WebAssembly, so one `.vsix` file works on all platforms.                                                                                                                          |
+
+## How the parts connect
+
+```
+VS Code editor
+   │
+Extension host (Node.js) ────────── git command
+   │        │
+   │        └── Worker thread: diff engine (tree-sitter + GumTree + line diff)
+   │
+   │  messages (types in src/protocol)
+   │
+Webview (React + CodeMirror + Shiki): diff viewer, commit details
+```
+
+Opening a diff:
+
+1. The extension host gets both versions of the file: from Git (`git show <sha>:<path>`) or from the unsaved editor.
+2. It sends both texts to the worker. The worker returns a list of changes: text ranges on each side, each marked added, removed, changed, or moved, with moved code linked to its new place.
+3. The extension host sends the texts and the changes to the webview, which draws them.
+4. When the user stages a change, the webview sends the change back. The extension host turns it into the lines it covers and runs `git apply --cached` with a patch for those lines.
+
+## Project layout
+
+One package, with each part in its own folder and its own `tsconfig.json`. The engine's `tsconfig.json` doesn't include VS Code's types, so importing `vscode` from the engine fails the build. That keeps the engine testable on its own, and later usable as a command-line tool.
+
+```
+.
+├── package.json              extension manifest, scripts, all dependencies
+├── tsconfig.base.json        shared compiler settings
+├── esbuild.mjs               builds the extension and the worker
+├── vite.config.mts           builds the webview
+├── biome.json
+├── media/                    activity bar icon and Marketplace icon
+├── docs/                     architecture, feature list, PyCharm review, publishing steps
+├── src/
+│   ├── extension/            runs in the extension host
+│   │   ├── extension.ts      activate / deactivate, command registration
+│   │   ├── features.ts       the on/off switch of each feature
+│   │   ├── engine-client.ts  starts the diff engine worker and talks to it
+│   │   ├── git/              runs git, parses its output, repo state, file watchers, cache
+│   │   ├── blame/            line blame, hover, status bar, file blame, author CodeLens
+│   │   ├── revisions/        previous/next revision, compare with..., comparisons of branches
+│   │   ├── views/            sidebar views: commits, file history
+│   │   ├── staging/          stage, unstage, and discard blocks and lines
+│   │   ├── graph/            commit graph view and its right-click commands
+│   │   ├── merge/            conflicts page, three-way merge, merge tool
+│   │   ├── remotes/          links for GitHub, GitLab, Bitbucket, Azure DevOps, Gitea; issue links
+│   │   ├── theme/            reads the current color theme for the webviews
+│   │   └── webviews/         opens the diff viewer, commit page, and other webview panels
+│   ├── engine/               diff engine; no VS Code imports
+│   │   ├── parse/            loads web-tree-sitter and grammars
+│   │   ├── match/            GumTree tree matching
+│   │   ├── line/             histogram line diff, token diff
+│   │   ├── languages/        per-language settings: typescript.ts, python.ts
+│   │   └── worker.ts         worker thread entry point
+│   ├── webview/              React app; runs in the webview
+│   │   ├── diff/             diff viewer: CodeMirror panes, move links, toolbar, settings menu
+│   │   ├── changes/          commit page and comparison page: every changed file on one page
+│   │   ├── graph/            commit graph: lanes, rows, branches panel, details
+│   │   ├── merge/            conflicts page and three-pane merge tool
+│   │   └── shared/           theme colors, message client, popup menu
+│   └── protocol/             message types shared by the extension host and the webview
+├── grammars/                 tree-sitter .wasm files, copied from npm packages by scripts/build-grammars.mjs and committed
+├── test/
+│   ├── unit/                 Vitest: engine, git output parsers, templates, remote links, merge, graph
+│   ├── fixtures/diff/        before/after file pairs with the expected changes
+│   └── integration/          tests that run inside VS Code
+└── scripts/                  build grammars, build test repos, preview the webviews in a browser, collect third-party licenses
+```
+
+## Not supported
+
+- VS Code for the Web (vscode.dev). It has no `git` command.
+- JetBrains IDEs and other editors.
+
+## Main risks
+
+1. **GumTree speed in TypeScript.** Large files may be slow. Mitigation: run in the worker, fall back to the line diff above a size limit, port to Rust if needed. The diff fixtures double as a benchmark.
+2. **Keeping both sides aligned.** With moved code, the two CodeMirror panes need spacer lines and lines drawn between them. This is most of the diff viewer's work.
+3. **Staging structural changes.** Git stages lines, so a structural change that shares a line with another change can't be staged alone. The viewer must show when that happens.
+
+## Before publishing
+
+"GitLens" is a GitKraken trademark, so the extension needs its own name before it goes on the Marketplace. The working name is "Lineage" (command IDs `lineage.*`, publisher `lineage-dev`). Renaming means changing `package.json`, the command IDs in `src/extension/extension.ts`, and the extension ID in `test/integration/extension.test.ts`. The release steps are in [publishing.md](publishing.md).

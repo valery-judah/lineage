@@ -1,0 +1,455 @@
+// Messages between the extension host and the webviews. Types only.
+import type { DiffResult } from '../engine/api';
+
+export type { Change, ChangeKind, DiffResult, TextRange } from '../engine/api';
+
+export interface DiffSide {
+  label: string;
+  text: string;
+}
+
+/** One file's two versions, before the engine compares them. */
+export interface DiffInput {
+  path: string;
+  languageId: string;
+  before: DiffSide;
+  after: DiffSide;
+  /** Set when the diff shows one commit's change to a file; the viewer can step through the file's history. */
+  history?: HistoryPosition;
+}
+
+export interface DiffViewData extends DiffInput {
+  result: DiffResult;
+  /** Set when the diff can stage, unstage, or discard: the index vs. the working copy, or HEAD vs. the index. */
+  staging?: StagingInfo;
+  /** Set when the diff is one file of a list, such as a commit's changed files. */
+  fileList?: FileListPosition;
+  /** Where the viewer starts when it shows a new file: at its first change (the default) or its last. */
+  start?: 'first' | 'last';
+}
+
+/** Where a diff is in a list of files, so the viewer can move to the files before and after it. */
+export interface FileListPosition {
+  /** What the files are, such as "Commit b84f157", "main → Working Tree", or "Unstaged changes". */
+  title: string;
+  /** 1 = the first file. */
+  index: number;
+  count: number;
+  previousPath?: string;
+  nextPath?: string;
+}
+
+export type StagingKind = 'unstaged' | 'staged';
+
+export interface StagingInfo {
+  /** "unstaged": index → working copy (stage, discard). "staged": HEAD → index (unstage). */
+  kind: StagingKind;
+  /** Identifies the shown diff; a staging request for an older diff is refused. */
+  version: number;
+}
+
+export type StagingAction = 'stage' | 'unstage' | 'discard';
+
+/** Line numbers (0-based) picked on each side of a diff. */
+export interface LineSelection {
+  before: number[];
+  after: number[];
+}
+
+/** The diff viewer's settings (lineage.diff.*), which its toolbar changes. */
+export interface DiffViewSettings {
+  layout: 'sideBySide' | 'inline';
+  collapseUnchanged: boolean;
+  /** Unchanged lines kept around each change when unchanged code is collapsed. */
+  contextLines: number;
+  showFormatting: boolean;
+  /** Passed to the engine: changing it recomputes the diff. */
+  ignoreWhitespace: 'none' | 'trailing' | 'all';
+  /** Passed to the engine: changing it recomputes the diff. */
+  ignoreBlankLines: boolean;
+  /** Passed to the engine: changing it recomputes the diff. */
+  ignoreCase: boolean;
+  /** Applied by the viewer. */
+  ignoreLineEndings: boolean;
+  /** F7 at the last change (Shift+F7 at the first) moves to the next (previous) file of the list. */
+  continueToNextFile: boolean;
+}
+
+export interface HistoryPosition {
+  /** 1 = the newest commit that changed the file. */
+  index: number;
+  count: number;
+  sha: string;
+  author: string;
+  summary: string;
+  hasOlder: boolean;
+  hasNewer: boolean;
+}
+
+/** The parts of a VS Code color theme the viewer uses to color code. */
+export interface SyntaxTheme {
+  name: string;
+  type: 'light' | 'dark';
+  colors: Record<string, string>;
+  tokenColors: {
+    name?: string;
+    scope?: string | string[];
+    settings: { foreground?: string; background?: string; fontStyle?: string };
+  }[];
+}
+
+/** A file changed by a commit, in the commit details panel. */
+export interface CommitFile {
+  /** A = added, M = modified, D = deleted, R = renamed, C = copied, T = type changed. */
+  status: string;
+  path: string;
+  previousPath?: string;
+  /** Undefined for binary files. */
+  added?: number;
+  deleted?: number;
+  /**
+   * Merge commits: the merge changed this file in places where it differs from every parent (a
+   * conflict it resolved, or an edit made during the merge), as `git show --cc` shows.
+   */
+  resolved?: boolean;
+  /**
+   * What this file is compared with, when files of the page are compared with different versions,
+   * such as "first parent". `againstDetail` says more, for a tooltip.
+   */
+  against?: string;
+  againstDetail?: string;
+  /** This file's "before" label, when it differs from the page's. */
+  beforeLabel?: string;
+}
+
+/** What a merge commit's page compares the merge with: a parent (0 for the first), or the resolved files with every parent. */
+export type MergeView = number | 'resolutions';
+
+/** A merge commit's parents and what its page shows. */
+export interface MergeInfo {
+  parents: { sha: string; summary: string }[];
+  view: MergeView;
+  /** How many files the merge resolved (see `CommitFile.resolved`). */
+  resolvedCount: number;
+}
+
+/** A commit's message and people, at the top of its changes page. */
+export interface CommitInfo {
+  sha: string;
+  parents: string[];
+  author: string;
+  authorEmail: string;
+  /** The commit's date as lineage.dates.source chooses: when it was written, or committed. */
+  date: string;
+  /** The same date, relative: "3 days ago". */
+  ago: string;
+  /**
+   * Set when the commit was made separately from the change (someone else committed it, or
+   * later): "Committed by Carol Diaz <carol@example.com>, Feb 21, 2026".
+   */
+  separateCommit?: string;
+  message: string;
+  /** Issue IDs in the message and their web pages. */
+  messageLinks?: TextLink[];
+}
+
+/** A linked part of a text: characters `start` to `end` (exclusive) open `url`. */
+export interface TextLink {
+  start: number;
+  end: number;
+  url: string;
+}
+
+/** A page of all changed files: one commit, or a comparison of two versions. */
+export interface ChangesViewData {
+  /** Such as "Commit b84f157" or "main → Working Tree". */
+  title: string;
+  /** Set when the page shows one commit. */
+  commit?: CommitInfo;
+  /** The two versions, such as "b84f157^" and "b84f157". */
+  labels: { before: string; after: string };
+  files: CommitFile[];
+  /** Show the commit's Open on Remote button (remote links are turned on). */
+  openOnRemote?: boolean;
+  /** Merge commits: the parents, and which comparison the page shows. */
+  merge?: MergeInfo;
+  /**
+   * Comparisons with the working tree: how much of each file's uncommitted change is staged, by
+   * file index; null for files without uncommitted changes (or binary ones).
+   */
+  staged?: (StagedCount | null)[];
+  /**
+   * Comparisons of two versions: the commits only in the first, then the commits only in the
+   * second.
+   */
+  commitLists?: [CommitList, CommitList];
+}
+
+/** How much of a file's uncommitted change (HEAD → working tree) is staged. */
+export interface StagedCount {
+  /** Changed blocks, as `git diff -U0` counts them. */
+  blocks: number;
+  /** Blocks the index has all of. */
+  staged: number;
+  /** Blocks with staged and unstaged changes. */
+  partly: number;
+}
+
+/** Commits one version has and another doesn't, on a comparison page. */
+export interface CommitList {
+  /** The version the commits are in, such as "old/experiment". */
+  ref: string;
+  /** The version they aren't in. */
+  otherRef: string;
+  /** Newest first, up to a limit. */
+  commits: CommitListItem[];
+  /** All of them; more than `commits.length` when the list is cut short. */
+  total: number;
+}
+
+export interface CommitListItem {
+  sha: string;
+  summary: string;
+  author: string;
+  /** "3 days ago". */
+  ago: string;
+  /** The full date, as lineage.dates.format writes it. */
+  date: string;
+}
+
+/** What Git is in the middle of. */
+export type OperationKind = 'merge' | 'rebase' | 'cherry-pick' | 'revert';
+
+export interface OperationInfo {
+  kind: OperationKind;
+  /** Such as "Merging feature/discounts into main". */
+  title: string;
+  /** Rebases: the commit being applied, of how many. */
+  progress?: { done: number; total: number };
+}
+
+/** One side of a conflict: "main", and "main, your branch" for tooltips and headings. */
+export interface MergeSideInfo {
+  name: string;
+  detail: string;
+}
+
+/** What one side of a merge did to a conflicted file, compared with the common ancestor. */
+export type ConflictSideAction = 'modified' | 'added' | 'deleted';
+
+export interface ConflictFileInfo {
+  path: string;
+  ours: ConflictSideAction;
+  theirs: ConflictSideAction;
+  /**
+   * Blocks both sides changed differently. Undefined when the file can't be merged as text: it's
+   * binary, or a side deleted it.
+   */
+  conflicts?: number;
+  /** Blocks one side changed (or both in the same way); they merge without asking. */
+  changes?: number;
+  /** Conflicts Lineage can merge by itself (word by word, or import lists). */
+  simple?: number;
+}
+
+/** The conflicts page: the operation in progress and its conflicted files. */
+export interface ConflictsViewData {
+  /** The repository folder's name. */
+  repository: string;
+  /** Undefined when nothing is in progress. */
+  operation?: OperationInfo;
+  ours?: MergeSideInfo;
+  theirs?: MergeSideInfo;
+  files: ConflictFileInfo[];
+}
+
+/** Who changed a block of a conflicted file: one side, both the same way, or both differently. */
+export type MergeChunkKind = 'ours' | 'theirs' | 'both' | 'conflict';
+
+/** A block of a conflicted file, as text offsets in each version. */
+export interface MergeViewChunk {
+  kind: MergeChunkKind;
+  base: TextRangeData;
+  ours: TextRangeData;
+  theirs: TextRangeData;
+  /** Conflicts Lineage can merge: the merged text, and how it was merged. */
+  resolution?: { text: string; method: 'words' | 'imports' };
+}
+
+export interface TextRangeData {
+  start: number;
+  end: number;
+}
+
+/** The merge tool for one file. Texts use "\n" line breaks. */
+export interface MergeViewData {
+  path: string;
+  languageId: string;
+  /** The operation, such as "Merging feature/discounts into main". */
+  title: string;
+  ours: MergeSideInfo;
+  theirs: MergeSideInfo;
+  base: string;
+  oursText: string;
+  theirsText: string;
+  chunks: MergeViewChunk[];
+  /** lineage.merge.applyNonConflicting: apply the blocks only one side changed when the view opens. */
+  applyNonConflicting: boolean;
+  /** lineage.merge.resolveImports: merge conflicts in import lists when the view opens. */
+  resolveImports: boolean;
+}
+
+/** A commit in the commit graph. */
+export interface GraphCommit {
+  sha: string;
+  parents: string[];
+  author: string;
+  authorEmail: string;
+  /** Set when someone else made the commit (a cherry-pick, a rebase, an applied patch). */
+  committer?: string;
+  /** The date lineage.dates.source chooses, written with lineage.dates.format. */
+  date: string;
+  summary: string;
+}
+
+/** A branch, remote branch, or tag in the commit graph. */
+export interface GraphRef {
+  /** Such as "main", "origin/main", or "v1.0.0". */
+  name: string;
+  kind: 'branch' | 'remote' | 'tag';
+  sha: string;
+  /** The branch HEAD is on. */
+  current?: boolean;
+}
+
+/** What the graph shows: every branch, or the commits a filter picks. */
+export interface GraphFilters {
+  /** Words in the message, or the start of a SHA. */
+  text?: string;
+  /** `text` is a regular expression. */
+  regex?: boolean;
+  matchCase?: boolean;
+  /** A branch, remote branch, tag, or "HEAD". */
+  ref?: string;
+  /** Part of the author's name or email. */
+  author?: string;
+  /** Such as "1 week ago" or "2026-01-31" (git log --since). */
+  since?: string;
+  /** A file or folder, relative to the repository. */
+  path?: string;
+}
+
+export interface GraphViewData {
+  repository: string;
+  /** The repository's folder, for commands from the graph's right-click menus. */
+  root: string;
+  commits: GraphCommit[];
+  refs: GraphRef[];
+  /** The commit HEAD points to. */
+  head?: string;
+  /** Commits of `commits` that HEAD contains, for highlighting the current branch. */
+  inHead: string[];
+  /** The user's user.email, for highlighting their commits. */
+  userEmail?: string;
+  /** More commits than shown: scrolling to the end loads more. */
+  hasMore: boolean;
+  filters: GraphFilters;
+  /**
+   * False when a filter leaves out commits between the ones shown (text, author, or path), so
+   * the lines between commits wouldn't be true.
+   */
+  lines: boolean;
+  /** Authors of the shown commits, for the author filter. */
+  authors: string[];
+  /** Set when git log failed, such as for an invalid regular expression. */
+  error?: string;
+}
+
+/** The selected commit in the graph's details pane. */
+export interface GraphCommitDetails {
+  sha: string;
+  parents: string[];
+  message: string;
+  messageLinks?: TextLink[];
+  author: string;
+  authorEmail: string;
+  date: string;
+  /** "Committed by Carol Diaz <carol@example.com>, Feb 21, 2026", when separate. */
+  separateCommit?: string;
+  /** Branches (local and remote) that contain the commit. */
+  branches: string[];
+  /** Changes against the first parent. */
+  files: CommitFile[];
+}
+
+/** One file's diff on a changes page. The extension sends them one by one. */
+export type FileDiffState =
+  | { status: 'loading' }
+  | { status: 'ready'; data: DiffViewData }
+  | { status: 'binary' }
+  | { status: 'error'; message: string };
+
+export type ExtensionToWebview =
+  | { type: 'showDiff'; data: DiffViewData }
+  | { type: 'showChanges'; data: ChangesViewData }
+  /** One file's diff on the changes page; `index` is its position in `files`. */
+  | { type: 'fileDiff'; index: number; diff: FileDiffState }
+  /** Changes page: the staged counts changed (see `ChangesViewData.staged`). */
+  | { type: 'stagedCounts'; counts: (StagedCount | null)[] }
+  | { type: 'settings'; settings: DiffViewSettings }
+  | { type: 'showConflicts'; data: ConflictsViewData }
+  | { type: 'showMerge'; data: MergeViewData }
+  | { type: 'showGraph'; data: GraphViewData }
+  /** Graph: the selected commit's details; undefined while there's no selection. */
+  | { type: 'graphDetails'; details: GraphCommitDetails | undefined }
+  /** Graph: select a commit and scroll to it, such as after a command made it the new HEAD. */
+  | { type: 'graphSelect'; sha: string }
+  /** null: the active theme couldn't be read; use a built-in light or dark theme. */
+  | { type: 'theme'; theme: SyntaxTheme | null };
+
+export type WebviewToExtension =
+  | { type: 'ready' }
+  /** Saves toolbar changes to the lineage.diff.* settings. */
+  | { type: 'changeSettings'; settings: Partial<DiffViewSettings> }
+  /** Show the change before (older) or after (newer) the current one in the file's history. */
+  | { type: 'navigate'; direction: 'older' | 'newer' }
+  /** Diff viewer: show the next (1) or previous (-1) file of the list, at its first or last change. */
+  | { type: 'openListFile'; direction: 1 | -1; start: 'first' | 'last' }
+  /** Changes page: open one file's change in the diff viewer. */
+  | { type: 'openFile'; index: number }
+  | { type: 'copySha' }
+  /** Comparison page: open a commit of its commit lists on its own page. */
+  | { type: 'openCommit'; sha: string }
+  /** Merge commit page: compare the merge with another parent, or show only the resolved files. */
+  | { type: 'mergeView'; view: MergeView }
+  /** Diff viewer: stage, unstage, or discard picked lines, or the whole file. */
+  | {
+      type: 'staging';
+      action: StagingAction;
+      selection: LineSelection | 'file';
+      version: number;
+    }
+  | { type: 'openOnRemote' }
+  /** Conflicts page: open a file in the merge tool. */
+  | { type: 'openConflict'; path: string }
+  /** Conflicts page and merge tool: resolve a file with one side's version. */
+  | { type: 'acceptSide'; path: string; side: 'ours' | 'theirs' }
+  /** Conflicts page: merge the files whose conflicts Lineage can all merge by itself. */
+  | { type: 'resolveSimple' }
+  | { type: 'continueOperation' }
+  | { type: 'abortOperation' }
+  /** Conflicts page, during a rebase or cherry-pick: leave out the commit being applied. */
+  | { type: 'skipCommit' }
+  /** Merge tool: write the result to the file and mark it resolved. */
+  | { type: 'applyMerge'; text: string; conflicts: number; changes: number }
+  /** Merge tool: close without changing the file. */
+  | { type: 'closeMerge' }
+  | { type: 'graphFilter'; filters: GraphFilters }
+  | { type: 'graphLoadMore' }
+  | { type: 'graphRefresh' }
+  /** Graph: show this commit's details (undefined: none). */
+  | { type: 'graphSelectCommit'; sha: string | undefined }
+  /** Graph: open one changed file of the selected commit in the diff viewer. */
+  | { type: 'graphOpenFile'; sha: string; index: number }
+  /** Graph: open a commit's page. */
+  | { type: 'graphOpenCommit'; sha: string };

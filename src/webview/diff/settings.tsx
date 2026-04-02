@@ -1,0 +1,168 @@
+// The diff viewer's settings and the toolbar that changes them. The extension keeps them in
+// lineage.diff.* so every diff uses the same ones.
+import { useCallback, useEffect, useState } from 'react';
+import type { DiffViewSettings } from '../../protocol/messages';
+import { MenuCheck, MenuRadio, MenuTitle, PopupMenu } from '../shared/PopupMenu';
+import { onMessage, postMessage } from '../shared/vscode-api';
+
+/** Used until the extension sends the user's settings (the defaults in package.json). */
+export const DEFAULT_DIFF_SETTINGS: DiffViewSettings = {
+  layout: 'sideBySide',
+  collapseUnchanged: true,
+  contextLines: 3,
+  showFormatting: false,
+  ignoreWhitespace: 'none',
+  ignoreBlankLines: false,
+  ignoreCase: false,
+  ignoreLineEndings: true,
+  continueToNextFile: true,
+};
+
+/** The current settings, and a function that changes them (here at once, and in VS Code). */
+export function useDiffSettings(): [
+  DiffViewSettings,
+  (changes: Partial<DiffViewSettings>) => void,
+] {
+  const [settings, setSettings] = useState(DEFAULT_DIFF_SETTINGS);
+  useEffect(
+    () =>
+      onMessage((message) => {
+        if (message.type === 'settings') setSettings(message.settings);
+      }),
+    [],
+  );
+  const change = useCallback((changes: Partial<DiffViewSettings>) => {
+    setSettings((previous) => ({ ...previous, ...changes }));
+    postMessage({ type: 'changeSettings', settings: changes });
+  }, []);
+  return [settings, change];
+}
+
+/** True for the key that switches between side by side and inline: Alt+I. */
+export function isLayoutKey(event: KeyboardEvent): boolean {
+  // The code, not the key: on macOS, Option+I types a character.
+  return event.code === 'KeyI' && event.altKey && !event.ctrlKey && !event.metaKey;
+}
+
+export function otherLayout(settings: DiffViewSettings): DiffViewSettings['layout'] {
+  return settings.layout === 'inline' ? 'sideBySide' : 'inline';
+}
+
+interface ControlProps {
+  settings: DiffViewSettings;
+  onChange: (changes: Partial<DiffViewSettings>) => void;
+}
+
+/** Side by side or inline, at the right of the toolbar (Alt+I switches). */
+export function LayoutToggle({ settings, onChange }: ControlProps) {
+  return (
+    <span className="segmented" title="Switch with Alt+I">
+      <button
+        type="button"
+        className="segment"
+        aria-pressed={settings.layout === 'sideBySide'}
+        onClick={() => onChange({ layout: 'sideBySide' })}
+      >
+        Side by Side
+      </button>
+      <button
+        type="button"
+        className="segment"
+        aria-pressed={settings.layout === 'inline'}
+        onClick={() => onChange({ layout: 'inline' })}
+      >
+        Inline
+      </button>
+    </span>
+  );
+}
+
+/** Hides unchanged code, as PyCharm's "Collapse unchanged fragments" does. */
+export function CollapseToggle({ settings, onChange }: ControlProps) {
+  return (
+    <button
+      type="button"
+      className="toggle-button"
+      aria-pressed={settings.collapseUnchanged}
+      title={`Hide unchanged code, keeping ${settings.contextLines} lines around each change`}
+      onClick={() => onChange({ collapseUnchanged: !settings.collapseUnchanged })}
+    >
+      Collapse Unchanged
+    </button>
+  );
+}
+
+const WHITESPACE_CHOICES: {
+  value: DiffViewSettings['ignoreWhitespace'];
+  label: string;
+  title: string;
+}[] = [
+  { value: 'none', label: 'Compare whitespace', title: 'Changes in spaces and tabs count' },
+  {
+    value: 'trailing',
+    label: 'Trim whitespace at line ends',
+    title: 'Spaces and tabs at the end of a line don’t count',
+  },
+  {
+    value: 'all',
+    label: 'Ignore all whitespace',
+    title: 'No changes in spaces and tabs count, such as indentation or a+b → a + b',
+  },
+];
+
+/** The ⚙ menu: what the comparison ignores, and what the viewer shows. */
+export function DiffSettingsMenu({ settings, onChange }: ControlProps) {
+  return (
+    <PopupMenu label="⚙" title="Diff settings: what to ignore and what to show">
+      <MenuTitle>Ignore Differences</MenuTitle>
+      {WHITESPACE_CHOICES.map((choice) => (
+        <MenuRadio
+          key={choice.value}
+          name="whitespace"
+          label={choice.label}
+          title={choice.title}
+          checked={settings.ignoreWhitespace === choice.value}
+          onSelect={() => onChange({ ignoreWhitespace: choice.value })}
+        />
+      ))}
+      <MenuCheck
+        label="Ignore blank lines"
+        title="Blank lines added or removed don’t count"
+        checked={settings.ignoreBlankLines}
+        onChange={(checked) => onChange({ ignoreBlankLines: checked })}
+      />
+      <MenuCheck
+        label="Ignore case"
+        title="Uppercase and lowercase letters compare equal"
+        checked={settings.ignoreCase}
+        onChange={(checked) => onChange({ ignoreCase: checked })}
+      />
+      <MenuCheck
+        label="Ignore line endings"
+        title="Changes between LF and CRLF, or a missing final newline, don’t count"
+        checked={settings.ignoreLineEndings}
+        onChange={(checked) => onChange({ ignoreLineEndings: checked })}
+      />
+      <MenuTitle>Show</MenuTitle>
+      <MenuCheck
+        label="Formatting changes"
+        title="Highlight changes that don’t affect the code: quote style, trailing commas, optional semicolons"
+        checked={settings.showFormatting}
+        onChange={(checked) => onChange({ showFormatting: checked })}
+      />
+      <MenuCheck
+        label="Collapse unchanged code"
+        title={`Hide unchanged code, keeping ${settings.contextLines} lines around each change`}
+        checked={settings.collapseUnchanged}
+        onChange={(checked) => onChange({ collapseUnchanged: checked })}
+      />
+      <MenuTitle>Navigation</MenuTitle>
+      <MenuCheck
+        label="F7 goes on to the next file"
+        title="In a diff opened from a list of files, F7 at the last change moves on to the next file"
+        checked={settings.continueToNextFile}
+        onChange={(checked) => onChange({ continueToNextFile: checked })}
+      />
+    </PopupMenu>
+  );
+}

@@ -1,0 +1,7 @@
+# csv_export.py
+mode: structure
+added                 —             → 1:1-7:41       "import csv from pathlib import Path def export(ro…"
+
+# legacy_export.py
+mode: structure
+removed               1:1-5:14      → —              "def export(rows, path): f = open(path, \"w\") for r…"

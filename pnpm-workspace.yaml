@@ -1,0 +1,6 @@
+allowBuilds:
+  "@vscode/vsce-sign": false
+  esbuild: true
+  tree-sitter-javascript: false
+  tree-sitter-python: false
+  tree-sitter-typescript: false

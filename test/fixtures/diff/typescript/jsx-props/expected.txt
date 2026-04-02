@@ -1,0 +1,6 @@
+# Button.tsx
+mode: structure
+moved                 12:81-99      → 13:7-25        "aria-label={label}"
+updated               12:38-41      → 14:18-33       "btn" → "btn btn-primary"
+moved                 12:61-80      → 15:7-26        "disabled={disabled}"
+moved                 12:13-26      → 17:7-20        "type=\"button\""

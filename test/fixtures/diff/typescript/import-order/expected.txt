@@ -1,0 +1,5 @@
+# index.ts
+mode: structure
+added                 —             → 1:10-19        "readFile,"
+moved                 2:1-54        → 4:1-54         "import { formatReport, type Report } from './repo…"
+removed               5:1-45        → —              "import { readFile } from 'node:fs/promises';"

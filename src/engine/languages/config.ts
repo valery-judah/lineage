@@ -1,0 +1,46 @@
+import type { SyntaxNode } from '../parse/syntax-tree';
+
+export interface LanguageConfig {
+  /** Grammar name, used in results and logs. */
+  name: string;
+  /** File name inside the grammar folder. */
+  grammarFile: string;
+  /** Node types that hold comments. */
+  commentNodeTypes: readonly string[];
+  /** Node types that hold imports. Used later to ignore import order. */
+  importNodeTypes: readonly string[];
+  /**
+   * Rewrites a token so that spellings with the same meaning compare equal, such as 'x' and "x".
+   * The diff still reports the difference, marked as formatting.
+   */
+  normalizeToken?(type: string, text: string): { type: string; label: string };
+  /** True when adding or removing this token doesn't change the code, such as an optional semicolon. */
+  isFormattingToken?(node: SyntaxNode): boolean;
+  outline: OutlineConfig;
+}
+
+/** Node types the outline (functions and classes) is made of. */
+export interface OutlineConfig {
+  /** Definitions with a `name` field: node type → what it defines. */
+  definitions: Readonly<Record<string, 'function' | 'class'>>;
+  /**
+   * Nodes that give a function value a name (`const f = () => {}`, a class field `f = () => {}`),
+   * with the value in their `value` field. They count as functions when the value is one of
+   * `functionValues`.
+   */
+  namedValues?: readonly string[];
+  functionValues?: readonly string[];
+  /** Nodes around a definition that belong to it: decorators, `export`, `const`. */
+  wrappers: readonly string[];
+  /** Code inside these isn't searched, so functions nested in functions aren't listed. */
+  scopes: readonly string[];
+}
+
+const closingBrackets = new Set([')', ']', '}', '>']);
+
+/** A comma right before a closing bracket, or at the end of a list. */
+export function isTrailingComma(node: SyntaxNode): boolean {
+  if (node.type !== ',' || !node.parent) return false;
+  const next = node.parent.children[node.childIndex + 1];
+  return next === undefined || closingBrackets.has(next.type);
+}

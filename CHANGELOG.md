@@ -1,0 +1,21 @@
+# Changelog
+
+All notable changes to Lineage are listed here.
+
+## 0.1.0 (unreleased)
+
+The first release.
+
+### Added
+
+- Blame for the current line, in the status bar, and for the whole file, with age colors and commit hovers. Commits in `.git-blame-ignore-revs` are skipped.
+- A compact style for file blame that shows only the author's initials, and an `${initials}` placeholder for blame text.
+- Authors above functions, methods, and classes.
+- Commits and File History views, and a commit page that shows every changed file on one page. Merge commits can be compared with either parent, or shown as conflict resolutions only.
+- A diff viewer that compares TypeScript, JavaScript, and Python by structure, finds moved code, and hides formatting-only changes. Other languages get a line diff.
+- Staging, unstaging, and discarding of blocks and selected lines from the diff viewer.
+- Comparisons of branches, tags, and the working tree, with the commits only on each side.
+- A commit graph in the panel, with branch and tag filters, text, user, date, and path filters, commit details, and right-click actions for commits and branches.
+- A conflicts page and a three-pane merge tool that applies one-sided changes, merges import lists, and merges conflicts word by word.
+- Links to GitHub, GitLab, Bitbucket, Azure DevOps, and Gitea for files, commits, branches, and comparisons, and issue links in commit messages.
+- A switch for each feature, in the settings and in **Lineage: Turn Features On or Off…**.

@@ -1,0 +1,4 @@
+# retry.py
+mode: structure
+moved                 16:13-65      → 16:17-69       "log.warning(\"attempt %d failed: %s\", attempt, err…"
+moved                 17:9-19       → 17:17-27       "delay *= 2"

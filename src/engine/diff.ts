@@ -1,0 +1,76 @@
+import type { Parser } from 'web-tree-sitter';
+import { fillAlignmentGaps } from './align';
+import type { DiffOptions, DiffResult, FallbackReason } from './api';
+import type { LanguageConfig } from './languages/config';
+import { lineModeChanges } from './line/line-mode';
+import { extractChanges } from './match/changes';
+import { matchTrees } from './match/gumtree';
+import { compareKey } from './options';
+import { buildSyntaxTree, SubtreeHasher } from './parse/syntax-tree';
+import { detectLineEnding, splitLines } from './text';
+
+/** Above these sizes (both sides together) the structure diff is skipped for the line diff. */
+export const MAX_STRUCTURE_CHARS = 2_000_000;
+export const MAX_STRUCTURE_NODES = 400_000;
+
+export interface Syntax {
+  /** A parser already set to the language's grammar. */
+  parser: Parser;
+  language: LanguageConfig;
+}
+
+/** Compares two texts. Without `syntax` (no grammar for the language) it uses the line diff. */
+export function diffTexts(
+  before: string,
+  after: string,
+  syntax: Syntax | undefined,
+  options: DiffOptions = {},
+): Omit<DiffResult, 'durationMs'> {
+  const key = compareKey(options);
+  const beforeEnding = detectLineEnding(before);
+  const afterEnding = detectLineEnding(after);
+  // Only worth a note when both sides have line endings: an empty or one-line file has none.
+  const endingsDiffer =
+    beforeEnding !== afterEnding && beforeEnding !== 'none' && afterEnding !== 'none';
+  const extra = endingsDiffer ? { lineEndings: { before: beforeEnding, after: afterEnding } } : {};
+
+  const lineMode = (reason: FallbackReason) => ({
+    mode: 'line' as const,
+    fallbackReason: reason,
+    ...lineModeChanges(before, after, key, options.ignoreBlankLines ?? false),
+    ...extra,
+  });
+
+  if (!syntax) return lineMode('unsupported-language');
+  if (before.length + after.length > MAX_STRUCTURE_CHARS) return lineMode('too-large');
+  if (before === after) {
+    const alignment = splitLines(before).lines.map((_, line): [number, number] => [line, line]);
+    return { mode: 'structure', changes: [], alignment, ...extra };
+  }
+
+  const tree1 = syntax.parser.parse(before);
+  const tree2 = syntax.parser.parse(after);
+  try {
+    if (!tree1 || !tree2 || tree1.rootNode.hasError || tree2.rootNode.hasError) {
+      return lineMode('syntax-errors');
+    }
+    if (tree1.rootNode.descendantCount + tree2.rootNode.descendantCount > MAX_STRUCTURE_NODES) {
+      return lineMode('too-large');
+    }
+    const hasher = new SubtreeHasher();
+    const beforeTree = buildSyntaxTree(tree1, before, syntax.language, hasher, key);
+    const afterTree = buildSyntaxTree(tree2, after, syntax.language, hasher, key);
+    const mapping = matchTrees(beforeTree, afterTree);
+    const { changes, alignment } = extractChanges(mapping, syntax.language, key);
+    const lines = { before: splitLines(before).lines, after: splitLines(after).lines };
+    return {
+      mode: 'structure',
+      changes,
+      alignment: fillAlignmentGaps(alignment, lines.before, lines.after),
+      ...extra,
+    };
+  } finally {
+    tree1?.delete();
+    tree2?.delete();
+  }
+}

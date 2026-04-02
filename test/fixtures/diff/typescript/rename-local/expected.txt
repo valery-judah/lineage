@@ -1,0 +1,9 @@
+# cart.ts
+mode: structure
+updated               7:27-30       → 7:27-32        "arr" → "items"
+updated               8:7-8         → 8:7-10         "s" → "sum"
+updated               9:22-25       → 9:22-27        "arr" → "items"
+updated               10:5-6        → 10:5-8         "s" → "sum"
+updated               13:5-6        → 13:5-8         "s" → "sum"
+updated               13:11-12      → 13:13-16       "s" → "sum"
+updated               15:21-22      → 15:21-24       "s" → "sum"

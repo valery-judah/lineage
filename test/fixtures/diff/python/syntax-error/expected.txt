@@ -1,0 +1,5 @@
+# words.py
+mode: line, fallback: syntax-errors
+removed               4:49-50       → —              ")"
+removed               8:18-19       → —              ":"
+added                 —             → 13:1-16:78     "def top(counts, n=10): return sorted(counts.items…"

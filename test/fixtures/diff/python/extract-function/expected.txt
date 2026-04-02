@@ -1,0 +1,6 @@
+# orders.py
+mode: structure
+added                 —             → 1:1-38         "def validate_order(order, inventory):"
+moved                 2:5-3:47      → 2:5-3:47       "if not order.items: raise ValueError(\"order has n…"
+moved                 4:5-8:65      → 4:5-8:65       "for item in order.items: if item.quantity <= 0: r…"
+added                 —             → 12:5-37        "validate_order(order, inventory)"

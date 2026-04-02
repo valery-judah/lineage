@@ -1,0 +1,206 @@
+import { useEffect, useRef, useState } from 'react';
+import type { MergeViewData, SyntaxTheme } from '../../protocol/messages';
+import { onMessage, postMessage } from '../shared/vscode-api';
+import { MergeEditor } from './merge-editor';
+import { type MergeProgress, progressText } from './merge-model';
+
+/** The merge tool for one conflicted file: yours │ result │ theirs. */
+export function MergeApp() {
+  const [data, setData] = useState<MergeViewData>();
+  const [theme, setTheme] = useState<SyntaxTheme | null>();
+  const [progress, setProgress] = useState<MergeProgress>();
+  const editor = useRef<MergeEditor | null>(null);
+  const themeRef = useRef(theme);
+  themeRef.current = theme;
+  const panes = {
+    ours: useRef<HTMLDivElement>(null),
+    result: useRef<HTMLDivElement>(null),
+    theirs: useRef<HTMLDivElement>(null),
+  };
+  const leftGap = useRef<HTMLDivElement>(null);
+  const rightGap = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const stop = onMessage((message) => {
+      if (message.type === 'showMerge') setData(message.data);
+      else if (message.type === 'theme') setTheme(message.theme);
+    });
+    postMessage({ type: 'ready' });
+    return stop;
+  }, []);
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the refs are stable.
+  useEffect(() => {
+    const ours = panes.ours.current;
+    const result = panes.result.current;
+    const theirs = panes.theirs.current;
+    const left = leftGap.current;
+    const right = rightGap.current;
+    if (!data || !ours || !result || !theirs || !left || !right) return;
+    const created = new MergeEditor({
+      data,
+      parents: { ours, result, theirs },
+      gaps: { left, right },
+      onProgress: setProgress,
+    });
+    editor.current = created;
+    if (themeRef.current !== undefined) created.setTheme(themeRef.current);
+    created.goToFirst();
+    return () => {
+      created.destroy();
+      editor.current = null;
+    };
+  }, [data]);
+
+  useEffect(() => {
+    if (theme !== undefined) editor.current?.setTheme(theme);
+  }, [theme]);
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== 'F7') return;
+      event.preventDefault();
+      editor.current?.goTo(event.shiftKey ? -1 : 1);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
+  const apply = () => {
+    const current = editor.current;
+    if (!current) return;
+    const left = current.progress();
+    postMessage({
+      type: 'applyMerge',
+      text: current.text(),
+      conflicts: left.conflicts,
+      changes: left.changes,
+    });
+  };
+
+  return (
+    <div className="merge-app">
+      {data ? (
+        <header className="toolbar">
+          <span className="change-steps">
+            <button
+              type="button"
+              title="Previous open change (Shift+F7)"
+              onClick={() => editor.current?.goTo(-1)}
+            >
+              ↑
+            </button>
+            <button
+              type="button"
+              title="Next open change (F7)"
+              onClick={() => editor.current?.goTo(1)}
+            >
+              ↓
+            </button>
+          </span>
+          <span className="merge-apply-group">
+            <span className="muted">Apply non-conflicting changes:</span>
+            <button
+              type="button"
+              title={`Apply every change only ${data.ours.name} made`}
+              onClick={() => editor.current?.applyNonConflicting('ours')}
+            >
+              Left
+            </button>
+            <button
+              type="button"
+              title="Apply every change only one side made"
+              onClick={() => editor.current?.applyNonConflicting('all')}
+            >
+              All
+            </button>
+            <button
+              type="button"
+              title={`Apply every change only ${data.theirs.name} made`}
+              onClick={() => editor.current?.applyNonConflicting('theirs')}
+            >
+              Right
+            </button>
+          </span>
+          <button
+            type="button"
+            disabled={!progress || progress.simple === 0}
+            title="Merge the conflicts where the two sides changed different words, or different imports, and apply the other changes"
+            onClick={() => editor.current?.resolveSimple()}
+          >
+            ✦ Resolve Simple Conflicts
+            {progress && progress.simple > 0 ? ` (${progress.simple})` : ''}
+          </button>
+          <span className="grow" />
+          <span className="muted" title={data.path}>
+            {data.title}
+          </span>
+          {progress && <span>{progressText(progress)}</span>}
+        </header>
+      ) : (
+        <p className="status">Loading…</p>
+      )}
+      {data && (
+        <div className="merge-headers">
+          <div className="merge-header" title={data.ours.detail}>
+            Changes from <strong>{data.ours.name}</strong>
+            <span className="muted"> · {data.ours.detail}</span>
+          </div>
+          <div />
+          <div className="merge-header">
+            Result <span className="muted">· starts from the common ancestor; you can edit it</span>
+          </div>
+          <div />
+          <div className="merge-header" title={data.theirs.detail}>
+            Changes from <strong>{data.theirs.name}</strong>
+            <span className="muted"> · {data.theirs.detail}</span>
+          </div>
+        </div>
+      )}
+      <div className="merge-panes">
+        <div className="code-pane" ref={panes.ours} />
+        <div className="merge-gap" ref={leftGap} />
+        <div className="code-pane" ref={panes.result} />
+        <div className="merge-gap" ref={rightGap} />
+        <div className="code-pane" ref={panes.theirs} />
+      </div>
+      {data && (
+        <footer className="merge-footer">
+          <button
+            type="button"
+            className="page-button"
+            title={`Resolve the whole file with ${data.ours.detail}`}
+            onClick={() => postMessage({ type: 'acceptSide', path: data.path, side: 'ours' })}
+          >
+            Accept Left
+          </button>
+          <button
+            type="button"
+            className="page-button"
+            title={`Resolve the whole file with ${data.theirs.detail}`}
+            onClick={() => postMessage({ type: 'acceptSide', path: data.path, side: 'theirs' })}
+          >
+            Accept Right
+          </button>
+          <span className="grow" />
+          <button
+            type="button"
+            className="page-button"
+            title="Close without changing the file"
+            onClick={() => postMessage({ type: 'closeMerge' })}
+          >
+            Cancel
+          </button>
+          <button
+            type="button"
+            className="page-button primary"
+            title="Save the result to the file and mark it resolved"
+            onClick={apply}
+          >
+            Apply
+          </button>
+        </footer>
+      )}
+    </div>
+  );
+}

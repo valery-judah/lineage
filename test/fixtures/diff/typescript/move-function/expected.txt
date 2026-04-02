@@ -1,0 +1,4 @@
+# math.ts
+mode: structure
+moved                 14:1-18:2     → 1:1-5:2        "export function average(values: number[]): number…"
+updated               15:35-36      → 2:35-45        "0" → "Number.NaN"

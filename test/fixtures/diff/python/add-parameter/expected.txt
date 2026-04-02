@@ -1,0 +1,5 @@
+# mailer.py
+mode: structure
+added                 —             → 1:27-39        ", *, cc=None"
+added                 —             → 3:5-4:33       "if cc: message[\"cc\"] = list(cc)"
+added                 —             → 18:77-106      ", cc=[\"security@example.com\"]"
