@@ -21,6 +21,7 @@ A file name containing `.crlf.` is written with CRLF line endings, and `.crlf` i
 | `extract-function` | Validation block moved into a new `validate_order()` | New function containing the moved block; one call added | Most of the file changed |
 | `comments` | Docstring and comments edited and added; code unchanged | Only comment and docstring changes | 4 changed lines |
 | `add-parameter` | `send()` gets `cc=None`; one caller passes `cc` | Parameter added, `if cc:` block added, one argument added | 3 changed places |
+| `keyword-arguments` | In two calls, a keyword argument added and the last one renamed: in the first call the new argument is in the middle, in the second it's right before the renamed one | One argument added and one renamed in each call. The commas and the other arguments don't change | One line added and one changed in the first call; one line replaced by two in the second |
 | `reorder-methods` | Class methods reordered, no edits | Moves only | Blocks deleted and added |
 | `syntax-error` | `after` has an unclosed bracket and a missing colon (code mid-edit), plus a new function | Parse errors reported; falls back to line diff or shows what it can | Normal line diff |
 | `move-across-files` | `slugify()` moved from `utils.py` to `text.py`, with its `import re` | Move from one file to the other (P2) | Delete in one file, add in the other |

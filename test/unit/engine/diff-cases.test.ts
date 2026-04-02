@@ -163,6 +163,18 @@ describe('structure diff', () => {
     expect(placeOf('removed', 'del self._data[key]')).toBe('if time.time() > expires:|');
   });
 
+  it('python/keyword-arguments: one argument added, one renamed, no commas changed', async () => {
+    const { result, before, after } = await diffOne('python/keyword-arguments');
+    expect(
+      result.changes.map((c) => [c.kind, textOf(before, c.before), textOf(after, c.after)]),
+    ).toEqual([
+      ['added', '', 'invoice_total_score=None,'],
+      ['updated', 'total_score', 'transaction_total_score'],
+      ['added', '', 'invoice_total_score=None,'],
+      ['updated', 'total_score', 'statement_total_score'],
+    ]);
+  });
+
   it('python/block-kinds: the blank line after the docstring stays next to its partner', async () => {
     const { result, before, after } = await diffOne('python/block-kinds');
     const blankAfterDocstring = [

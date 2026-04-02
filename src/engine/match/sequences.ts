@@ -2,13 +2,17 @@
 
 /**
  * Longest common subsequence of `a` and `b` under `equal`. Returns the matched pairs in order.
- * Falls back to a greedy in-order scan when the inputs are too large for the quadratic table.
+ * With `weight`, prefers the one with the largest total weight of its pairs among those of the
+ * same length. Falls back to a greedy in-order scan when the inputs are too large for the
+ * quadratic table.
  */
 export function lcs<A, B>(
   a: readonly A[],
   b: readonly B[],
   equal: (x: A, y: B) => boolean,
+  weight?: (x: A, y: B) => number,
 ): [A, B][] {
+  if (weight) return weightedLcs(a, b, equal, weight);
   const n = a.length;
   const m = b.length;
   if (n === 0 || m === 0) return [];
@@ -51,6 +55,76 @@ export function lcs<A, B>(
       i++;
       j++;
     } else if ((lengths[(i + 1) * width + j] ?? 0) >= (lengths[i * width + j + 1] ?? 0)) {
+      i++;
+    } else {
+      j++;
+    }
+  }
+  return pairs;
+}
+
+/** `lcs` with a weight per pair. Meant for short lists: it calls `weight` for each equal pair. */
+function weightedLcs<A, B>(
+  a: readonly A[],
+  b: readonly B[],
+  equal: (x: A, y: B) => boolean,
+  weight: (x: A, y: B) => number,
+): [A, B][] {
+  const n = a.length;
+  const m = b.length;
+  if (n === 0 || m === 0) return [];
+
+  // For a[i..] and b[j..]: the length of the best common subsequence, and its total weight.
+  const width = m + 1;
+  const lengths = new Uint32Array((n + 1) * width);
+  const weights = new Float64Array((n + 1) * width);
+  /** The weight of pairing a[i] with b[j], or -1 when they aren't equal. */
+  const pairWeights = new Float64Array(n * m).fill(-1);
+  const better = (length1: number, weight1: number, length2: number, weight2: number) =>
+    length1 > length2 || (length1 === length2 && weight1 > weight2);
+  for (let i = n - 1; i >= 0; i--) {
+    for (let j = m - 1; j >= 0; j--) {
+      const cell = i * width + j;
+      const down = cell + width;
+      const right = cell + 1;
+      let length = lengths[down] as number;
+      let total = weights[down] as number;
+      if (better(lengths[right] as number, weights[right] as number, length, total)) {
+        length = lengths[right] as number;
+        total = weights[right] as number;
+      }
+      if (equal(a[i] as A, b[j] as B)) {
+        const pair = weight(a[i] as A, b[j] as B);
+        pairWeights[i * m + j] = pair;
+        const diagonal = down + 1;
+        const withPair = (lengths[diagonal] as number) + 1;
+        const withPairTotal = (weights[diagonal] as number) + pair;
+        if (better(withPair, withPairTotal, length, total)) {
+          length = withPair;
+          total = withPairTotal;
+        }
+      }
+      lengths[cell] = length;
+      weights[cell] = total;
+    }
+  }
+
+  const pairs: [A, B][] = [];
+  let i = 0;
+  let j = 0;
+  while (i < n && j < m) {
+    const cell = i * width + j;
+    const pair = pairWeights[i * m + j] as number;
+    const diagonal = cell + width + 1;
+    if (
+      pair >= 0 &&
+      lengths[cell] === (lengths[diagonal] as number) + 1 &&
+      weights[cell] === (weights[diagonal] as number) + pair
+    ) {
+      pairs.push([a[i] as A, b[j] as B]);
+      i++;
+      j++;
+    } else if (lengths[cell] === lengths[cell + width] && weights[cell] === weights[cell + width]) {
       i++;
     } else {
       j++;

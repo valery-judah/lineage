@@ -11,7 +11,7 @@
 import { declarationName, type SyntaxNode, type SyntaxTree } from '../parse/syntax-tree';
 import { Mapping } from './mapping';
 import { findMoves } from './moves';
-import { lcs } from './sequences';
+import { lcs, longestIncreasing } from './sequences';
 
 /** Identical subtrees smaller than this are matched later, by position, not anywhere in the file. */
 const MIN_HEIGHT = 2;
@@ -22,6 +22,8 @@ const SIMILARITY_CHECK_SIZE = 40;
 const MIN_RECOVERY_DICE = 0.1;
 /** Above this many candidate pairs for one subtree shape, pair them in order instead of scoring all. */
 const MAX_AMBIGUOUS_PAIRS = 400;
+/** Recovery: above this many pairs of children in a gap, children are paired in order only. */
+const MAX_WEIGHTED_PAIRS = 2500;
 /** Moved subtrees with fewer nodes than this are reported as removed and added instead. */
 const MIN_MOVE_SIZE = 4;
 
@@ -102,10 +104,28 @@ function matchChildren(mapping: Mapping, a: SyntaxNode, b: SyntaxNode): void {
   preferSiblings(mapping, a, b, unmatched2());
   if (unmatched1().length === 0 || unmatched2().length === 0) return;
 
-  // Identical subtrees, in order (catches small ones that the top-down phase skips).
-  for (const [x, y] of lcs(unmatched1(), unmatched2(), (x, y) => x.hash === y.hash)) {
-    mapping.linkSubtrees(x, y);
-  }
+  // The two steps below that pair children in order work first in each gap between children
+  // that are already matched to each other in order, then on what is left anywhere. Otherwise,
+  // with an argument added in the middle of a call, each "," after it pairs with the "," one
+  // argument earlier, and the last argument pairs with the added one.
+  const inOrder = (
+    equal: (x: SyntaxNode, y: SyntaxNode) => boolean,
+    link: (x: SyntaxNode, y: SyntaxNode) => void,
+    weight?: (x: SyntaxNode, y: SyntaxNode) => number,
+  ) => {
+    for (const [gap1, gap2] of gaps(mapping, a, b)) {
+      const weighted = weight && gap1.length * gap2.length <= MAX_WEIGHTED_PAIRS;
+      for (const [x, y] of lcs(gap1, gap2, equal, weighted ? weight : undefined)) link(x, y);
+    }
+    for (const [x, y] of lcs(unmatched1(), unmatched2(), equal)) link(x, y);
+  };
+
+  // Identical subtrees (catches small ones that the top-down phase skips). Single tokens are
+  // left to the step after next, which pairs them together with the other children.
+  inOrder(
+    (x, y) => x.hash === y.hash && x.children.length > 0,
+    (x, y) => mapping.linkSubtrees(x, y),
+  );
 
   // Declarations with the same type and name, such as a function that moved within the file.
   matchUnique(mapping, unmatched1(), unmatched2(), (n) => {
@@ -113,17 +133,89 @@ function matchChildren(mapping: Mapping, a: SyntaxNode, b: SyntaxNode): void {
     return name === undefined ? undefined : `${n.type}\u0001${name}`;
   });
 
-  // Same type and label, in order: tokens like "(" and ",", and statements of the same kind.
-  for (const [x, y] of lcs(
-    unmatched1(),
-    unmatched2(),
+  // Same type and label: tokens like "(" and ",", and statements of the same kind. In a gap,
+  // when a child could pair with several, the one with more tokens in common wins: with an
+  // argument added right before a renamed one, the renamed one pairs with its old version.
+  const tokens = new Map<SyntaxNode, TokenCounts>();
+  inOrder(
     (x, y) => x.type === y.type && x.label === y.label && similarEnough(mapping, x, y),
-  )) {
-    mapping.link(x, y);
-  }
+    (x, y) => mapping.link(x, y),
+    (x, y) => tokenSimilarity(tokens, x, y),
+  );
 
   // The only remaining node of its type on both sides, such as a renamed identifier.
   matchUnique(mapping, unmatched1(), unmatched2(), (n) => n.type, true);
+}
+
+/**
+ * The unmatched children of `a` and `b` between each two neighboring children that are matched
+ * to each other and kept their order (the longest such run, preferring large children), as
+ * pairs of lists: the children before the first such pair, between the first and the second,
+ * and so on.
+ */
+function gaps(mapping: Mapping, a: SyntaxNode, b: SyntaxNode): [SyntaxNode[], SyntaxNode[]][] {
+  const paired = a.children.filter((child) => mapping.afterOf(child)?.parent === b);
+  const kept = longestIncreasing(
+    paired.map((child) => (mapping.afterOf(child) as SyntaxNode).childIndex),
+    paired.map((child) => child.size),
+  ).map((index) => paired[index] as SyntaxNode);
+
+  const result: [SyntaxNode[], SyntaxNode[]][] = [];
+  let from1 = 0;
+  let from2 = 0;
+  for (let i = 0; i <= kept.length; i++) {
+    const anchor = kept[i];
+    const to1 = anchor ? anchor.childIndex : a.children.length;
+    const to2 = anchor ? (mapping.afterOf(anchor) as SyntaxNode).childIndex : b.children.length;
+    const gap1 = a.children.slice(from1, to1).filter((n) => !mapping.hasBefore(n));
+    const gap2 = b.children.slice(from2, to2).filter((n) => !mapping.hasAfter(n));
+    if (gap1.length > 0 && gap2.length > 0) result.push([gap1, gap2]);
+    from1 = to1 + 1;
+    from2 = to2 + 1;
+  }
+  return result;
+}
+
+/**
+ * The share of tokens that two subtrees have in common, from 0 to 1 (Dice coefficient over
+ * their token texts). `cache` keeps each subtree's token counts.
+ */
+function tokenSimilarity(
+  cache: Map<SyntaxNode, TokenCounts>,
+  x: SyntaxNode,
+  y: SyntaxNode,
+): number {
+  const tokens1 = tokenCounts(cache, x);
+  const tokens2 = tokenCounts(cache, y);
+  let common = 0;
+  for (const [label, count] of tokens1.counts) {
+    common += Math.min(count, tokens2.counts.get(label) ?? 0);
+  }
+  return (2 * common) / (tokens1.total + tokens2.total);
+}
+
+interface TokenCounts {
+  /** Token text → how many times it occurs. */
+  counts: Map<string, number>;
+  total: number;
+}
+
+function tokenCounts(cache: Map<SyntaxNode, TokenCounts>, node: SyntaxNode): TokenCounts {
+  let tokens = cache.get(node);
+  if (!tokens) {
+    tokens = { counts: new Map(), total: 0 };
+    const stack = [node];
+    for (let next = stack.pop(); next; next = stack.pop()) {
+      if (next.children.length > 0) {
+        for (const child of next.children) stack.push(child);
+        continue;
+      }
+      tokens.counts.set(next.label, (tokens.counts.get(next.label) ?? 0) + 1);
+      tokens.total++;
+    }
+    cache.set(node, tokens);
+  }
+  return tokens;
 }
 
 /**
