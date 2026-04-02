@@ -9,6 +9,7 @@
 //   3. Bottom-up: match remaining inner nodes to the candidate whose descendants match best.
 //   4. Clean-up: undo tiny moves, which are usually coincidences rather than real moves.
 import { declarationName, type SyntaxNode, type SyntaxTree } from '../parse/syntax-tree';
+import type { ImportOrder } from './imports';
 import { Mapping } from './mapping';
 import { findMoves } from './moves';
 import { lcs, longestIncreasing } from './sequences';
@@ -39,13 +40,15 @@ export function matchTrees(
   after: SyntaxTree,
   /** The type nodes are matched by (see Mapping.kindOf). */
   kindOf?: (type: string) => string,
+  /** Finds moves that only reorder imports; they're kept however small they are. */
+  imports?: ImportOrder,
 ): Mapping {
   const mapping = new Mapping(before, after, kindOf);
   topDown(mapping);
   if (!mapping.hasBefore(before.root)) mapping.link(before.root, after.root);
   recover(mapping, before.root, after.root);
   bottomUp(mapping);
-  undoSmallMoves(mapping);
+  undoSmallMoves(mapping, imports);
   return mapping;
 }
 
@@ -426,9 +429,12 @@ function bottomUp(mapping: Mapping): void {
   }
 }
 
-function undoSmallMoves(mapping: Mapping): void {
+/** A name moved inside an import list, such as `{ b, a }` → `{ a, b }`, is kept. */
+function undoSmallMoves(mapping: Mapping, imports?: ImportOrder): void {
   for (const node of findMoves(mapping).moved) {
-    if (node.size < MIN_MOVE_SIZE) mapping.unlinkSubtree(node);
+    if (node.size < MIN_MOVE_SIZE && !imports?.isReorder(mapping, node)) {
+      mapping.unlinkSubtree(node);
+    }
   }
 }
 

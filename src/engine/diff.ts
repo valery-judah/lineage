@@ -5,6 +5,7 @@ import type { LanguageConfig } from './languages/config';
 import { lineModeChanges } from './line/line-mode';
 import { extractChanges } from './match/changes';
 import { matchTrees } from './match/gumtree';
+import { importOrder } from './match/imports';
 import { outlineChanges } from './match/outline-changes';
 import { compareKey } from './options';
 import { definitionsOf } from './parse/outline';
@@ -63,8 +64,9 @@ export function diffTexts(
     const hasher = new SubtreeHasher();
     const beforeTree = buildSyntaxTree(tree1, before, syntax.language, hasher, key);
     const afterTree = buildSyntaxTree(tree2, after, syntax.language, hasher, key);
-    const mapping = matchTrees(beforeTree, afterTree, kindsOf(syntax.language));
-    const { changes, alignment } = extractChanges(mapping, syntax.language, key);
+    const imports = importOrder(syntax.language);
+    const mapping = matchTrees(beforeTree, afterTree, kindsOf(syntax.language), imports);
+    const { changes, alignment } = extractChanges(mapping, syntax.language, key, imports);
     const lines = { before: splitLines(before).lines, after: splitLines(after).lines };
     const filled = fillAlignmentGaps(alignment, lines.before, lines.after, {
       before: changedLines(changes, 'before', before),

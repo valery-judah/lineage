@@ -402,7 +402,10 @@ function createView({
   staging,
 }: ViewOptions): EditorView {
   const layout = layouts[side];
-  const moves = layout.changes.filter((c) => c.change.kind === 'moved' && c.partner);
+  // Reordered imports count as formatting, so they don't jump.
+  const moves = layout.changes.filter(
+    (c) => c.change.kind === 'moved' && !c.change.formatting && c.partner,
+  );
 
   return new EditorView({
     parent,

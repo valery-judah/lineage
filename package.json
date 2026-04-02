@@ -1166,7 +1166,7 @@
         "lineage.diff.showFormatting": {
           "type": "boolean",
           "default": false,
-          "markdownDescription": "Highlight changes that don't affect the code, such as quote style, trailing commas, and optional semicolons."
+          "markdownDescription": "Highlight changes that don't affect the code, such as quote style, trailing commas, optional semicolons, and the order of imports."
         },
         "lineage.diff.ignoreWhitespace": {
           "type": "string",
