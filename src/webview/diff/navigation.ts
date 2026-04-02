@@ -36,6 +36,18 @@ export function stopPositions(targets: readonly Target[]): number[] {
 }
 
 /**
+ * Scrolls the editor of stop `index` (an index into `stopPositions`) so the top of the stop is in
+ * the middle, as far as the editor can scroll. Unlike `scrollIntoView`, it leaves the page around
+ * the editor where it is.
+ */
+export function centerStop(targets: readonly Target[], index: number): void {
+  const stop = stopsOf(targets)[index];
+  if (!stop) return;
+  const scroller = stop.view.scrollDOM;
+  scroller.scrollTop = stop.view.documentPadding.top + stop.top - scroller.clientHeight / 2;
+}
+
+/**
  * Scrolls `scroller` so the next (1), previous (-1), first, or last change is in the middle.
  * Returns false when there's no change in that direction.
  */

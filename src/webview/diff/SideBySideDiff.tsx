@@ -34,7 +34,13 @@ import {
   sideBySideFolds,
   syncPoints,
 } from './lines';
-import { goToChange, type NavigationState, stopPositions, type Target } from './navigation';
+import {
+  centerStop,
+  goToChange,
+  type NavigationState,
+  stopPositions,
+  type Target,
+} from './navigation';
 import { changeOverview } from './overview';
 import {
   type BlockPlaces,
@@ -60,9 +66,10 @@ interface Panes {
 
 /**
  * The two versions next to each other, with a strip between them where a shape joins each
- * changed block's two sides. On a page of several diffs, and when the "align changes" setting is
- * on, blank lines keep unchanged code side by side. Otherwise, as in PyCharm, the sides aren't
- * padded and scroll together through the lines that match.
+ * changed block's two sides. As in PyCharm, the sides aren't padded and scroll together through
+ * the lines that match; on a page of several diffs, they scroll in a box no taller than the page.
+ * When the "align changes" setting is on, blank lines keep unchanged code side by side instead,
+ * and on a page the diff is as tall as its content.
  */
 export const SideBySideDiff = forwardRef<FileDiffHandle, DiffViewProps>(function SideBySideDiff(
   { data, settings, runs, fill, staging },
@@ -80,7 +87,11 @@ export const SideBySideDiff = forwardRef<FileDiffHandle, DiffViewProps>(function
   /** Scroll position to keep when the same file's diff is refreshed or its settings change. */
   const lastScroll = useRef<{ path: string; top: number } | null>(null);
   const { collapseUnchanged, contextLines, showFormatting, ignoreLineEndings } = settings;
-  const aligned = !fill || settings.alignChanges;
+  const aligned = settings.alignChanges;
+  /** On a page: the sides aren't padded, so they scroll on their own in a box. */
+  const boxed = !fill && !aligned;
+  /** The editors fill their panes and scroll inside them. */
+  const scrolls = fill || boxed;
 
   useImperativeHandle(
     ref,
@@ -92,8 +103,17 @@ export const SideBySideDiff = forwardRef<FileDiffHandle, DiffViewProps>(function
         return goToChange(current.navigation, current.targets, scroller, direction);
       },
       changePositions: () => (panes.current ? stopPositions(panes.current.targets) : []),
+      scroller: () => {
+        const scroller = panes.current?.views.after.scrollDOM;
+        return boxed && scroller && scroller.scrollHeight > scroller.clientHeight + 1
+          ? scroller
+          : null;
+      },
+      centerChange: (index) => {
+        if (boxed && panes.current) centerStop(panes.current.targets, index);
+      },
     }),
-    [],
+    [boxed],
   );
 
   useEffect(() => {
@@ -150,7 +170,7 @@ export const SideBySideDiff = forwardRef<FileDiffHandle, DiffViewProps>(function
         parent: parents[side],
         jump,
         expand,
-        fill,
+        scrolls,
         staging: controls && {
           // As in PyCharm: » (discard or unstage) next to the old side's line numbers, « (stage)
           // next to the new side's.
@@ -179,20 +199,21 @@ export const SideBySideDiff = forwardRef<FileDiffHandle, DiffViewProps>(function
     strip = new ConnectorStrip(stripElement, views, blocks, aligned);
     const drawOnScroll = () => strip?.schedule();
     for (const side of SIDES) views[side].scrollDOM.addEventListener('scroll', drawOnScroll);
-    const stopSync = !fill
+    const stopSync = !scrolls
       ? undefined
       : aligned
         ? syncScrolling(views.before, views.after)
         : syncByLines(views, syncPoints(data.result.alignment, lineCounts));
-    const stopWheel = fill
-      ? forwardWheel(views.before.scrollDOM, views.after.scrollDOM)
+    const stopWheel = scrolls
+      ? forwardWheel(views.before.scrollDOM, views.after.scrollDOM, { passAtEnds: boxed })
       : undefined;
     const stopSideways = syncSideways(SIDES.map((side) => views[side].scrollDOM));
     const previous = lastScroll.current;
-    const frame = fill
+    // The viewer starts at the first change; a box on a page starts at the top of the file.
+    const frame = scrolls
       ? requestAnimationFrame(() => {
           if (previous?.path === data.path) views.after.scrollDOM.scrollTop = previous.top;
-          else
+          else if (fill)
             goToChange(
               created.navigation,
               created.targets,
@@ -217,6 +238,8 @@ export const SideBySideDiff = forwardRef<FileDiffHandle, DiffViewProps>(function
     data,
     fill,
     aligned,
+    boxed,
+    scrolls,
     collapseUnchanged,
     contextLines,
     showFormatting,
@@ -229,7 +252,7 @@ export const SideBySideDiff = forwardRef<FileDiffHandle, DiffViewProps>(function
   }, [data, runs]);
 
   return (
-    <div className={`panes${fill ? '' : ' page'}`}>
+    <div className={`panes${fill ? '' : ' page'}${boxed ? ' boxed' : ''}`}>
       <div className="code-pane" ref={beforeParent} />
       <div className="diff-strip" ref={stripParent} />
       <div className="code-pane" ref={afterParent} />
@@ -337,7 +360,8 @@ interface ViewOptions {
   parent: HTMLElement;
   jump: (side: Side, from: number, to: number) => void;
   expand: (id: number) => void;
-  fill: boolean;
+  /** True: the editor fills its pane and scrolls inside it. False: as tall as its content. */
+  scrolls: boolean;
   /** The block controls' gutter and the selection listener, for diffs that can stage. */
   staging: { gutter: Extension; listener: Extension } | undefined;
 }
@@ -354,7 +378,7 @@ function createView({
   parent,
   jump,
   expand,
-  fill,
+  scrolls,
   staging,
 }: ViewOptions): EditorView {
   const layout = layouts[side];
@@ -369,7 +393,7 @@ function createView({
         // them. In a scrolling pane the old side has no scrollbar (see forwardWheel); its marks
         // go in an empty gutter before the text.
         side === 'before'
-          ? [fill ? overviewGutter : [], staging?.gutter ?? [], lineNumberGutter('after')]
+          ? [scrolls ? overviewGutter : [], staging?.gutter ?? [], lineNumberGutter('after')]
           : [lineNumberGutter('before'), staging?.gutter ?? []],
         staging?.listener ?? [],
         kindGutterClasses(layout.doc, kinds, insertions),
@@ -377,7 +401,7 @@ function createView({
         EditorState.readOnly.of(true),
         EditorView.editable.of(false),
         vscodeTheme,
-        fill ? [] : pageTheme,
+        scrolls ? [] : pageTheme,
         EditorView.decorations.of(
           changeDecorations(
             side,
@@ -388,7 +412,7 @@ function createView({
           ),
         ),
         EditorView.decorations.of(insertionDecorations(layout.doc, insertions)),
-        fill ? changeOverview(kindSpans(kinds), side === 'before' ? 'left' : 'right') : [],
+        scrolls ? changeOverview(kindSpans(kinds), side === 'before' ? 'left' : 'right') : [],
         foldExtension(folds, expand),
         flashExtension,
         syntaxExtension,

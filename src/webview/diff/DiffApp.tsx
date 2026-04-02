@@ -134,7 +134,7 @@ export function DiffApp() {
         {data.staging && <StagingButtons staging={data.staging} picked={picked} />}
         <span className="view-controls">
           <LayoutToggle settings={settings} onChange={changeSettings} />
-          <DiffSettingsMenu settings={settings} onChange={changeSettings} alignOption />
+          <DiffSettingsMenu settings={settings} onChange={changeSettings} />
         </span>
         {note && (
           <span className="step-note" role="status">

@@ -95,23 +95,39 @@ export function syncPanesByLines(
 /**
  * A pane with no vertical scrollbar, next to a pane whose scrollbar serves both, so line number
  * columns can sit next to each other: turning the wheel over `from` scrolls `to`, which `from`
- * follows. Sideways scrolling scrolls `from` itself, and `syncSideways` moves the others with it.
- * Returns a function that stops it.
+ * follows. When `to` can't scroll that way (it fits, such as the empty new side of a deleted
+ * file), the wheel scrolls `from` itself. Sideways scrolling scrolls `from` itself, and
+ * `syncSideways` moves the others with it. With `passAtEnds` (a diff in a box on a scrolling
+ * page), turning the wheel when neither can scroll that way scrolls the page. Returns a function
+ * that stops it.
  */
-export function forwardWheel(from: HTMLElement, to: HTMLElement): () => void {
+export function forwardWheel(
+  from: HTMLElement,
+  to: HTMLElement,
+  { passAtEnds = false }: { passAtEnds?: boolean } = {},
+): () => void {
   const onWheel = (event: WheelEvent) => {
     if (Math.abs(event.deltaX) > Math.abs(event.deltaY)) return;
+    const target = [to, from].find((element) => canScroll(element, event.deltaY));
+    if (!target && passAtEnds) return;
     event.preventDefault();
+    if (!target) return;
     const unit =
       event.deltaMode === WheelEvent.DOM_DELTA_LINE
         ? 20
         : event.deltaMode === WheelEvent.DOM_DELTA_PAGE
-          ? to.clientHeight
+          ? target.clientHeight
           : 1;
-    to.scrollTop += event.deltaY * unit;
+    target.scrollTop += event.deltaY * unit;
   };
   from.addEventListener('wheel', onWheel, { passive: false });
   return () => from.removeEventListener('wheel', onWheel);
+}
+
+/** True when `element` can scroll up (`deltaY` < 0) or down. */
+function canScroll(element: HTMLElement, deltaY: number): boolean {
+  if (deltaY < 0) return element.scrollTop > 0;
+  return deltaY > 0 && element.scrollTop + element.clientHeight < element.scrollHeight - 1;
 }
 
 const SVG = 'http://www.w3.org/2000/svg';
