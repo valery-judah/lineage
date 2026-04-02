@@ -5,20 +5,25 @@ import type { DiffViewData } from '../../protocol/messages';
 import { diffSplit } from '../../protocol/pane-sizes';
 import { Sash } from '../shared/Sash';
 import { vscodeTheme } from '../shared/theme';
-import { changeDecorations, flashExtension, flashRange } from './decorations';
+import { ConnectorStrip, syncByLines } from './connectors';
+import { changeDecorations, flashExtension, flashRange, insertionDecorations } from './decorations';
 import type { DiffViewProps, FileDiffHandle } from './FileDiff';
 import { expandFoldIn, type Fold, foldExtension } from './folds';
 import { kindGutterClasses, lineNumberGutter } from './gutters';
-import { layoutPanes, otherSide, type PaneLayout, type Side } from './layout';
+import { counterpartLine, layoutPanes, otherSide, type PaneLayout, type Side } from './layout';
 import {
   blockPlace,
   changedLines,
+  type DiffBlock,
+  diffBlocks,
   type EndingChange,
   endingChanges,
   type Hunk,
   hunkActionLines,
   hunksOf,
+  type Insertion,
   inlineLines,
+  insertionLine,
   kindSpans,
   type LineKind,
   lineKinds,
@@ -26,6 +31,7 @@ import {
   realLineCount,
   rowSelection,
   sideBySideFolds,
+  syncPoints,
 } from './lines';
 import { goToChange, type NavigationState, stopPositions, type Target } from './navigation';
 import { changeOverview } from './overview';
@@ -51,7 +57,12 @@ interface Panes {
   navigation: NavigationState;
 }
 
-/** The two versions next to each other, with blank lines that keep unchanged code side by side. */
+/**
+ * The two versions next to each other, with a strip between them where a shape joins each
+ * changed block's two sides. On a page of several diffs, and when the "align changes" setting is
+ * on, blank lines keep unchanged code side by side. Otherwise, as in PyCharm, the sides aren't
+ * padded and scroll together through the lines that match.
+ */
 export const SideBySideDiff = forwardRef<FileDiffHandle, DiffViewProps>(function SideBySideDiff(
   { data, settings, runs, fill, staging },
   ref,
@@ -61,12 +72,14 @@ export const SideBySideDiff = forwardRef<FileDiffHandle, DiffViewProps>(function
   stagingRef.current = staging;
   const stagingKind = staging?.kind;
   const afterParent = useRef<HTMLDivElement>(null);
+  const stripParent = useRef<HTMLDivElement>(null);
   const panes = useRef<Panes | null>(null);
   const runsRef = useRef(runs);
   runsRef.current = runs;
   /** Scroll position to keep when the same file's diff is refreshed or its settings change. */
   const lastScroll = useRef<{ path: string; top: number } | null>(null);
   const { collapseUnchanged, contextLines, showFormatting, ignoreLineEndings } = settings;
+  const aligned = !fill || settings.alignChanges;
 
   useImperativeHandle(
     ref,
@@ -85,7 +98,8 @@ export const SideBySideDiff = forwardRef<FileDiffHandle, DiffViewProps>(function
   useEffect(() => {
     const before = beforeParent.current;
     const after = afterParent.current;
-    if (!before || !after) return;
+    const stripElement = stripParent.current;
+    if (!before || !after || !stripElement) return;
     const parents = { before, after };
     const layouts = layoutPanes(data);
     const endings = endingChanges(data, { ignoreLineEndings });
@@ -95,12 +109,13 @@ export const SideBySideDiff = forwardRef<FileDiffHandle, DiffViewProps>(function
       after: realLineCount(data.after.text, layouts.after.doc),
     };
     const kinds = lineKinds(layouts, data.result.alignment, endings, lineCounts);
+    const blocks = diffBlocks(layouts, data.result.alignment, endings, lineCounts);
     const regions = collapseUnchanged
       ? sideBySideFolds(data.result.alignment, changed, lineCounts, contextLines)
       : [];
 
-    const blocks = stagingKind
-      ? stagingBlocks(data, layouts, changed, lineCounts)
+    const places = stagingKind
+      ? stagingBlocks(data, layouts, changed, lineCounts, aligned)
       : { before: noPlaces(), after: noPlaces() };
     // Reads the current controls, so new controls don't need new editors.
     const controls: StagingControls | undefined = stagingKind && {
@@ -110,6 +125,12 @@ export const SideBySideDiff = forwardRef<FileDiffHandle, DiffViewProps>(function
     };
 
     const views = {} as Record<Side, EditorView>;
+    let strip: ConnectorStrip | undefined;
+    const redraw = EditorView.updateListener.of((update) => {
+      if (update.geometryChanged || update.heightChanged || update.viewportChanged) {
+        strip?.schedule();
+      }
+    });
     const jump = (side: Side, from: number, to: number) => flashRange(views[side], from, to);
     // Hidden blocks have the same height on both sides; show both halves together.
     const expand = (id: number) => {
@@ -121,6 +142,9 @@ export const SideBySideDiff = forwardRef<FileDiffHandle, DiffViewProps>(function
         layouts,
         endings: endings[side],
         kinds: kinds[side],
+        aligned,
+        insertions: aligned ? [] : insertionsOn(side, blocks),
+        redraw,
         folds: regions.map((region, id) => ({ id, ...region[side] })),
         parent: parents[side],
         jump,
@@ -131,8 +155,8 @@ export const SideBySideDiff = forwardRef<FileDiffHandle, DiffViewProps>(function
           // side's.
           gutter:
             side === 'before'
-              ? discardGutter(blocks.before, controls, '»', 'after')
-              : stageGutter(blocks.after, controls),
+              ? discardGutter(places.before, controls, '»', 'after')
+              : stageGutter(places.after, controls),
           listener: selectionListener((lines) =>
             controls.onSelect(
               lines.length > 0
@@ -145,13 +169,20 @@ export const SideBySideDiff = forwardRef<FileDiffHandle, DiffViewProps>(function
     }
     const created: Panes = {
       views,
-      targets: changeTargets(views, layouts, endings, showFormatting),
+      targets: changeTargets(views, layouts, endings, showFormatting, aligned, data, lineCounts),
       navigation: {},
     };
     panes.current = created;
     applyRuns(created, data, runsRef.current);
 
-    const stopSync = fill ? syncScrolling(views.before, views.after) : undefined;
+    strip = new ConnectorStrip(stripElement, views, blocks, aligned);
+    const drawOnScroll = () => strip?.schedule();
+    for (const side of SIDES) views[side].scrollDOM.addEventListener('scroll', drawOnScroll);
+    const stopSync = !fill
+      ? undefined
+      : aligned
+        ? syncScrolling(views.before, views.after)
+        : syncByLines(views, syncPoints(data.result.alignment, lineCounts));
     const stopWheel = fill
       ? forwardWheel(views.before.scrollDOM, views.after.scrollDOM)
       : undefined;
@@ -173,11 +204,22 @@ export const SideBySideDiff = forwardRef<FileDiffHandle, DiffViewProps>(function
       cancelAnimationFrame(frame);
       lastScroll.current = { path: data.path, top: views.after.scrollDOM.scrollTop };
       stopSync?.();
+      for (const side of SIDES) views[side].scrollDOM.removeEventListener('scroll', drawOnScroll);
+      strip?.destroy();
       stopWheel?.();
       for (const side of SIDES) views[side].destroy();
       panes.current = null;
     };
-  }, [data, fill, collapseUnchanged, contextLines, showFormatting, ignoreLineEndings, stagingKind]);
+  }, [
+    data,
+    fill,
+    aligned,
+    collapseUnchanged,
+    contextLines,
+    showFormatting,
+    ignoreLineEndings,
+    stagingKind,
+  ]);
 
   useEffect(() => {
     if (panes.current) applyRuns(panes.current, data, runs);
@@ -186,6 +228,7 @@ export const SideBySideDiff = forwardRef<FileDiffHandle, DiffViewProps>(function
   return (
     <div className={`panes${fill ? '' : ' page'}`}>
       <div className="code-pane" ref={beforeParent} />
+      <div className="diff-strip" ref={stripParent} />
       <div className="code-pane" ref={afterParent} />
       <Sash
         className="diff-sash"
@@ -211,13 +254,28 @@ function changeTargets(
   layouts: Record<Side, PaneLayout>,
   endings: Record<Side, EndingChange[]>,
   showFormatting: boolean,
+  aligned: boolean,
+  data: DiffViewData,
+  lineCounts: Record<Side, number>,
 ): Target[] {
   const targets: Target[] = [];
   for (const side of ['after', 'before'] as const) {
     for (const { change, range } of layouts[side].changes) {
       if (change.formatting && !showFormatting) continue;
       if (side === 'before' && change.after) continue;
-      targets.push({ view: views[side], position: range.from });
+      if (side === 'after' || aligned) {
+        targets.push({ view: views[side], position: range.from });
+        continue;
+      }
+      // Without padding, the sides' heights differ, so every stop is on the new side (which
+      // the old side follows): where the removed code was.
+      const line = layouts.before.doc.lineAt(range.from).number - 1;
+      const { alignment } = data.result;
+      const at =
+        counterpartLine(alignment, 'before', line, lineCounts) ??
+        insertionLine(alignment, 'before', line, lineCounts.after);
+      const doc = layouts.after.doc;
+      targets.push({ view: views.after, position: doc.line(Math.min(at + 1, doc.lines)).from });
     }
   }
   for (const { line } of endings.after) {
@@ -235,6 +293,7 @@ function stagingBlocks(
   layouts: Record<Side, PaneLayout>,
   changed: Record<Side, Set<number>>,
   lineCounts: Record<Side, number>,
+  aligned: boolean,
 ): Record<Side, BlockPlaces> {
   const hunks = hunksOf(inlineLines(data.result.alignment, changed, lineCounts));
   const actionLines = hunkActionLines(hunks, moveLines(layouts));
@@ -242,12 +301,23 @@ function stagingBlocks(
   for (const [index, hunk] of hunks.entries()) {
     const lines = actionLines[index] as Hunk;
     for (const side of SIDES) {
-      const place = blockPlace(hunk, side, data.result.alignment, layouts[side].doc.lines);
+      const docLines = layouts[side].doc.lines;
+      const place = blockPlace(hunk, side, data.result.alignment, docLines);
       if ('line' in place) blocks[side].lines.set(place.line, lines);
+      // Without padding there are no blank lines: the control goes on the line below the thin
+      // line drawn where the block would be, as in PyCharm.
+      else if (!aligned) blocks[side].lines.set(Math.min(place.spacer + 1, docLines), lines);
       else blocks[side].spacers.set(place.spacer, lines);
     }
   }
   return blocks;
+}
+
+/** Where a thin line marks a block with no lines on `side`: the line it's drawn above. */
+function insertionsOn(side: Side, blocks: readonly DiffBlock[]): Insertion[] {
+  return blocks
+    .filter((block) => block[side].start === block[side].end)
+    .map((block) => ({ line: block[side].start, kind: block.kind }));
 }
 
 interface ViewOptions {
@@ -255,6 +325,11 @@ interface ViewOptions {
   layouts: Record<Side, PaneLayout>;
   endings: EndingChange[];
   kinds: Map<number, LineKind>;
+  /** False: no blank lines keep the sides aligned. */
+  aligned: boolean;
+  insertions: Insertion[];
+  /** Tells the strip between the sides to draw again. */
+  redraw: Extension;
   folds: Fold[];
   parent: HTMLElement;
   jump: (side: Side, from: number, to: number) => void;
@@ -269,6 +344,9 @@ function createView({
   layouts,
   endings,
   kinds,
+  aligned,
+  insertions,
+  redraw,
   folds,
   parent,
   jump,
@@ -291,14 +369,22 @@ function createView({
           ? [fill ? overviewGutter : [], staging?.gutter ?? [], lineNumberGutter('after')]
           : [lineNumberGutter('before'), staging?.gutter ?? []],
         staging?.listener ?? [],
-        kindGutterClasses(layout.doc, kinds),
+        kindGutterClasses(layout.doc, kinds, insertions),
+        redraw,
         EditorState.readOnly.of(true),
         EditorView.editable.of(false),
         vscodeTheme,
         fill ? [] : pageTheme,
         EditorView.decorations.of(
-          changeDecorations(side, layout, layouts[otherSide(side)].doc, kinds, endings),
+          changeDecorations(
+            side,
+            aligned ? layout : { ...layout, spacers: [] },
+            layouts[otherSide(side)].doc,
+            kinds,
+            endings,
+          ),
         ),
+        EditorView.decorations.of(insertionDecorations(layout.doc, insertions)),
         fill ? changeOverview(kindSpans(kinds), side === 'before' ? 'left' : 'right') : [],
         foldExtension(folds, expand),
         flashExtension,

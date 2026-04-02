@@ -1113,6 +1113,11 @@
           "default": true,
           "markdownDescription": "In a diff opened from a list of files (a commit, a comparison, or the unstaged or staged changes), pressing F7 at the last change moves on to the next file, after a note and a second F7. Shift+F7 at the first change moves back to the previous file."
         },
+        "lineage.diff.alignChanges": {
+          "type": "boolean",
+          "default": false,
+          "markdownDescription": "In the side by side diff of one file, pad the two sides with blank lines so changed blocks sit side by side. When off, as in PyCharm, the sides aren't padded: they scroll together, and shapes between them join each block's two sides. Commit and comparison pages always pad."
+        },
         "lineage.merge.enabled": {
           "type": "boolean",
           "default": true,
