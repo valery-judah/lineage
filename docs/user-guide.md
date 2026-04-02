@@ -29,6 +29,15 @@ VS Code doesn't report clicks on labels, so Lineage treats a click that puts the
 - **Changes**: the files with staged and unstaged changes, in two groups, as PyCharm's Commit window shows them with its staging area on. See [Staging](#staging).
 - **Commits**: the current branch with its upstream status (`↑2 ↓1 · origin/main`), incoming commits, and the branch's commits (unpushed ones marked), 50 at a time. Tagged commits show a tag icon and their tags first, and an author with "*" means someone else made the commit (a cherry-pick or an applied patch; the tooltip says who). Expand a commit to list its changed files with their status in that commit; click a file to open its change.
 - **File History**: the commits that changed the active file, following renames; the version on screen is marked. Click a commit to open its change (with Older / Newer); the inline button opens the file at that commit.
+- **Line History**: the commits that changed the lines selected in the active editor. See [Line history](#line-history).
+
+## Line history
+
+The **Line History** view lists the commits that changed the selected lines, newest first, as `git log -L` finds them: Git follows the lines back through older versions of the file, across renames, and into both sides of merges. With nothing selected, it shows the history of the cursor's line. The view follows the selection as it changes, and its title shows the file and lines, such as `report.py:25–43`. **Lineage: Show Line History** (also in the editor's right-click menu) opens the view.
+
+Click a commit to open its change in the diff viewer at the followed lines. A bar next to the line numbers marks those lines on each side, and they stay visible when unchanged code is collapsed. **Older** and **Newer** step through the commits that changed the lines. The inline button opens the file as it was at that commit, with the lines selected, so the view then follows them from that commit back.
+
+When the selected lines have changes that aren't committed, the view lists **Uncommitted changes** first, which compares the working copy with HEAD. The history follows the committed version of the lines: a changed line follows the line it replaced, and a new line has no history. In a file at a commit (from the File History view or the ← button), the history starts at that commit.
 
 ## Commit page
 
@@ -63,6 +72,7 @@ Discarding edits the file in the editor, so Undo brings the lines back. Picking 
 | `lineage.views.changes.enabled`     | Changes view                         |
 | `lineage.views.commits.enabled`     | Commits view                         |
 | `lineage.views.fileHistory.enabled` | File History view                    |
+| `lineage.views.lineHistory.enabled` | Line History view                    |
 | `lineage.remotes.enabled`           | Links to remote services             |
 | `lineage.autolinks.enabled`         | Issue links                          |
 | `lineage.staging.enabled`           | Unstaged and staged changes          |
@@ -95,7 +105,7 @@ Double-click or Enter opens the commit's page; ↑ and ↓ move the selection; 5
 
 Right-click a commit to open it, compare it with HEAD or the working tree, switch to it, create a branch or tag there, cherry-pick or revert it, reset the current branch to it (soft, mixed, hard, or keep), copy its SHA, or open it on the remote. Right-click a branch label or a branch in the panel to check it out, branch from it, merge it into the current branch, rebase the current branch onto it, compare it with the current branch, or delete it. A cherry-pick, revert, merge, or rebase that stops on conflicts offers the conflicts page.
 
-**Show in Commit Graph** in the right-click menu of the Commits and File History views selects a commit there. `lineage.graph.enabled` turns the graph off.
+**Show in Commit Graph** in the right-click menu of the Commits, File History, and Line History views selects a commit there. `lineage.graph.enabled` turns the graph off.
 
 ## File History Chart
 

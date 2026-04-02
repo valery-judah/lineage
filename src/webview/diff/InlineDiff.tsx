@@ -6,11 +6,12 @@ import { vscodeTheme } from '../shared/theme';
 import { flashExtension, flashRange, inlineDecorations } from './decorations';
 import type { DiffViewProps, FileDiffHandle } from './FileDiff';
 import { expandFoldIn, foldExtension } from './folds';
-import { kindGutterClasses, NumberMarker } from './gutters';
+import { followedGutter, kindGutterClasses, NumberMarker } from './gutters';
 import { counterpartLine, layoutPanes, type Side } from './layout';
 import {
   changedLines,
   endingChanges,
+  followedInlineLines,
   type Hunk,
   hunkActionLines,
   hunksOf,
@@ -24,7 +25,13 @@ import {
   moveLines,
   realLineCount,
 } from './lines';
-import { goToChange, type NavigationState, stopPositions, type Target } from './navigation';
+import {
+  goToChange,
+  type NavigationState,
+  scrollToLines,
+  stopPositions,
+  type Target,
+} from './navigation';
 import { changeOverview } from './overview';
 import { pageTheme } from './SideBySideDiff';
 import {
@@ -94,8 +101,9 @@ export const InlineDiff = forwardRef<FileDiffHandle, DiffViewProps>(function Inl
     };
     const lines = inlineLines(data.result.alignment, changed, lineCounts);
     const inline = inlineDoc(lines, { before: layouts.before.doc, after: layouts.after.doc });
+    const followed = followedInlineLines(lines, data.followedLines);
     const folds = collapseUnchanged
-      ? inlineFolds(lines, contextLines).map((span, id) => ({ id, ...span }))
+      ? inlineFolds(lines, contextLines, followed).map((span, id) => ({ id, ...span }))
       : [];
     const { decorations, moves, targets, kinds } = inlineDecorations(
       inline,
@@ -127,6 +135,7 @@ export const InlineDiff = forwardRef<FileDiffHandle, DiffViewProps>(function Inl
         extensions: [
           lineNumberGutters(lines),
           stagingExtensions,
+          followedGutter(followed, 'before'),
           EditorState.readOnly.of(true),
           EditorView.editable.of(false),
           vscodeTheme,
@@ -169,6 +178,8 @@ export const InlineDiff = forwardRef<FileDiffHandle, DiffViewProps>(function Inl
     const frame = fill
       ? requestAnimationFrame(() => {
           if (previous?.path === data.path) view.scrollDOM.scrollTop = previous.top;
+          else if (followed.size > 0)
+            scrollToLines(view, Math.min(...followed), Math.max(...followed));
           else
             goToChange(created.navigation, created.targets, view.scrollDOM, data.start ?? 'first');
         })

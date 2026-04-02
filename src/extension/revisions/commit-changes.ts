@@ -2,7 +2,7 @@
 // history.
 import * as path from 'node:path';
 import * as vscode from 'vscode';
-import type { MergeInfo, MergeView } from '../../protocol/messages';
+import type { DiffInput, HistoryPosition, MergeInfo, MergeView } from '../../protocol/messages';
 import type { BlameService } from '../blame/blame-service';
 import { type OpenChangesArgs, openChangesArgs } from '../blame/hover';
 import { isOn } from '../features';
@@ -13,7 +13,7 @@ import {
   commitSummaries,
   resolvedFiles,
 } from '../git/commits';
-import { type FileRevision, fileAtRevision, fileHistory } from '../git/log';
+import { type FileRevision, fileAtRevision, fileHistory, type LineRevision } from '../git/log';
 import { autolinksFor } from '../remotes/issue-links';
 import { ChangesPanel, commitInfo } from '../webviews/changes-panel';
 import { DiffPanel, type ListPlacement, openFromList } from '../webviews/diff-panel';
@@ -42,39 +42,11 @@ export async function showRevisionChanges(
 ): Promise<void> {
   const revision = history[index];
   if (!revision) return;
-  const parent = revision.parents[parentIndex];
-  const [before, after] = await Promise.all([
-    parent && revision.previousPath
-      ? fileAtRevision(deps.git, file.root, parent, revision.previousPath)
-      : Promise.resolve(undefined),
-    fileAtRevision(deps.git, file.root, revision.sha, revision.path),
-  ]);
-
-  const short = shortSha(revision.sha);
-  const parentRef = parentIndex > 0 ? `${short}^${parentIndex + 1}` : `${short}^`;
-  const renamed = revision.status === 'R' && revision.previousPath !== revision.path;
   await DiffPanel.show(
     deps,
     {
-      path: revision.path,
-      languageId: file.languageId,
-      before: {
-        label:
-          before === undefined
-            ? `${parentRef} (file added in ${short})`
-            : `${parentRef}${renamed ? ` · ${revision.previousPath}` : ''}`,
-        text: before ?? '',
-      },
-      after: { label: short, text: after ?? '' },
-      history: {
-        index: index + 1,
-        count: history.length,
-        sha: revision.sha,
-        author: revision.author,
-        summary: revision.summary,
-        hasOlder: index < history.length - 1,
-        hasNewer: index > 0,
-      },
+      ...(await revisionInput(deps, file, revision, parentIndex)),
+      history: historyPosition(history, index),
     },
     {
       // Older and Newer leave the list: the other files didn't change in those commits.
@@ -83,6 +55,76 @@ export async function showRevisionChanges(
       ...placement,
     },
   );
+}
+
+/**
+ * Shows what history[index] changed in the file, at the lines a line history follows, with Older
+ * / Newer to step through the commits that changed those lines.
+ */
+export async function showLineRevisionChanges(
+  deps: RevisionDeps,
+  file: HistoryFile,
+  history: LineRevision[],
+  index: number,
+): Promise<void> {
+  const revision = history[index];
+  if (!revision) return;
+  await DiffPanel.show(
+    deps,
+    {
+      ...(await revisionInput(deps, file, revision, 0)),
+      history: { ...historyPosition(history, index), of: 'lines' },
+      ...(revision.lines && { followedLines: revision.lines }),
+    },
+    {
+      navigate: (direction) =>
+        showLineRevisionChanges(deps, file, history, direction === 'older' ? index + 1 : index - 1),
+    },
+  );
+}
+
+/** The two versions of the file that a commit's change compares: a parent's and the commit's. */
+async function revisionInput(
+  deps: RevisionDeps,
+  file: HistoryFile,
+  revision: FileRevision,
+  parentIndex: number,
+): Promise<DiffInput> {
+  const parent = revision.parents[parentIndex];
+  const [before, after] = await Promise.all([
+    parent && revision.previousPath
+      ? fileAtRevision(deps.git, file.root, parent, revision.previousPath)
+      : Promise.resolve(undefined),
+    fileAtRevision(deps.git, file.root, revision.sha, revision.path),
+  ]);
+  const short = shortSha(revision.sha);
+  const parentRef = parentIndex > 0 ? `${short}^${parentIndex + 1}` : `${short}^`;
+  const renamed = revision.status === 'R' && revision.previousPath !== revision.path;
+  return {
+    path: revision.path,
+    languageId: file.languageId,
+    before: {
+      label:
+        before === undefined
+          ? `${parentRef} (file added in ${short})`
+          : `${parentRef}${renamed ? ` · ${revision.previousPath}` : ''}`,
+      text: before ?? '',
+    },
+    after: { label: short, text: after ?? '' },
+  };
+}
+
+function historyPosition(history: readonly FileRevision[], index: number): HistoryPosition {
+  const revision = history[index] as FileRevision;
+  return {
+    index: index + 1,
+    count: history.length,
+    sha: revision.sha,
+    author: revision.author,
+    summary: revision.summary,
+    hasOlder: index < history.length - 1,
+    hasNewer: index > 0,
+  };
 }
 
 /**

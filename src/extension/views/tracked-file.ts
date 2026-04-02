@@ -11,6 +11,8 @@ export interface TrackedFile {
   languageId: string;
   /** The commit shown, when the editor shows the file at a commit. */
   shownSha?: string;
+  /** The file's path in that commit, which differs from `workingPath` before a rename. */
+  shownPath?: string;
 }
 
 /**
@@ -28,6 +30,7 @@ export function trackedFileOf(
       workingPath: revision.workingPath,
       languageId: document.languageId,
       shownSha: revision.sha,
+      shownPath: revision.path,
     };
   }
   if (document.uri.scheme !== 'file') return undefined;

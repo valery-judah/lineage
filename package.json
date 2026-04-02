@@ -241,6 +241,30 @@
         "icon": "$(go-to-file)"
       },
       {
+        "command": "lineage.showLineHistory",
+        "title": "Show Line History",
+        "category": "Lineage",
+        "icon": "$(history)"
+      },
+      {
+        "command": "lineage.lineHistory.refresh",
+        "title": "Refresh",
+        "category": "Lineage",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "lineage.lineHistory.openChanges",
+        "title": "Open Changes",
+        "category": "Lineage",
+        "icon": "$(diff)"
+      },
+      {
+        "command": "lineage.lineHistory.openFile",
+        "title": "Open File at Commit",
+        "category": "Lineage",
+        "icon": "$(go-to-file)"
+      },
+      {
         "command": "lineage.openFileOnRemote",
         "title": "Open File on Remote",
         "category": "Lineage",
@@ -476,6 +500,22 @@
           "when": "false"
         },
         {
+          "command": "lineage.showLineHistory",
+          "when": "config.lineage.views.lineHistory.enabled && (resourceScheme == file || resourceScheme == lineage-rev)"
+        },
+        {
+          "command": "lineage.lineHistory.refresh",
+          "when": "false"
+        },
+        {
+          "command": "lineage.lineHistory.openChanges",
+          "when": "false"
+        },
+        {
+          "command": "lineage.lineHistory.openFile",
+          "when": "false"
+        },
+        {
           "command": "lineage.openFileOnRemote",
           "when": "config.lineage.remotes.enabled && (resourceScheme == file || resourceScheme == lineage-rev)"
         },
@@ -671,13 +711,18 @@
           "group": "navigation@2"
         },
         {
+          "command": "lineage.lineHistory.refresh",
+          "when": "view == lineage.lineHistory",
+          "group": "navigation@1"
+        },
+        {
           "command": "lineage.openRepositoryOnRemote",
           "when": "config.lineage.remotes.enabled && (view == lineage.commits)",
           "group": "navigation@1"
         },
         {
           "command": "lineage.chooseFeatures",
-          "when": "view == lineage.changes || view == lineage.commits || view == lineage.fileHistory",
+          "when": "view == lineage.changes || view == lineage.commits || view == lineage.fileHistory || view == lineage.lineHistory",
           "group": "9_settings@1"
         },
         {
@@ -781,9 +826,49 @@
           "command": "lineage.graph.showCommit",
           "when": "config.lineage.graph.enabled && view == lineage.fileHistory && viewItem == fileRevision",
           "group": "1_open@3"
+        },
+        {
+          "command": "lineage.lineHistory.openFile",
+          "when": "view == lineage.lineHistory && viewItem == lineRevision",
+          "group": "inline"
+        },
+        {
+          "command": "lineage.lineHistory.openFile",
+          "when": "view == lineage.lineHistory && viewItem == lineRevision",
+          "group": "1_open@1"
+        },
+        {
+          "command": "lineage.showCommitDetails",
+          "when": "view == lineage.lineHistory && viewItem == lineRevision",
+          "group": "1_open@2"
+        },
+        {
+          "command": "lineage.graph.showCommit",
+          "when": "config.lineage.graph.enabled && view == lineage.lineHistory && viewItem == lineRevision",
+          "group": "1_open@3"
+        },
+        {
+          "command": "lineage.copySha",
+          "when": "view == lineage.lineHistory && viewItem == lineRevision",
+          "group": "2_copy@1"
+        },
+        {
+          "command": "lineage.openCommitOnRemote",
+          "when": "config.lineage.remotes.enabled && (view == lineage.lineHistory && viewItem == lineRevision)",
+          "group": "3_remote@1"
+        },
+        {
+          "command": "lineage.copyCommitLink",
+          "when": "config.lineage.remotes.enabled && (view == lineage.lineHistory && viewItem == lineRevision)",
+          "group": "3_remote@2"
         }
       ],
       "editor/context": [
+        {
+          "command": "lineage.showLineHistory",
+          "when": "config.lineage.views.lineHistory.enabled && (resourceScheme == file || resourceScheme == lineage-rev)",
+          "group": "lineage@0"
+        },
         {
           "command": "lineage.openFileOnRemote",
           "when": "config.lineage.remotes.enabled && (resourceScheme == file || resourceScheme == lineage-rev)",
@@ -1053,6 +1138,11 @@
           "default": true,
           "markdownDescription": "Show the **File History** view in the Lineage sidebar."
         },
+        "lineage.views.lineHistory.enabled": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "Show the **Line History** view in the Lineage sidebar: the commits that changed the selected lines."
+        },
         "lineage.remotes.enabled": {
           "type": "boolean",
           "default": true,
@@ -1309,6 +1399,11 @@
           "id": "lineage.fileHistory",
           "name": "File History",
           "when": "config.lineage.views.fileHistory.enabled"
+        },
+        {
+          "id": "lineage.lineHistory",
+          "name": "Line History",
+          "when": "config.lineage.views.lineHistory.enabled"
         }
       ],
       "lineagePanel": [

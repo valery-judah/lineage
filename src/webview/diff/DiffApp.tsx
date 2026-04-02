@@ -267,14 +267,15 @@ function FileListControls({ list }: { list: FileListPosition }) {
   );
 }
 
-/** Older / Newer for stepping through the commits that changed the file. */
+/** Older / Newer for stepping through the commits that changed the file, or the followed lines. */
 function HistoryControls({ history }: { history: HistoryPosition }) {
   const navigate = (direction: 'older' | 'newer') => postMessage({ type: 'navigate', direction });
+  const changed = history.of === 'lines' ? 'changed these lines' : 'changed the file';
   return (
     <ToolGroup>
       <TextButton
         disabled={!history.hasOlder}
-        title="The commit before this one that changed the file"
+        title={`The commit before this one that ${changed}`}
         onClick={() => navigate('older')}
       >
         Older
@@ -288,7 +289,7 @@ function HistoryControls({ history }: { history: HistoryPosition }) {
       </span>
       <TextButton
         disabled={!history.hasNewer}
-        title="The commit after this one that changed the file"
+        title={`The commit after this one that ${changed}`}
         onClick={() => navigate('newer')}
       >
         Newer
