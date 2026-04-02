@@ -1,5 +1,5 @@
 import { EditorState, type Extension } from '@codemirror/state';
-import { EditorView, lineNumbers } from '@codemirror/view';
+import { EditorView, GutterMarker, gutter } from '@codemirror/view';
 import { forwardRef, useEffect, useImperativeHandle, useRef } from 'react';
 import type { DiffViewData } from '../../protocol/messages';
 import { diffSplit } from '../../protocol/pane-sizes';
@@ -8,8 +8,10 @@ import { vscodeTheme } from '../shared/theme';
 import { changeDecorations, flashExtension, flashRange } from './decorations';
 import type { DiffViewProps, FileDiffHandle } from './FileDiff';
 import { expandFoldIn, type Fold, foldExtension } from './folds';
+import { kindGutterClasses, lineNumberGutter } from './gutters';
 import { layoutPanes, otherSide, type PaneLayout, type Side } from './layout';
 import {
+  blockPlace,
   changedLines,
   type EndingChange,
   endingChanges,
@@ -27,7 +29,14 @@ import {
 } from './lines';
 import { goToChange, type NavigationState, stopPositions, type Target } from './navigation';
 import { changeOverview } from './overview';
-import { blockGutter, type StagingControls, selectionListener } from './staging-ui';
+import {
+  type BlockPlaces,
+  discardGutter,
+  noPlaces,
+  type StagingControls,
+  selectionListener,
+  stageGutter,
+} from './staging-ui';
 import { applySyntax, syntaxExtension } from './syntax';
 import type { SyntaxRuns } from './use-syntax';
 
@@ -92,7 +101,7 @@ export const SideBySideDiff = forwardRef<FileDiffHandle, DiffViewProps>(function
 
     const blocks = stagingKind
       ? stagingBlocks(data, layouts, changed, lineCounts)
-      : { before: new Map<number, Hunk>(), after: new Map<number, Hunk>() };
+      : { before: noPlaces(), after: noPlaces() };
     // Reads the current controls, so new controls don't need new editors.
     const controls: StagingControls | undefined = stagingKind && {
       kind: stagingKind,
@@ -117,17 +126,21 @@ export const SideBySideDiff = forwardRef<FileDiffHandle, DiffViewProps>(function
         jump,
         expand,
         fill,
-        staging: controls && [
-          // The "before" pane only has buttons for blocks that only remove lines.
-          side === 'after' || blocks.before.size > 0 ? blockGutter(blocks[side], controls) : [],
-          selectionListener((lines) =>
+        staging: controls && {
+          // As in PyCharm: » next to the old side's line numbers, the checkbox next to the new
+          // side's.
+          gutter:
+            side === 'before'
+              ? discardGutter(blocks.before, controls, '»', 'after')
+              : stageGutter(blocks.after, controls),
+          listener: selectionListener((lines) =>
             controls.onSelect(
               lines.length > 0
                 ? rowSelection(data.result.alignment, side, lines, lineCounts)
                 : undefined,
             ),
           ),
-        ],
+        },
       });
     }
     const created: Panes = {
@@ -139,6 +152,9 @@ export const SideBySideDiff = forwardRef<FileDiffHandle, DiffViewProps>(function
     applyRuns(created, data, runsRef.current);
 
     const stopSync = fill ? syncScrolling(views.before, views.after) : undefined;
+    const stopWheel = fill
+      ? forwardWheel(views.before.scrollDOM, views.after.scrollDOM)
+      : undefined;
     const previous = lastScroll.current;
     const frame = fill
       ? requestAnimationFrame(() => {
@@ -157,6 +173,7 @@ export const SideBySideDiff = forwardRef<FileDiffHandle, DiffViewProps>(function
       cancelAnimationFrame(frame);
       lastScroll.current = { path: data.path, top: views.after.scrollDOM.scrollTop };
       stopSync?.();
+      stopWheel?.();
       for (const side of SIDES) views[side].destroy();
       panes.current = null;
     };
@@ -210,24 +227,25 @@ function changeTargets(
 }
 
 /**
- * Where each changed block's buttons go, by pane and line number (1-based): on the block's
- * first new line, or its first old line when it only removes lines.
+ * Where each changed block's controls go on each side: on the block's first line there, or next
+ * to the blank lines drawn in its place when it has no lines on that side.
  */
 function stagingBlocks(
   data: DiffViewData,
   layouts: Record<Side, PaneLayout>,
   changed: Record<Side, Set<number>>,
   lineCounts: Record<Side, number>,
-): Record<Side, Map<number, Hunk>> {
+): Record<Side, BlockPlaces> {
   const hunks = hunksOf(inlineLines(data.result.alignment, changed, lineCounts));
   const actionLines = hunkActionLines(hunks, moveLines(layouts));
-  const blocks = { before: new Map<number, Hunk>(), after: new Map<number, Hunk>() };
+  const blocks = { before: noPlaces(), after: noPlaces() };
   for (const [index, hunk] of hunks.entries()) {
     const lines = actionLines[index] as Hunk;
-    const firstAfter = hunk.after[0];
-    const firstBefore = hunk.before[0];
-    if (firstAfter !== undefined) blocks.after.set(firstAfter + 1, lines);
-    else if (firstBefore !== undefined) blocks.before.set(firstBefore + 1, lines);
+    for (const side of SIDES) {
+      const place = blockPlace(hunk, side, data.result.alignment, layouts[side].doc.lines);
+      if ('line' in place) blocks[side].lines.set(place.line, lines);
+      else blocks[side].spacers.set(place.spacer, lines);
+    }
   }
   return blocks;
 }
@@ -242,8 +260,8 @@ interface ViewOptions {
   jump: (side: Side, from: number, to: number) => void;
   expand: (id: number) => void;
   fill: boolean;
-  /** Block buttons and the selection listener, for diffs that can stage. */
-  staging: Extension | undefined;
+  /** The block controls' gutter and the selection listener, for diffs that can stage. */
+  staging: { gutter: Extension; listener: Extension } | undefined;
 }
 
 function createView({
@@ -266,8 +284,14 @@ function createView({
     state: EditorState.create({
       doc: layout.doc,
       extensions: [
-        lineNumbers(),
-        staging ?? [],
+        // The old side's line numbers are after its text, next to the new side's, with » before
+        // them. In a scrolling pane the old side has no scrollbar (see forwardWheel); its marks
+        // go in an empty gutter before the text.
+        side === 'before'
+          ? [fill ? overviewGutter : [], staging?.gutter ?? [], lineNumberGutter('after')]
+          : [lineNumberGutter('before'), staging?.gutter ?? []],
+        staging?.listener ?? [],
+        kindGutterClasses(layout.doc, kinds),
         EditorState.readOnly.of(true),
         EditorView.editable.of(false),
         vscodeTheme,
@@ -275,7 +299,7 @@ function createView({
         EditorView.decorations.of(
           changeDecorations(side, layout, layouts[otherSide(side)].doc, kinds, endings),
         ),
-        fill ? changeOverview(kindSpans(kinds)) : [],
+        fill ? changeOverview(kindSpans(kinds), side === 'before' ? 'left' : 'right') : [],
         foldExtension(folds, expand),
         flashExtension,
         syntaxExtension,
@@ -293,6 +317,42 @@ function createView({
       ],
     }),
   });
+}
+
+class BlankMarker extends GutterMarker {
+  override toDOM(): Node {
+    const element = document.createElement('div');
+    element.className = 'cm-diff-overview-space';
+    return element;
+  }
+}
+
+/** Room before the old side's text for the marks of its changes. */
+const overviewGutter = gutter({
+  class: 'cm-diff-overview-gutter',
+  initialSpacer: () => new BlankMarker(),
+});
+
+/**
+ * The old side of a scrolling diff has no vertical scrollbar, so the two line number columns
+ * sit next to each other (the new side's scrollbar serves both). Turning the wheel over the old
+ * side scrolls the new side, which the old side follows. Sideways scrolling stays with the old
+ * side. Returns a function that stops it.
+ */
+function forwardWheel(from: HTMLElement, to: HTMLElement): () => void {
+  const onWheel = (event: WheelEvent) => {
+    if (Math.abs(event.deltaX) > Math.abs(event.deltaY)) return;
+    event.preventDefault();
+    const unit =
+      event.deltaMode === WheelEvent.DOM_DELTA_LINE
+        ? 20
+        : event.deltaMode === WheelEvent.DOM_DELTA_PAGE
+          ? to.clientHeight
+          : 1;
+    to.scrollTop += event.deltaY * unit;
+  };
+  from.addEventListener('wheel', onWheel, { passive: false });
+  return () => from.removeEventListener('wheel', onWheel);
 }
 
 /** Keeps the vertical scroll position of the two panes equal. Returns a function that stops it. */

@@ -1,8 +1,11 @@
-// Staging in the diff viewer: buttons next to each changed block (stage, discard, unstage), and
-// the lines picked with a text selection.
+// Staging in the diff viewer: controls next to each changed block, as in PyCharm, and the lines
+// picked with a text selection. A checkbox stages the block (checked in staged changes, where
+// clearing it unstages the block); » in the side by side view, or ↶ in the inline view, discards
+// it.
 import type { EditorState, Extension } from '@codemirror/state';
 import { EditorView, GutterMarker, gutter } from '@codemirror/view';
 import type { LineSelection, StagingAction, StagingKind } from '../../protocol/messages';
+import { SpacerWidget } from './decorations';
 import type { Hunk } from './lines';
 
 /** What the viewer does with staging: passed down from the app to each editor. */
@@ -13,63 +16,147 @@ export interface StagingControls {
   onSelect(selection: LineSelection | undefined): void;
 }
 
-const BUTTONS: Record<StagingKind, { action: StagingAction; label: string; title: string }[]> = {
-  unstaged: [
-    { action: 'stage', label: '+', title: 'Stage this block' },
-    { action: 'discard', label: '↶', title: 'Discard this block (you can undo it in the editor)' },
-  ],
-  staged: [{ action: 'unstage', label: '−', title: 'Unstage this block' }],
-};
+/**
+ * Where a control is drawn for each block, and the lines it acts on: by line number (1-based),
+ * and by spacer (`SpacerWidget.line`) for blocks with no lines on that side.
+ */
+export interface BlockPlaces {
+  lines: Map<number, Hunk>;
+  spacers: Map<number, Hunk>;
+}
 
-class BlockButtons extends GutterMarker {
+export const noPlaces = (): BlockPlaces => ({ lines: new Map(), spacers: new Map() });
+
+/** A block's control. `lines` is undefined for the invisible copy that sizes the gutter. */
+abstract class BlockControl extends GutterMarker {
   constructor(
-    /** Undefined for the invisible copy that sizes the gutter. */
     readonly lines: Hunk | undefined,
     readonly controls: StagingControls,
   ) {
     super();
   }
 
-  override eq(other: BlockButtons): boolean {
-    return other.lines === this.lines && other.controls === this.controls;
+  override eq(other: BlockControl): boolean {
+    return (
+      other.constructor === this.constructor &&
+      other.lines === this.lines &&
+      other.controls === this.controls
+    );
   }
 
+  abstract render(): HTMLButtonElement;
+
+  abstract action(): StagingAction;
+
   override toDOM(): Node {
-    const element = document.createElement('span');
-    element.className = 'cm-diff-block-buttons';
-    if (!this.lines) element.style.visibility = 'hidden';
-    for (const { action, label, title } of BUTTONS[this.controls.kind]) {
-      const button = document.createElement('button');
-      button.type = 'button';
-      button.textContent = label;
-      button.title = title;
-      button.className = `cm-diff-block-button ${action}`;
-      // Keep the editor's selection: the button acts on the block, not on the picked lines.
-      button.addEventListener('mousedown', (event) => event.preventDefault());
-      button.addEventListener('click', () => {
-        if (this.lines) this.controls.run(action, { ...this.lines });
-      });
-      element.append(button);
-    }
-    return element;
+    const button = this.render();
+    button.type = 'button';
+    if (!this.lines) button.style.visibility = 'hidden';
+    // Keep the editor's selection: the control acts on the block, not on the picked lines.
+    button.addEventListener('mousedown', (event) => event.preventDefault());
+    button.addEventListener('click', () => {
+      if (this.lines) this.controls.run(this.action(), { ...this.lines });
+    });
+    return button;
   }
 }
 
-/**
- * A gutter with the block buttons, on the first line of each block. `blocks` maps a line number
- * (1-based, in this editor) to what the buttons act on.
- */
-export function blockGutter(blocks: Map<number, Hunk>, controls: StagingControls): Extension {
-  const markers = new Map(
-    [...blocks].map(([line, lines]) => [line, new BlockButtons(lines, controls)] as const),
+/** Checked when the block is staged; clicking it stages or unstages the block. */
+class StageBox extends BlockControl {
+  override action(): StagingAction {
+    return this.controls.kind === 'staged' ? 'unstage' : 'stage';
+  }
+
+  override render(): HTMLButtonElement {
+    const staged = this.controls.kind === 'staged';
+    const box = document.createElement('button');
+    box.className = `cm-diff-stage-box${staged ? ' checked' : ''}`;
+    box.setAttribute('role', 'checkbox');
+    box.setAttribute('aria-checked', String(staged));
+    box.title = staged ? 'Unstage this block' : 'Stage this block';
+    if (staged) {
+      const check = document.createElement('span');
+      check.className = 'codicon codicon-check';
+      box.append(check);
+    }
+    return box;
+  }
+}
+
+/** Puts back the old version of the block in the file. */
+class DiscardButton extends BlockControl {
+  constructor(
+    lines: Hunk | undefined,
+    controls: StagingControls,
+    readonly label: string,
+  ) {
+    super(lines, controls);
+  }
+
+  override action(): StagingAction {
+    return 'discard';
+  }
+
+  override render(): HTMLButtonElement {
+    const button = document.createElement('button');
+    button.className = 'cm-diff-discard';
+    button.textContent = this.label;
+    button.title = 'Discard this block (you can undo it in the editor)';
+    return button;
+  }
+}
+
+function controlGutter(
+  places: BlockPlaces,
+  make: (lines: Hunk | undefined) => BlockControl,
+  className: string,
+  side: 'before' | 'after',
+): Extension {
+  const byLine = new Map([...places.lines].map(([line, lines]) => [line, make(lines)] as const));
+  const bySpacer = new Map(
+    [...places.spacers].map(([spacer, lines]) => [spacer, make(lines)] as const),
   );
   return gutter({
-    class: 'cm-diff-block-gutter',
-    lineMarker(view, block) {
-      return markers.get(view.state.doc.lineAt(block.from).number) ?? null;
-    },
-    initialSpacer: () => new BlockButtons(undefined, controls),
+    class: `cm-diff-control-gutter ${className}`,
+    side,
+    lineMarker: (view, block) => byLine.get(view.state.doc.lineAt(block.from).number) ?? null,
+    widgetMarker: (_view, widget) =>
+      widget instanceof SpacerWidget ? (bySpacer.get(widget.line) ?? null) : null,
+    initialSpacer: () => make(undefined),
   });
+}
+
+/** A gutter with each block's stage checkbox. */
+export function stageGutter(
+  places: BlockPlaces,
+  controls: StagingControls,
+  side: 'before' | 'after' = 'before',
+): Extension {
+  return controlGutter(
+    places,
+    (lines) => new StageBox(lines, controls),
+    'cm-diff-stage-gutter',
+    side,
+  );
+}
+
+/**
+ * A gutter with each block's discard button: » in the side by side view (the old version goes
+ * across to the new side), ↶ in the inline view. Only unstaged changes can be discarded.
+ */
+export function discardGutter(
+  places: BlockPlaces,
+  controls: StagingControls,
+  label: '»' | '↶',
+  side: 'before' | 'after' = 'before',
+): Extension {
+  if (controls.kind !== 'unstaged') return [];
+  return controlGutter(
+    places,
+    (lines) => new DiscardButton(lines, controls, label),
+    'cm-diff-discard-gutter',
+    side,
+  );
 }
 
 /** Lines (0-based) covered by the selection; a selection ending at a line start leaves that line out. */

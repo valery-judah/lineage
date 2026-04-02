@@ -1,11 +1,12 @@
 import { EditorState, type Extension } from '@codemirror/state';
-import { EditorView, GutterMarker, gutter } from '@codemirror/view';
+import { EditorView, gutter } from '@codemirror/view';
 import { forwardRef, useEffect, useImperativeHandle, useRef } from 'react';
 import type { DiffViewData } from '../../protocol/messages';
 import { vscodeTheme } from '../shared/theme';
 import { flashExtension, flashRange, inlineDecorations } from './decorations';
 import type { DiffViewProps, FileDiffHandle } from './FileDiff';
 import { expandFoldIn, foldExtension } from './folds';
+import { kindGutterClasses, NumberMarker } from './gutters';
 import { layoutPanes, type Side } from './layout';
 import {
   changedLines,
@@ -25,7 +26,14 @@ import {
 import { goToChange, type NavigationState, stopPositions, type Target } from './navigation';
 import { changeOverview } from './overview';
 import { pageTheme } from './SideBySideDiff';
-import { blockGutter, type StagingControls, selectionListener } from './staging-ui';
+import {
+  type BlockPlaces,
+  discardGutter,
+  noPlaces,
+  type StagingControls,
+  selectionListener,
+  stageGutter,
+} from './staging-ui';
 import { applySyntax, syntaxExtension, type TokenRun } from './syntax';
 import type { SyntaxRuns } from './use-syntax';
 
@@ -91,12 +99,15 @@ export const InlineDiff = forwardRef<FileDiffHandle, DiffViewProps>(function Inl
       run: (action, selection) => stagingRef.current?.run(action, selection),
       onSelect: (selection) => stagingRef.current?.onSelect(selection),
     };
-    const stagingExtensions = controls
-      ? [
-          blockGutter(inlineBlocks(lines, layouts), controls),
-          selectionListener((picked) => controls.onSelect(pickedLines(lines, picked))),
-        ]
-      : [];
+    const places = controls ? inlineBlocks(lines, layouts) : undefined;
+    const stagingExtensions =
+      controls && places
+        ? [
+            discardGutter(places.discard, controls, '↶'),
+            stageGutter(places.stage, controls),
+            selectionListener((picked) => controls.onSelect(pickedLines(lines, picked))),
+          ]
+        : [];
 
     const view: EditorView = new EditorView({
       parent: parent.current,
@@ -110,6 +121,7 @@ export const InlineDiff = forwardRef<FileDiffHandle, DiffViewProps>(function Inl
           vscodeTheme,
           fill ? [] : pageTheme,
           EditorView.decorations.of(decorations),
+          kindGutterClasses(inline.doc, kinds),
           fill ? changeOverview(kindSpans(kinds)) : [],
           foldExtension(folds, (id) => expandFoldIn(view, id)),
           flashExtension,
@@ -161,14 +173,25 @@ export const InlineDiff = forwardRef<FileDiffHandle, DiffViewProps>(function Inl
   return <div className={`inline-pane${fill ? '' : ' page'}`} ref={parent} />;
 });
 
-/** Block buttons on the first line (1-based) of each changed block. */
+/**
+ * Where each block's controls go (1-based lines), as in PyCharm's unified view: ↶ on the block's
+ * first old line, the checkbox on its first new line. A block with lines on one side only has
+ * both on its first line.
+ */
 function inlineBlocks(
   lines: readonly InlineLine[],
   layouts: Parameters<typeof moveLines>[0],
-): Map<number, Hunk> {
+): { discard: BlockPlaces; stage: BlockPlaces } {
   const hunks = hunksOf(lines);
   const actionLines = hunkActionLines(hunks, moveLines(layouts));
-  return new Map(hunks.map((hunk, index) => [hunk.start + 1, actionLines[index] as Hunk]));
+  const places = { discard: noPlaces(), stage: noPlaces() };
+  for (const [index, hunk] of hunks.entries()) {
+    const action = actionLines[index] as Hunk;
+    const firstNew = hunk.after.length > 0 ? hunk.start + hunk.before.length : hunk.start;
+    places.discard.lines.set(hunk.start + 1, action);
+    places.stage.lines.set(firstNew + 1, action);
+  }
+  return places;
 }
 
 /** The picked inline lines as line numbers on each side; undefined when none is picked. */
@@ -195,20 +218,6 @@ function applyRuns(current: Inline, data: DiffViewData, runs: SyntaxRuns | undef
     }
   }
   applySyntax(current.view, mapped);
-}
-
-class NumberMarker extends GutterMarker {
-  constructor(readonly text: string) {
-    super();
-  }
-
-  override eq(other: NumberMarker): boolean {
-    return other.text === this.text;
-  }
-
-  override toDOM(): Node {
-    return document.createTextNode(this.text);
-  }
 }
 
 /** Two line number columns: the line's number in the old version, and in the new version. */

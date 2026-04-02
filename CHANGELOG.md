@@ -13,6 +13,7 @@ All notable changes to Lineage are listed here.
 
 ### Changed
 
+- The side by side diff is laid out as PyCharm's: both line number columns sit in the middle, and changed blocks have a checkbox that stages them and » that discards them. The inline view has ↶ and the checkbox. They replace the +, ↶ and − buttons.
 - The diff colors follow PyCharm: in side by side mode, a block with lines on both sides is blue on both sides, a block that only adds lines is green, and one that only removes lines is gray. The inline view shows old lines gray and new lines green.
 - The diff viewer, commit page, and merge tool toolbars use VS Code's icons, laid out as in PyCharm: ↑ ↓ for changes, ← 2/5 files → for files, and icon buttons for collapsing unchanged code, side by side or inline, and the settings menu. The collapse switch is no longer repeated in the settings menu.
 

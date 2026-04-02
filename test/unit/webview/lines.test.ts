@@ -1,8 +1,9 @@
 import { Text } from '@codemirror/state';
 import { describe, expect, it } from 'vitest';
 import type { DiffViewData } from '../../../src/protocol/messages';
-import { layoutPanes } from '../../../src/webview/diff/layout';
+import { layoutPanes, spacersFor } from '../../../src/webview/diff/layout';
 import {
+  blockPlace,
   endingChanges,
   foldSpan,
   hunkActionLines,
@@ -363,5 +364,41 @@ describe('kindSpans', () => {
       { from: 4, to: 4, kind: 'added' },
       { from: 5, to: 5, kind: 'changed' },
     ]);
+  });
+});
+
+describe('blockPlace', () => {
+  it('puts a control on the block’s first line on a side where it has lines', () => {
+    const hunk = { before: [3, 4], after: [3] };
+    expect(blockPlace(hunk, 'before', [], 10)).toEqual({ line: 4 });
+    expect(blockPlace(hunk, 'after', [], 10)).toEqual({ line: 4 });
+  });
+
+  it('puts it on the blank lines drawn in place of a block that only adds lines', () => {
+    // After line 0, two lines were added; before line 1 and after line 3 are the same.
+    const alignment: [number, number][] = [
+      [0, 0],
+      [1, 3],
+    ];
+    const place = blockPlace({ before: [], after: [1, 2] }, 'before', alignment, 3);
+    expect(place).toEqual({ spacer: 1 });
+    expect(spacersFor(alignment, 3, 5).before).toEqual([{ line: 1, count: 2 }]);
+  });
+
+  it('uses the spacer after the last line for a block at the end', () => {
+    // "a\n" → "a\nb\n": CodeMirror counts 2 and 3 lines.
+    const place = blockPlace({ before: [], after: [1] }, 'before', [[0, 0]], 2);
+    expect(place).toEqual({ spacer: 2 });
+    expect(spacersFor([[0, 0]], 2, 3).before).toEqual([{ line: 2, count: 1 }]);
+  });
+
+  it('works the same way for a block that only removes lines', () => {
+    const alignment: [number, number][] = [
+      [0, 0],
+      [3, 1],
+    ];
+    expect(blockPlace({ before: [1, 2], after: [] }, 'after', alignment, 3)).toEqual({
+      spacer: 1,
+    });
   });
 });
