@@ -49,7 +49,7 @@ The [user guide](docs/user-guide.md) describes each feature in full.
 - The Lineage tab in the bottom panel (**Lineage: Show Commit Graph**, or the graph button in the Commits view) shows every branch's commits with the lines between them, newest first.
 - Branch, remote branch, and tag labels sit next to each commit message. The current commit has a ring, merge commits are dimmed, the current branch's commits are highlighted, and your own commits are bold.
 - On the left, branches and tags in folders with a search box; clicking one shows only its commits. Above the list: filters by text or hash (with regular expressions and match case), branch, user, date, and paths.
-- On the right, the selected commit's changed files and its message, people, and the branches that contain it.
+- On the right, the selected commit's changed files and its message, people, and the branches that contain it. Drag the lines next to the side panels, or between the files and the message, to change their sizes.
 - Right-click a commit to compare it, switch to it, create a branch or tag there, cherry-pick or revert it, or reset the current branch to it. Right-click a branch to check it out, merge it into the current branch, rebase the current branch onto it, compare it, or delete it.
 
 ### Merge conflicts

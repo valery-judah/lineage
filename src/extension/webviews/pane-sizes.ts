@@ -1,5 +1,5 @@
-// The sizes set by dragging the lines between columns in the diff viewer and on the changes page
-// (see PaneSizes). They're kept in the extension's global state, so they last between sessions
+// The sizes set by dragging the lines between columns in the diff viewer, on the changes page,
+// and in the commit graph (see PaneSizes). They're kept in the extension's global state, so they last between sessions
 // without adding settings.
 import * as vscode from 'vscode';
 import type { PaneSizes } from '../../protocol/messages';

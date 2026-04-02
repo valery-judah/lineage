@@ -5,7 +5,10 @@ import type {
   GraphRef,
   GraphViewData,
 } from '../../protocol/messages';
+import { type GraphPanel, graphPanelWidth } from '../../protocol/pane-sizes';
 import { MenuCheck, MenuTitle, PopupMenu } from '../shared/PopupMenu';
+import { Sash, usePaneSizes } from '../shared/Sash';
+import { Icon, IconButton } from '../shared/toolbar';
 import { onMessage, postMessage } from '../shared/vscode-api';
 import { BranchesPanel } from './BranchesPanel';
 import { GraphDetails } from './GraphDetails';
@@ -41,6 +44,7 @@ export function GraphApp() {
   const list = useRef<HTMLDivElement>(null);
   const loadingMore = useRef(false);
   const pendingScroll = useRef<string | undefined>(undefined);
+  usePaneSizes();
 
   const setOptions = (change: (options: GraphOptions) => GraphOptions) =>
     setOptionsState((previous) => {
@@ -205,10 +209,11 @@ export function GraphApp() {
     options.columns.date && 'minmax(0, 165px)',
     options.columns.hash && 'minmax(0, 72px)',
   ].filter(Boolean);
+  // The named lines place the lines to drag (see styles.css).
   const layout = [
-    options.showBranches && 'minmax(140px, 180px)',
-    'minmax(0, 1fr)',
-    options.showDetails && 'minmax(200px, 28%)',
+    options.showBranches && 'var(--graph-branches-column)',
+    '[commits] minmax(0, 1fr)',
+    options.showDetails && '[details] var(--graph-details-column)',
   ].filter(Boolean);
   const refNames = (kind: GraphRef['kind']) =>
     data.refs.filter((ref) => ref.kind === kind).map((ref) => ref.name);
@@ -231,8 +236,24 @@ export function GraphApp() {
           onSelect={(ref) => changeFilters({ ref })}
         />
       )}
+      {options.showBranches && (
+        <Sash
+          className="graph-branches-sash"
+          size="graphBranchesWidth"
+          label="Branches panel width"
+          measure={(x, sash) => panelWidth(sash, 'graphBranchesWidth', x)}
+        />
+      )}
+      {options.showDetails && (
+        <Sash
+          className="graph-details-sash"
+          size="graphDetailsWidth"
+          label="Commit details width"
+          measure={(x, sash) => panelWidth(sash, 'graphDetailsWidth', x)}
+        />
+      )}
       <section className="graph-log" aria-label={`Commits of ${data.repository}`}>
-        <header className="graph-toolbar">
+        <header className="toolbar graph-toolbar">
           <span className="graph-search">
             <input
               className="graph-input"
@@ -242,24 +263,18 @@ export function GraphApp() {
               value={text}
               onChange={(event) => setText(event.target.value)}
             />
-            <button
-              type="button"
-              className="graph-toggle"
-              aria-pressed={Boolean(filters.regex)}
+            <IconButton
+              icon="regex"
               title="Regular expression"
+              pressed={Boolean(filters.regex)}
               onClick={() => changeFilters({ regex: !filters.regex })}
-            >
-              .*
-            </button>
-            <button
-              type="button"
-              className="graph-toggle"
-              aria-pressed={Boolean(filters.matchCase)}
+            />
+            <IconButton
+              icon="case-sensitive"
               title="Match case"
+              pressed={Boolean(filters.matchCase)}
               onClick={() => changeFilters({ matchCase: !filters.matchCase })}
-            >
-              Cc
-            </button>
+            />
           </span>
           <select
             className={`graph-select${filters.ref ? ' active' : ''}`}
@@ -321,14 +336,11 @@ export function GraphApp() {
             onChange={(event) => setPath(event.target.value)}
           />
           <span className="grow" />
-          <button
-            type="button"
-            className="graph-icon-button"
+          <IconButton
+            icon="refresh"
             title="Reload the commits"
             onClick={() => postMessage({ type: 'graphRefresh' })}
-          >
-            ⟳
-          </button>
+          />
           <ViewMenu options={options} onChange={setOptions} />
         </header>
         {data.error ? (
@@ -388,6 +400,22 @@ export function GraphApp() {
   );
 }
 
+/**
+ * The width of one of the side panels for a drag of the line next to it to `x`. The commits keep
+ * room between the two panels.
+ */
+function panelWidth(sash: HTMLElement, panel: GraphPanel, x: number): number {
+  const app = sash.parentElement;
+  if (!app) return x;
+  const box = app.getBoundingClientRect();
+  const other = app.querySelector(
+    panel === 'graphBranchesWidth' ? '.graph-details' : '.graph-branches',
+  );
+  const room = box.width - (other?.getBoundingClientRect().width ?? 0);
+  const width = panel === 'graphBranchesWidth' ? x - box.left : box.right - x;
+  return graphPanelWidth(panel, width, room);
+}
+
 function ViewMenu({
   options,
   onChange,
@@ -401,7 +429,7 @@ function ViewMenu({
     toggle: (options: GraphOptions) => GraphOptions,
   ) => <MenuCheck label={label} checked={checked} onChange={() => onChange(toggle)} />;
   return (
-    <PopupMenu label="View ▾" title="View options" className="graph-icon-button">
+    <PopupMenu label={<Icon name="eye" />} title="View options" className="tool-button">
       <MenuTitle>Show</MenuTitle>
       {item('Branches Panel', options.showBranches, (o) => ({
         ...o,

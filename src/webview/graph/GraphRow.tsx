@@ -81,33 +81,15 @@ function Lanes({
   );
 }
 
-function BranchIcon() {
-  return (
-    <svg className="ref-icon" viewBox="0 0 16 16" aria-hidden="true">
-      <path d="M5 3.5a1.5 1.5 0 1 1-3 0 1.5 1.5 0 0 1 3 0Zm0 9a1.5 1.5 0 1 1-3 0 1.5 1.5 0 0 1 3 0Zm9-7a1.5 1.5 0 1 1-3 0 1.5 1.5 0 0 1 3 0ZM3.5 5v6M12.5 7c0 3-4 2.5-8.5 4.5" />
-    </svg>
-  );
-}
-
-function TagIcon() {
-  return (
-    <svg className="ref-icon" viewBox="0 0 16 16" aria-hidden="true">
-      <path d="M2 2.5h5.5l6.5 6.5-5 5-6.5-6.5V2.5Z" />
-      <circle cx="5" cy="5.5" r="1" />
-    </svg>
-  );
-}
-
-function CloudIcon() {
-  return (
-    <svg className="ref-icon" viewBox="0 0 16 16" aria-hidden="true">
-      <path d="M4.5 12.5h7a3 3 0 0 0 .3-6 4 4 0 0 0-7.6-.8 3.4 3.4 0 0 0 .3 6.8Z" />
-    </svg>
-  );
-}
+/** VS Code's icon for a branch, a remote branch, or a tag. */
+const REF_ICONS: Record<GraphRef['kind'], string> = {
+  branch: 'git-branch',
+  remote: 'cloud',
+  tag: 'tag',
+};
 
 export function RefIcon({ kind }: { kind: GraphRef['kind'] }) {
-  return kind === 'tag' ? <TagIcon /> : kind === 'remote' ? <CloudIcon /> : <BranchIcon />;
+  return <span className={`ref-icon codicon codicon-${REF_ICONS[kind]}`} aria-hidden="true" />;
 }
 
 /** The branch and tag labels of a commit. */

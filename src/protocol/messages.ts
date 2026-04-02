@@ -65,6 +65,12 @@ export interface PaneSizes {
   fileListWidth?: number;
   /** In a side by side diff, the left side's share of the width, from 0 to 1. */
   diffSplit?: number;
+  /** The width of the commit graph's branches panel, in pixels. */
+  graphBranchesWidth?: number;
+  /** The width of the commit graph's commit details, in pixels. */
+  graphDetailsWidth?: number;
+  /** In the commit graph's details, the changed files' share of the height, from 0 to 1. */
+  graphDetailsSplit?: number;
 }
 
 /** The diff viewer's settings (lineage.diff.*), which its toolbar changes. */

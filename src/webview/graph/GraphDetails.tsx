@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import type { GraphCommitDetails, GraphRef } from '../../protocol/messages';
+import { graphDetailsSplit } from '../../protocol/pane-sizes';
 import { linkedPieces, messageRanges, type TextRange } from '../changes/message';
+import { Sash } from '../shared/Sash';
 import { postMessage } from '../shared/vscode-api';
 import { RefLabels } from './GraphRow';
 
@@ -39,7 +41,10 @@ interface Props {
   color: string;
 }
 
-/** The selected commit: its changed files, then its message and details. */
+/**
+ * The selected commit: its changed files, then its message and details, with a line between them
+ * to drag.
+ */
 export function GraphDetails({ details, refs, root, color }: Props) {
   const [allBranches, setAllBranches] = useState(false);
   if (!details) {
@@ -78,6 +83,16 @@ export function GraphDetails({ details, refs, root, color }: Props) {
           );
         })}
       </section>
+      <Sash
+        className="graph-details-split-sash"
+        size="graphDetailsSplit"
+        label="Height of the changed files"
+        orientation="horizontal"
+        measure={(y, sash) => {
+          const details = sash.parentElement?.getBoundingClientRect();
+          return details ? graphDetailsSplit(y - details.top, details.height) : 0.5;
+        }}
+      />
       <section className="graph-commit" aria-label="Commit">
         <p className="graph-commit-summary">
           <LinkedText details={details} range={summary} />
