@@ -50,15 +50,16 @@ import {
 } from './revisions/navigate';
 import { REVISION_SCHEME, RevisionDocumentProvider } from './revisions/revision-documents';
 import { showStagedChanges, showUnstagedChanges } from './staging/staging';
+import { type ChangesNode, ChangesView, OPEN_CHANGED_FILE_COMMAND } from './views/changes-view';
 import { CommitsView } from './views/commits-view';
 import { FILE_HISTORY_CHART_VIEW_ID, FileHistoryChartView } from './views/file-history-chart';
 import { type FileHistoryNode, FileHistoryView } from './views/file-history-view';
 import {
-  CommitFileDecorations,
   type CommitRef,
   type FileChangeRef,
   OPEN_FILE_CHANGE_COMMAND,
   SHOW_COMMIT_DETAILS_COMMAND,
+  StatusFileDecorations,
 } from './views/items';
 import { storePaneSizesIn } from './webviews/pane-sizes';
 
@@ -79,6 +80,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   const toggleFileBlame = () => fileBlame.toggle(vscode.window.activeTextEditor);
   const authorLens = new AuthorCodeLens(blame, engine);
   const commitsView = new CommitsView(git, gitApi);
+  const changesView = new ChangesView(revisions);
   const links = { git, gitApi, blame };
   const fileHistoryView = new FileHistoryView(revisions);
   const graphView = new GraphView(revisions);
@@ -155,8 +157,9 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
       showCommitChanges(revisions, args as OpenChangesArgs),
     ),
     commitsView,
+    changesView,
     fileHistoryView,
-    vscode.window.registerFileDecorationProvider(new CommitFileDecorations()),
+    vscode.window.registerFileDecorationProvider(new StatusFileDecorations()),
     registerCommand('lineage.commits.refresh', async () => commitsView.refresh()),
     // Commit tooltips show dates.
     vscode.workspace.onDidChangeConfiguration((event) => {
@@ -165,6 +168,13 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
       fileHistoryView.refresh();
     }),
     registerCommand('lineage.commits.loadMore', async () => commitsView.loadMore()),
+    registerCommand('lineage.changes.refresh', () => changesView.refresh()),
+    registerCommand(OPEN_CHANGED_FILE_COMMAND, (node) => changesView.open(node as ChangesNode)),
+    registerCommand('lineage.changes.openFile', (node) =>
+      changesView.openFile(node as ChangesNode),
+    ),
+    registerCommand('lineage.changes.stage', (node) => changesView.stage(node as ChangesNode)),
+    registerCommand('lineage.changes.unstage', (node) => changesView.unstage(node as ChangesNode)),
     registerCommand('lineage.fileHistory.refresh', async () => fileHistoryView.refresh()),
     registerCommand('lineage.fileHistory.openChanges', (node) =>
       fileHistoryView.openChanges(node as FileHistoryNode),

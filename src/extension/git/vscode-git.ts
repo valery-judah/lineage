@@ -13,6 +13,8 @@ export interface GitApi {
 export interface Repository {
   readonly rootUri: vscode.Uri;
   readonly state: RepositoryState;
+  /** Reads the repository's status again, updating `state`. */
+  status(): Promise<void>;
 }
 
 export interface RepositoryState {
@@ -47,6 +49,10 @@ export interface Remote {
 export interface Change {
   /** The file now (the new name, for renames). */
   readonly uri: vscode.Uri;
+  /** The file before the change (the old name, for renames). */
+  readonly originalUri: vscode.Uri;
+  /** The API's `Status` enum: 0-4 staged (modified, added, deleted, renamed, copied), 5 modified, 6 deleted, 7 untracked, 9 intent to add, 11 type changed. */
+  readonly status: number;
 }
 
 interface GitExtension {

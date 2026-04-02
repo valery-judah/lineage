@@ -17,6 +17,7 @@ import {
   type StagingHandler,
 } from '../webviews/diff-panel';
 import { applyLines } from './apply-lines';
+import { stagingFiles, stagingLabel } from './changed-files';
 
 interface StagingFile {
   repository: Repository;
@@ -81,6 +82,45 @@ export function showStagedChanges(deps: RevisionDeps, arg?: unknown): Promise<vo
   return showStaging(deps, 'staged', arg);
 }
 
+/** Git runs this many paths at a time, to keep command lines short. */
+const PATHS_PER_RUN = 100;
+
+function inRuns(paths: readonly string[]): string[][] {
+  const runs: string[][] = [];
+  for (let at = 0; at < paths.length; at += PATHS_PER_RUN) {
+    runs.push(paths.slice(at, at + PATHS_PER_RUN));
+  }
+  return runs;
+}
+
+/**
+ * Stages whole files as they are on disk, as Source Control's Stage does: also deleted files and
+ * new ones. Paths are relative to `root`.
+ */
+export async function stageFiles(
+  deps: RevisionDeps,
+  root: string,
+  paths: readonly string[],
+): Promise<void> {
+  for (const run of inRuns(paths)) await deps.git.run(['add', '-A', '--', ...run], { cwd: root });
+}
+
+/** Unstages whole files: their staged versions go back to HEAD's. Paths are relative to `root`. */
+export async function unstageFiles(
+  deps: RevisionDeps,
+  root: string,
+  paths: readonly string[],
+): Promise<void> {
+  for (const run of inRuns(paths)) {
+    await deps.git.run(['reset', '-q', '--', ...run], { cwd: root }).catch(() =>
+      // Without any commit yet, there's no HEAD to reset to: take the files out of the index.
+      deps.git.run(['rm', '--cached', '-r', '-q', '--ignore-unmatch', '--', ...run], {
+        cwd: root,
+      }),
+    );
+  }
+}
+
 async function showStaging(
   deps: RevisionDeps,
   kind: StagingKind,
@@ -110,39 +150,35 @@ async function showStaging(
 }
 
 /**
- * The other files with unstaged (or staged) changes, so the viewer can move to them. Read when
- * a file is opened: files staged since then are still in the list, and show no changes.
+ * The files with staged and unstaged changes, so the viewer can move to them: the staged ones,
+ * then the unstaged ones, as in PyCharm. Read when a file is opened: files staged since then are
+ * still in the list, and show no changes.
  */
 function stagingList(
   deps: RevisionDeps,
   file: StagingFile,
   kind: StagingKind,
 ): { fileList: FileList } | undefined {
-  const paths = changedPaths(file.repository, file.root, kind);
-  const index = paths.indexOf(file.path);
+  const files = stagingFiles(file.repository.state, file.root);
+  const index = files.findIndex((entry) => entry.kind === kind && entry.path === file.path);
   if (index < 0) return undefined;
   return {
     fileList: {
-      title: kind === 'unstaged' ? 'Unstaged changes' : 'Staged changes',
-      paths,
+      title: 'Staged and unstaged changes',
+      paths: files.map(stagingLabel),
       index,
-      open: (at, start) =>
-        showStaging(deps, kind, vscode.Uri.file(path.join(file.root, paths[at] ?? '')), start),
+      open: async (at, start) => {
+        const entry = files[at];
+        if (!entry) return;
+        await showStaging(
+          deps,
+          entry.kind,
+          vscode.Uri.file(path.join(file.root, entry.path)),
+          start,
+        );
+      },
     },
   };
-}
-
-/** Paths (relative, with forward slashes, sorted) of the files with unstaged or staged changes. */
-export function changedPaths(repository: Repository, root: string, kind: StagingKind): string[] {
-  const { state } = repository;
-  const changes =
-    kind === 'staged'
-      ? state.indexChanges
-      : [...state.workingTreeChanges, ...(state.untrackedChanges ?? [])];
-  const paths = changes.map((change) =>
-    path.relative(root, change.uri.fsPath).split(path.sep).join('/'),
-  );
-  return [...new Set(paths)].sort();
 }
 
 async function readUnstaged(deps: RevisionDeps, file: StagingFile): Promise<DiffInput> {
@@ -153,7 +189,10 @@ async function readUnstaged(deps: RevisionDeps, file: StagingFile): Promise<Diff
   return {
     path: file.path,
     languageId: document?.languageId ?? languageIdForPath(file.path),
-    before: { label: index === undefined ? 'Index (file not added)' : 'Index', text: index ?? '' },
+    before: {
+      label: index === undefined ? 'Staged (file not added)' : 'Staged',
+      text: index ?? '',
+    },
     after: {
       label: !document
         ? 'Working copy (file deleted)'
@@ -174,7 +213,7 @@ async function readStaged(deps: RevisionDeps, file: StagingFile): Promise<DiffIn
     path: file.path,
     languageId: languageIdForPath(file.path),
     before: { label: head === undefined ? 'HEAD (file not there)' : 'HEAD', text: head ?? '' },
-    after: { label: index === undefined ? 'Index (file removed)' : 'Index', text: index ?? '' },
+    after: { label: index === undefined ? 'Staged (file removed)' : 'Staged', text: index ?? '' },
   };
 }
 

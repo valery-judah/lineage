@@ -33,8 +33,9 @@ The [user guide](docs/user-guide.md) describes each feature in full.
 
 ### Staging
 
+- The **Changes** view in the Lineage sidebar lists the staged and unstaged files in two groups, as PyCharm's Commit window does. Click a file to open its diff; **+** and **−** stage or unstage a file or a whole group.
 - **Lineage: Open Unstaged Changes** and **Open Staged Changes** open the diff viewer for the active file (also in the editor's "…" menu and the Source Control view's right-click menu).
-- Each changed block has a checkbox that stages it (or unstages it in staged changes) and **»** that discards it, between the two sides as in PyCharm. Moved code is staged or discarded at both places at once.
+- Each changed block has buttons between the two sides, as in PyCharm: **«** stages it and **»** discards it, and in staged changes **»** unstages it. Moved code is staged or discarded at both places at once.
 - Select lines and use **Stage Lines**, **Discard Lines**, or **Unstage Lines** to act on those lines only. Discarding edits the file in the editor, so Undo brings the lines back.
 
 ### Comparing branches and tags

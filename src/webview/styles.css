@@ -420,32 +420,11 @@ body {
  * Controls next to each changed block, as in PyCharm: a checkbox that stages the block (checked
  * in staged changes), and » (↶ in the inline view) that discards it.
  */
-.cm-diff-stage-box {
+/* A block's button: « stage, » discard or unstage, or ✓ and ↶ in the inline view. */
+.cm-diff-block-action {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  box-sizing: border-box;
-  width: 14px;
-  height: 14px;
-  margin: calc((1.5em - 14px) / 2) 4px;
-  padding: 0;
-  border: 1px solid var(--vscode-checkbox-border, var(--vscode-descriptionForeground));
-  border-radius: 3px;
-  background: var(--vscode-checkbox-background, transparent);
-  color: var(--vscode-checkbox-foreground, var(--vscode-foreground));
-  vertical-align: top;
-  cursor: pointer;
-}
-
-.cm-diff-stage-box:hover {
-  border-color: var(--vscode-focusBorder);
-}
-
-.cm-diff-stage-box .codicon {
-  font-size: 12px;
-}
-
-.cm-diff-discard {
   height: 1.5em;
   padding: 0 4px;
   border: none;
@@ -458,9 +437,13 @@ body {
   cursor: pointer;
 }
 
-.cm-diff-discard:hover {
+.cm-diff-block-action:hover {
   background: var(--vscode-toolbar-hoverBackground, rgba(128, 128, 128, 0.2));
   color: var(--vscode-foreground);
+}
+
+.cm-diff-block-action .codicon {
+  font-size: 12px;
 }
 
 /* The colors of changed lines carry on through the gutters, so a block reads as one band. */

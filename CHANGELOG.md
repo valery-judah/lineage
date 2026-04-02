@@ -11,10 +11,12 @@ All notable changes to Lineage are listed here.
 - Marks on the diff viewer's scrollbars show where the changes are; clicking one goes there.
 - The side by side diff of one file isn't padded with blank lines any more, as in PyCharm: the two sides scroll together and keep matching code level, shapes between them join each block's two sides, and a thin line shows where a block has no lines. **Align changes** in the gear menu (`lineage.diff.alignChanges`) brings back the padding. Commit and comparison pages always pad.
 - Dragging the line next to the commit page's file list, or between the two sides of a side by side diff, changes their widths. A double-click on the line puts back the default width. Lineage remembers the widths between sessions.
+- A Changes view in the Lineage sidebar, as PyCharm's Commit window shows it with its staging area on: the staged files and the unstaged ones in two groups, with a partly staged file in both. Clicking a file opens its staged or unstaged diff; + and − stage or unstage a file or a whole group. `lineage.views.changes.enabled` turns it off.
 
 ### Changed
 
-- The side by side diff is laid out as PyCharm's: both line number columns sit in the middle, and changed blocks have a checkbox that stages them and » that discards them. The inline view has ↶ and the checkbox. They replace the +, ↶ and − buttons.
+- The side by side diff is laid out as PyCharm's: both line number columns sit in the middle, with a button for each changed block next to them, as in PyCharm with its staging area on. In unstaged changes, « stages the block and » discards it; in staged changes, » unstages it. The inline view has ✓ to stage and ↶ to discard or unstage. They replace the +, ↶ and − buttons.
+- Unstaged and staged diffs call the index "Staged", as PyCharm does. Stepping from file to file goes through the staged files, then the unstaged ones, in one list.
 - The diff colors follow PyCharm: in side by side mode, a block with lines on both sides is blue on both sides, a block that only adds lines is green, and one that only removes lines is gray. The inline view shows old lines gray and new lines green.
 - The diff viewer, commit page, and merge tool toolbars use VS Code's icons, laid out as in PyCharm: ↑ ↓ for changes, ← 2/5 files → for files, and icon buttons for collapsing unchanged code, side by side or inline, and the settings menu. The collapse switch is no longer repeated in the settings menu.
 

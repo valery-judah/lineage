@@ -28,8 +28,8 @@ import { changeOverview } from './overview';
 import { pageTheme } from './SideBySideDiff';
 import {
   type BlockPlaces,
-  discardGutter,
   noPlaces,
+  oldVersionGutter,
   type StagingControls,
   selectionListener,
   stageGutter,
@@ -103,8 +103,8 @@ export const InlineDiff = forwardRef<FileDiffHandle, DiffViewProps>(function Inl
     const stagingExtensions =
       controls && places
         ? [
-            discardGutter(places.discard, controls, '↶'),
-            stageGutter(places.stage, controls),
+            oldVersionGutter(places.first, controls, 'inline'),
+            stageGutter(places.firstNew, controls, 'inline'),
             selectionListener((picked) => controls.onSelect(pickedLines(lines, picked))),
           ]
         : [];
@@ -174,22 +174,22 @@ export const InlineDiff = forwardRef<FileDiffHandle, DiffViewProps>(function Inl
 });
 
 /**
- * Where each block's controls go (1-based lines), as in PyCharm's unified view: ↶ on the block's
- * first old line, the checkbox on its first new line. A block with lines on one side only has
- * both on its first line.
+ * Where each block's buttons go (1-based lines), as in PyCharm's unified view: ↶ (discard or
+ * unstage) on the block's first line, ✓ (stage) on its first new line. A block with lines on one
+ * side only has both on its first line.
  */
 function inlineBlocks(
   lines: readonly InlineLine[],
   layouts: Parameters<typeof moveLines>[0],
-): { discard: BlockPlaces; stage: BlockPlaces } {
+): { first: BlockPlaces; firstNew: BlockPlaces } {
   const hunks = hunksOf(lines);
   const actionLines = hunkActionLines(hunks, moveLines(layouts));
-  const places = { discard: noPlaces(), stage: noPlaces() };
+  const places = { first: noPlaces(), firstNew: noPlaces() };
   for (const [index, hunk] of hunks.entries()) {
     const action = actionLines[index] as Hunk;
     const firstNew = hunk.after.length > 0 ? hunk.start + hunk.before.length : hunk.start;
-    places.discard.lines.set(hunk.start + 1, action);
-    places.stage.lines.set(firstNew + 1, action);
+    places.first.lines.set(hunk.start + 1, action);
+    places.firstNew.lines.set(firstNew + 1, action);
   }
   return places;
 }
