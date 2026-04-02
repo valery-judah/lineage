@@ -8,11 +8,15 @@ const STATUS_NAMES: Record<string, string> = {
   R: 'Renamed',
   C: 'Copied',
   T: 'Type changed',
+  U: 'Untracked',
 };
 
-/** A key that tells the page's files apart, also when one file is listed once per parent. */
+/**
+ * A key that tells the page's files apart, also when one file is listed once per parent, or a
+ * stash has a tracked change and an untracked file at the same path.
+ */
 export function fileKey(file: CommitFile): string {
-  return `${file.previousPath ?? ''}:${file.path}:${file.against ?? ''}`;
+  return `${file.status}:${file.previousPath ?? ''}:${file.path}:${file.against ?? ''}`;
 }
 
 const RESOLVED_TITLE =

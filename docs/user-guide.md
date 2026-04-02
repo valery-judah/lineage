@@ -28,6 +28,7 @@ VS Code doesn't report clicks on labels, so Lineage treats a click that puts the
 
 - **Changes**: the files with staged and unstaged changes, in two groups, as PyCharm's Commit window shows them with its staging area on. See [Staging](#staging).
 - **Commits**: the current branch with its upstream status (`↑2 ↓1 · origin/main`), incoming commits, and the branch's commits (unpushed ones marked), 50 at a time. Tagged commits show a tag icon and their tags first, and an author with "*" means someone else made the commit (a cherry-pick or an applied patch; the tooltip says who). Expand a commit to list its changed files with their status in that commit; click a file to open its change.
+- **Stashes**: the repository's stashes, with the branch each one was made on and its age. See [Stashes](#stashes).
 - **File History**: the commits that changed the active file, following renames; the version on screen is marked. Click a commit to open its change (with Older / Newer); the inline button opens the file at that commit.
 - **Line History**: the commits that changed the lines selected in the active editor. See [Line history](#line-history).
 
@@ -57,6 +58,22 @@ Each changed block has buttons between the two sides, as in PyCharm with its sta
 
 Discarding edits the file in the editor, so Undo brings the lines back. Picking lines needs UTF-8 files; other encodings can only be staged as a whole file. The diff updates when the index or the file changes.
 
+## Stashes
+
+The **Stashes** view in the Lineage sidebar lists the repository's stashes, newest first, with the branch each one was made on and how long ago. It starts collapsed; click its title to open it. A stash made without a message shows Git's own, such as "WIP on main: b84f157 Add docstrings".
+
+- Click a stash to open its page: the commit page, with the stash's message and the diff of every file it changed, compared with the commit it was made on. Untracked files it took are listed last, with the status U.
+- Expand a stash to list its files. Click a file to open its change in the diff viewer, where ← and → move through the stash's other files.
+- **Apply** (the first inline button) puts the stash's changes back in the working tree and keeps the stash. **Pop** (the second) does the same and drops the stash.
+- The right-click menu also has **Create Branch from Stash…**, which makes a branch at the commit the stash was made on, checks it out, applies the stash there, and drops it, and **Drop Stash…**, which deletes the stash after asking.
+- **Stash Changes…** in the view's title bar asks what to stash: changes to tracked files, also untracked files, or only staged changes (Git 2.35 or later). Then it asks for a message; leave it empty for Git's own. When there's nothing to stash, it says so. Git can't always take all the changes out of the working tree, such as staged changes when unstaged edits touch the same lines. It still makes the stash then, and Lineage says that some changes are still in the working tree too.
+
+Git puts a stash's untracked files back apart from its other changes, so it can apply part of a stash. Before applying one, Lineage checks that your changes and other files aren't in the way, and when they are, it applies nothing and names the files to commit, stash, move, or delete first. **Create Branch from Stash…** checks the same before it makes the branch, and also asks you to commit or unstage your staged changes when the stash has staged changes of its own. Git has a few more cases, such as a file renamed since the stash that you changed; if Git still puts back some files then, the message names them.
+
+When applying, popping, or making a branch leaves conflicts, a warning names up to three of the files and offers the conflicts page. Git keeps a stash that didn't apply cleanly, so drop it once the conflicts are resolved. Git 2.34 doesn't put back a stash's untracked files when other files have conflicts; the warning then names them and says to keep the stash, which still has them.
+
+The view follows the repository of the active editor's file, and reads the list again when the repository changes, such as after `git stash` in a terminal. `lineage.views.stashes.enabled` turns it off.
+
 ## Turning features off
 
 **Lineage: Turn Features On or Off…** (also in the "…" menu of the Lineage views) shows a checklist of the features. Each one is also a setting:
@@ -71,6 +88,7 @@ Discarding edits the file in the editor, so Undo brings the lines back. Picking 
 | `lineage.revisions.enabled`         | The ← and → buttons                  |
 | `lineage.views.changes.enabled`     | Changes view                         |
 | `lineage.views.commits.enabled`     | Commits view                         |
+| `lineage.views.stashes.enabled`     | Stashes view                         |
 | `lineage.views.fileHistory.enabled` | File History view                    |
 | `lineage.views.lineHistory.enabled` | Line History view                    |
 | `lineage.remotes.enabled`           | Links to remote services             |
@@ -122,7 +140,7 @@ Right-click a commit to open its page, show it in the Commit Graph, or copy its 
 
 ## Merge conflicts
 
-**Lineage: Show Merge Conflicts** (also the merge button on Source Control's Merge Changes group, and the row the Commits view shows during a merge, rebase, cherry-pick, or revert) lists the conflicted files, what each side did to them, and how many conflicts and one-sided changes each has.
+**Lineage: Show Merge Conflicts** (also the merge button on Source Control's Merge Changes group, and the row the Commits view shows during a merge, rebase, cherry-pick, or revert) lists the conflicted files, what each side did to them, and how many conflicts and one-sided changes each has. It also lists conflicts that Git leaves without a merge, rebase, cherry-pick, or revert, such as when a stash doesn't apply cleanly. Then there's nothing to abort or continue. For a stash, Yours is your branch and Theirs is the stash; the page names Theirs "the stash" when Git's conflict markers in a file show it, and "the applied changes" otherwise, such as when one side deleted the file.
 
 - **Merge…** opens the merge tool.
 - **Accept Yours** / **Accept Theirs** take one side's whole file (or delete it, if that side deleted it).
@@ -170,7 +188,7 @@ Inside a block with lines on both sides, only the words that differ are colored,
 
 TypeScript, JavaScript, Python, and Scala are compared by structure; other languages, and files with syntax errors, get a line diff. In Scala, optional semicolons, trailing commas, and Scala 3 `end` markers count as formatting. Imports in a new order count as formatting too, such as after sorting them: an import that moved among the imports next to it, or a name that moved inside an import's list (`{ writeFile, readFile }` → `{ readFile, writeFile }`). The imports are then shown side by side in their new order, so an import added among them is colored on its own. Imports that only run a module, such as `import './setup'`, keep their order: moving one, or moving another import past one, shows as moved code, since it can change what the program does. So does an import moved past other code or into a function. For these languages, the cube button in the toolbar, with a number, lists the functions, classes, and methods with changes, as the file list of a commit page does; click one to go to it. VS Code has no built-in Scala language, so Lineage registers `.scala`, `.sc`, `.sbt`, and `.mill` files as Scala. If Metals or the Scala Syntax extension is installed, VS Code combines their registration with Lineage's.
 
-When the diff was opened from a list of files (a commit page, a file in the Commits view, a comparison page, or the unstaged or staged changes), the toolbar shows ← and → buttons around the file's place in the list, such as **2/5 files**, and F7 at the last change says which file is next; a second F7 opens it at its first change. Shift+F7 at the first change goes back the same way, to the previous file's last change. Binary files are left out of the list. For staged and unstaged changes, the list has the staged files and then the unstaged ones, as the Changes view shows them, so a partly staged file is in it twice. `lineage.diff.continueToNextFile` turns off moving on with F7 (the file buttons stay).
+When the diff was opened from a list of files (a commit or stash page, a file in the Commits or Stashes view, a comparison page, or the unstaged or staged changes), the toolbar shows ← and → buttons around the file's place in the list, such as **2/5 files**, and F7 at the last change says which file is next; a second F7 opens it at its first change. Shift+F7 at the first change goes back the same way, to the previous file's last change. Binary files are left out of the list. For staged and unstaged changes, the list has the staged files and then the unstaged ones, as the Changes view shows them, so a partly staged file is in it twice. `lineage.diff.continueToNextFile` turns off moving on with F7 (the file buttons stay).
 
 The toolbar uses VS Code's icons and is laid out as PyCharm's. On the left: ↑ and ↓ for changes, ← and → for files, Older and Newer for commits, and the collapse button (two chevrons), which hides unchanged code except a few lines around each change; click a hidden block to show it. Then the path and diff mode, and on the right the summary, the side by side and inline buttons (also **Alt+I**), and the gear menu. The menu holds what the comparison ignores (whitespace at line ends or all of it, blank lines, letter case, line endings), whether formatting changes are shown, whether changes are aligned, and whether F7 goes on to the next file. The commit page has the same controls.
 

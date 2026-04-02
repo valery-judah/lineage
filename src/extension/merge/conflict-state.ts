@@ -53,6 +53,55 @@ export async function readConflictedFiles(git: GitRunner, root: string): Promise
   return parseConflictedFiles(output);
 }
 
+/** The title and sides of conflicts that no merge, rebase, cherry-pick, or revert left. */
+export interface LooseConflicts {
+  title: string;
+  ours: MergeSideInfo;
+  theirs: MergeSideInfo;
+}
+
+/**
+ * The line `git stash apply` puts after the stash's side of a conflict. When the file was renamed
+ * since the stash was made, Git adds the stash's path: "Stashed changes:old.txt".
+ */
+const STASH_MARKER = /^>>>>>>> Stashed changes(?::.*)?$/m;
+
+/**
+ * Names the sides of conflicts that Git left without an operation in progress. `git stash apply`
+ * leaves such conflicts and labels the stash's side "Stashed changes" in the files; `git apply
+ * --3way` leaves them too. `title` is for when no file shows they came from a stash, such as a
+ * file deleted on one side, which has no conflict markers.
+ */
+export async function looseConflicts(
+  git: GitRunner,
+  root: string,
+  files: readonly ConflictedFile[],
+  title = 'Conflicted files',
+): Promise<LooseConflicts> {
+  const run = (args: string[]) => git.run(args, { cwd: root }).then((output) => output.trim());
+  const branch = await run(['symbolic-ref', '--short', '-q', 'HEAD']).catch(() => '');
+  const head = branch || (await run(['rev-parse', '--short', 'HEAD']).catch(() => 'HEAD'));
+  const ours = {
+    name: head,
+    detail: branch ? `${branch}, your branch` : `${head}, the current commit`,
+  };
+  for (const file of files) {
+    const text = await readFile(join(root, file.path), 'utf8').catch(() => '');
+    if (STASH_MARKER.test(text)) {
+      return {
+        title: `Applying a stash to ${head}`,
+        ours,
+        theirs: { name: 'the stash', detail: 'the stash being applied' },
+      };
+    }
+  }
+  return {
+    title,
+    ours,
+    theirs: { name: 'the applied changes', detail: 'the changes being applied' },
+  };
+}
+
 /** The branch name in a merge message: "Merge branch 'feature/x' into main" → "feature/x". */
 export function mergedName(message: string): string | undefined {
   const firstLine = message.split('\n')[0] ?? '';

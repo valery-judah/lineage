@@ -62,6 +62,12 @@ import {
   StatusFileDecorations,
 } from './views/items';
 import { type LineHistoryNode, LineHistoryView } from './views/line-history-view';
+import {
+  OPEN_STASH_COMMAND,
+  OPEN_STASH_FILE_COMMAND,
+  type StashesNode,
+  StashesView,
+} from './views/stashes-view';
 import { storePaneSizesIn } from './webviews/pane-sizes';
 
 export async function activate(context: vscode.ExtensionContext): Promise<void> {
@@ -85,6 +91,9 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   const links = { git, gitApi, blame };
   const fileHistoryView = new FileHistoryView(revisions);
   const lineHistoryView = new LineHistoryView(revisions);
+  const stashesView = new StashesView(revisions);
+  const stashCommand = (id: string, run: (node: StashesNode) => Promise<void>) =>
+    registerCommand(id, (node) => run(node as StashesNode));
   const graphView = new GraphView(revisions);
   const fileHistoryChart = new FileHistoryChartView(revisions);
   const graphCommand = (id: string, run: (deps: typeof revisions, arg: unknown) => Promise<void>) =>
@@ -162,6 +171,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     changesView,
     fileHistoryView,
     lineHistoryView,
+    stashesView,
     vscode.window.registerFileDecorationProvider(new StatusFileDecorations()),
     registerCommand('lineage.commits.refresh', async () => commitsView.refresh()),
     // Commit tooltips show dates.
@@ -170,6 +180,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
       commitsView.refresh();
       fileHistoryView.refresh();
       lineHistoryView.refresh();
+      stashesView.refresh();
     }),
     registerCommand('lineage.commits.loadMore', async () => commitsView.loadMore()),
     registerCommand('lineage.changes.refresh', () => changesView.refresh()),
@@ -194,6 +205,14 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     registerCommand('lineage.lineHistory.openFile', (node) =>
       lineHistoryView.openFile(node as LineHistoryNode),
     ),
+    registerCommand('lineage.stashChanges', () => stashesView.stashChanges()),
+    registerCommand('lineage.stashes.refresh', async () => stashesView.refresh()),
+    stashCommand(OPEN_STASH_COMMAND, (node) => stashesView.open(node)),
+    stashCommand(OPEN_STASH_FILE_COMMAND, (node) => stashesView.openFile(node)),
+    stashCommand('lineage.stashes.apply', (node) => stashesView.apply(node, false)),
+    stashCommand('lineage.stashes.pop', (node) => stashesView.apply(node, true)),
+    stashCommand('lineage.stashes.drop', (node) => stashesView.drop(node)),
+    stashCommand('lineage.stashes.branch', (node) => stashesView.branch(node)),
     registerCommand(SHOW_COMMIT_DETAILS_COMMAND, async (arg) => {
       const ref = commitRefOf(arg);
       if (ref) await showCommitDetails(revisions, ref.root, ref.sha);

@@ -71,7 +71,7 @@ One package, with each part in its own folder and its own `tsconfig.json`. The e
 │   │   ├── git/              runs git, parses its output, repo state, file watchers, cache
 │   │   ├── blame/            line blame, hover, status bar, file blame, author CodeLens
 │   │   ├── revisions/        previous/next revision, compare with..., comparisons of branches
-│   │   ├── views/            sidebar views (changes, commits, file and line history) and the File History Chart
+│   │   ├── views/            sidebar views (changes, commits, stashes, file and line history) and the File History Chart
 │   │   ├── staging/          stage, unstage, and discard blocks and lines
 │   │   ├── graph/            commit graph view and its right-click commands
 │   │   ├── merge/            conflicts page, three-way merge, merge tool

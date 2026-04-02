@@ -2,7 +2,7 @@
 // tag, cherry-pick, revert, reset, compare) and on a branch or tag (switch, merge, rebase,
 // compare, delete). Operations that stop on conflicts offer the conflicts page.
 import * as vscode from 'vscode';
-import { GitError } from '../git/runner';
+import { gitErrorText } from '../git/runner';
 import { readConflictedFiles } from '../merge/conflict-state';
 import { showConflicts } from '../merge/merge-tool';
 import { showComparison } from '../revisions/compare-refs';
@@ -24,11 +24,6 @@ function contextOf(arg: unknown): GraphMenuContext {
 
 function short(sha: string): string {
   return sha.slice(0, 7);
-}
-
-function gitMessage(error: unknown): string {
-  if (error instanceof GitError) return error.stderr.trim() || error.message;
-  return error instanceof Error ? error.message : String(error);
 }
 
 /**
@@ -53,7 +48,7 @@ async function runChanging(
       );
       if (choice) await showConflicts(deps, root);
     } else {
-      void vscode.window.showErrorMessage(`Couldn't ${what}: ${gitMessage(error)}`);
+      void vscode.window.showErrorMessage(`Couldn't ${what}: ${gitErrorText(error)}`);
     }
     return false;
   }
@@ -71,7 +66,7 @@ async function currentBranch(deps: RevisionDeps, root: string): Promise<string |
   return name.trim() || undefined;
 }
 
-function validBranchName(deps: RevisionDeps, root: string) {
+export function validBranchName(deps: RevisionDeps, root: string) {
   return async (name: string): Promise<string | undefined> => {
     if (!name.trim()) return 'Enter a name.';
     try {
@@ -284,7 +279,7 @@ export async function deleteRef(deps: RevisionDeps, arg: unknown): Promise<void>
   try {
     await deps.git.run(['branch', '-d', ref], { cwd: root });
   } catch (error) {
-    const message = gitMessage(error);
+    const message = gitErrorText(error);
     if (!/not fully merged/.test(message)) {
       void vscode.window.showErrorMessage(`Couldn't delete ${ref}: ${message}`);
       return;

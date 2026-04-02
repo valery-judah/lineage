@@ -265,6 +265,53 @@
         "icon": "$(go-to-file)"
       },
       {
+        "command": "lineage.stashChanges",
+        "title": "Stash Changes…",
+        "category": "Lineage",
+        "icon": "$(git-stash)"
+      },
+      {
+        "command": "lineage.stashes.refresh",
+        "title": "Refresh",
+        "category": "Lineage",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "lineage.stashes.open",
+        "title": "Show Stash",
+        "category": "Lineage",
+        "icon": "$(info)"
+      },
+      {
+        "command": "lineage.stashes.openFile",
+        "title": "Open Changes",
+        "category": "Lineage"
+      },
+      {
+        "command": "lineage.stashes.apply",
+        "title": "Apply Stash",
+        "category": "Lineage",
+        "icon": "$(git-stash-apply)"
+      },
+      {
+        "command": "lineage.stashes.pop",
+        "title": "Pop Stash",
+        "category": "Lineage",
+        "icon": "$(git-stash-pop)"
+      },
+      {
+        "command": "lineage.stashes.branch",
+        "title": "Create Branch from Stash…",
+        "category": "Lineage",
+        "icon": "$(git-branch)"
+      },
+      {
+        "command": "lineage.stashes.drop",
+        "title": "Drop Stash…",
+        "category": "Lineage",
+        "icon": "$(trash)"
+      },
+      {
         "command": "lineage.openFileOnRemote",
         "title": "Open File on Remote",
         "category": "Lineage",
@@ -516,6 +563,38 @@
           "when": "false"
         },
         {
+          "command": "lineage.stashChanges",
+          "when": "config.lineage.views.stashes.enabled"
+        },
+        {
+          "command": "lineage.stashes.refresh",
+          "when": "false"
+        },
+        {
+          "command": "lineage.stashes.open",
+          "when": "false"
+        },
+        {
+          "command": "lineage.stashes.openFile",
+          "when": "false"
+        },
+        {
+          "command": "lineage.stashes.apply",
+          "when": "false"
+        },
+        {
+          "command": "lineage.stashes.pop",
+          "when": "false"
+        },
+        {
+          "command": "lineage.stashes.branch",
+          "when": "false"
+        },
+        {
+          "command": "lineage.stashes.drop",
+          "when": "false"
+        },
+        {
           "command": "lineage.openFileOnRemote",
           "when": "config.lineage.remotes.enabled && (resourceScheme == file || resourceScheme == lineage-rev)"
         },
@@ -716,13 +795,23 @@
           "group": "navigation@1"
         },
         {
+          "command": "lineage.stashChanges",
+          "when": "view == lineage.stashes",
+          "group": "navigation@1"
+        },
+        {
+          "command": "lineage.stashes.refresh",
+          "when": "view == lineage.stashes",
+          "group": "navigation@2"
+        },
+        {
           "command": "lineage.openRepositoryOnRemote",
           "when": "config.lineage.remotes.enabled && (view == lineage.commits)",
           "group": "navigation@1"
         },
         {
           "command": "lineage.chooseFeatures",
-          "when": "view == lineage.changes || view == lineage.commits || view == lineage.fileHistory || view == lineage.lineHistory",
+          "when": "view == lineage.changes || view == lineage.commits || view == lineage.stashes || view == lineage.fileHistory || view == lineage.lineHistory",
           "group": "9_settings@1"
         },
         {
@@ -861,6 +950,41 @@
           "command": "lineage.copyCommitLink",
           "when": "config.lineage.remotes.enabled && (view == lineage.lineHistory && viewItem == lineRevision)",
           "group": "3_remote@2"
+        },
+        {
+          "command": "lineage.stashes.apply",
+          "when": "view == lineage.stashes && viewItem == stash",
+          "group": "inline@1"
+        },
+        {
+          "command": "lineage.stashes.pop",
+          "when": "view == lineage.stashes && viewItem == stash",
+          "group": "inline@2"
+        },
+        {
+          "command": "lineage.stashes.open",
+          "when": "view == lineage.stashes && viewItem == stash",
+          "group": "1_open@1"
+        },
+        {
+          "command": "lineage.stashes.apply",
+          "when": "view == lineage.stashes && viewItem == stash",
+          "group": "2_apply@1"
+        },
+        {
+          "command": "lineage.stashes.pop",
+          "when": "view == lineage.stashes && viewItem == stash",
+          "group": "2_apply@2"
+        },
+        {
+          "command": "lineage.stashes.branch",
+          "when": "view == lineage.stashes && viewItem == stash",
+          "group": "2_apply@3"
+        },
+        {
+          "command": "lineage.stashes.drop",
+          "when": "view == lineage.stashes && viewItem == stash",
+          "group": "3_drop@1"
         }
       ],
       "editor/context": [
@@ -1133,6 +1257,11 @@
           "default": true,
           "markdownDescription": "Show the **Commits** view in the Lineage sidebar."
         },
+        "lineage.views.stashes.enabled": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "Show the **Stashes** view in the Lineage sidebar: the repository's stashes, to see, apply, pop, and drop them."
+        },
         "lineage.views.fileHistory.enabled": {
           "type": "boolean",
           "default": true,
@@ -1394,6 +1523,12 @@
           "id": "lineage.commits",
           "name": "Commits",
           "when": "config.lineage.views.commits.enabled"
+        },
+        {
+          "id": "lineage.stashes",
+          "name": "Stashes",
+          "when": "config.lineage.views.stashes.enabled",
+          "visibility": "collapsed"
         },
         {
           "id": "lineage.fileHistory",
