@@ -21,6 +21,7 @@ pnpm run build
 | `pnpm run test:integration`                           | Tests inside VS Code. The first run downloads VS Code.                 |
 | `pnpm run grammars`                                   | Copy the tree-sitter grammars from their npm packages into `grammars/` |
 | `pnpm run package`                                    | Build a production `.vsix` (see [publishing](docs/publishing.md))      |
+| `docker build --output type=local,dest=. .`           | Run every check and build the `.vsix` in Docker, the way CI does       |
 | `pnpm run test-repos`                                 | Rebuild the test Git repos in `test/repos/` (see below)                |
 | `pnpm run diff -- <old> <new>`                        | Run the diff engine on two files and print the changes                 |
 | `pnpm run preview`                                    | Show the webviews in a browser at http://localhost:5180 (see below)    |
@@ -51,6 +52,18 @@ Commands that change a test repo (merges, rebases, staging) leave it changed. Ru
 - The conflicts page and the merge tool show the conflicts of the `merge-conflict` and `rebase-conflict` test repos; they don't change the repos. Add `&apply=false` to a merge tool address to open it without applying the non-conflicting changes. The commit graph shows the `graph` and `history` test repos.
 - Add `&staging=unstaged` or `&staging=staged` to a viewer address to show the staging buttons; the messages they send appear in the browser console. Add `&list` to show the case as one file of a list of all cases, to try ↑ File, ↓ File, and F7 past the last change.
 - Toolbar settings are kept in the browser's local storage.
+
+## Continuous integration
+
+The **CI** workflow (`.github/workflows/ci.yml`) runs on every push to `main` and on every pull request. It runs the Docker build from the `Dockerfile`: lint, type check, unit tests, the integration tests in VS Code, and the package. The `.vsix` it builds is kept with the run, under **Artifacts**.
+
+To reproduce a CI failure on your computer, run the same build. It needs only Docker:
+
+```bash
+docker build --target checks .
+```
+
+Pushing a version tag runs the **Release** workflow (see [publishing](docs/publishing.md#each-release)).
 
 ## Project layout
 

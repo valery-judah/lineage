@@ -1,0 +1,11 @@
+# Kept out of the Docker build: installed and built files, local test data, and editor files.
+.git
+node_modules
+dist
+out
+.vscode-test
+test/repos
+*.vsix
+agent-docs
+.DS_Store
+*.swp

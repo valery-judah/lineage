@@ -26,6 +26,7 @@ Lineage is a VS Code extension for Git blame, history, a commit graph, a merge t
 - Webview change: also check it in the preview (`pnpm run preview`, port 5180) and in a VS Code window started with `code --new-window --disable-extensions --extensionDevelopmentPath=<this folder> <test repo>`. Webview code loads when a panel opens, so restart that window after rebuilding.
 - Docs-only change: check the links you changed.
 - Packaging change: `pnpm run package`, then `npx vsce ls --no-dependencies` to see what goes into the `.vsix`.
+- Dockerfile or workflow change: `docker build --output type=local,dest=<folder> .`, which runs the same build as CI.
 
 ## Test repos
 

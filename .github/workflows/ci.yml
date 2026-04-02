@@ -1,0 +1,44 @@
+name: CI
+
+# Runs the Docker build (see Dockerfile): every check, then the .vsix, which the run keeps as an
+# artifact named "vsix". The Release workflow runs this workflow too.
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Check and package
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Check and package
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          outputs: type=local,dest=package
+          # Keeps the image layers between runs, so the system packages and the npm packages are
+          # only installed again when the Dockerfile or the lockfile changes.
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Upload the package
+        uses: actions/upload-artifact@v7
+        with:
+          name: vsix
+          path: package/*.vsix
+          if-no-files-found: error

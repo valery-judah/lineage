@@ -1,0 +1,76 @@
+name: Release
+
+# Pushing a version tag, such as v0.2.0, runs CI and publishes a GitHub release with the .vsix it
+# built. The tag has to match "version" in package.json, and CHANGELOG.md needs a section for that
+# version: the release notes come from it (see scripts/release-notes.mjs).
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: read
+
+jobs:
+  version:
+    name: Check the version
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Compare the tag with package.json and the changelog
+        id: version
+        run: |
+          version=$(node -p "require('./package.json').version")
+          if [ "$GITHUB_REF_NAME" != "v$version" ]; then
+            echo "::error::The tag $GITHUB_REF_NAME doesn't match version $version in package.json."
+            exit 1
+          fi
+          node scripts/release-notes.mjs "$version" > /dev/null
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+  ci:
+    name: CI
+    needs: version
+    uses: ./.github/workflows/ci.yml
+
+  release:
+    name: Publish the GitHub release
+    needs: [version, ci]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+      GH_TOKEN: ${{ github.token }}
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Download the package
+        uses: actions/download-artifact@v8
+        with:
+          name: vsix
+          path: package
+
+      - name: Publish the release
+        run: |
+          if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
+            # The release was made by hand: replace its .vsix and keep its notes.
+            gh release upload "$GITHUB_REF_NAME" package/*.vsix --clobber
+            exit 0
+          fi
+          node scripts/release-notes.mjs "$VERSION" > "$RUNNER_TEMP/notes.md"
+          flags=()
+          # "preview": true in package.json marks the release as a prerelease.
+          if [ "$(node -p "require('./package.json').preview === true")" = true ]; then
+            flags+=(--prerelease)
+          fi
+          gh release create "$GITHUB_REF_NAME" package/*.vsix --verify-tag \
+            --title "Lineage $VERSION" --notes-file "$RUNNER_TEMP/notes.md" "${flags[@]}"
