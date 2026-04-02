@@ -1228,6 +1228,56 @@
           "default": true,
           "markdownDescription": "The Commit Graph view in the panel: every branch's commits with the lines between them, filters, and the selected commit's files."
         },
+        "lineage.graph.showBranchesPanel": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "Show the branches and tags panel on the left of the Commit Graph. Also in the graph's View menu (the eye button)."
+        },
+        "lineage.graph.showCommitDetails": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "Show the selected commit's changed files and message on the right of the Commit Graph. Also in the graph's View menu."
+        },
+        "lineage.graph.showTagNames": {
+          "type": "boolean",
+          "default": false,
+          "markdownDescription": "Show tag names next to commit messages in the Commit Graph. When off, a tag shows only its icon, with its name in the tooltip."
+        },
+        "lineage.graph.referencesOnLeft": {
+          "type": "boolean",
+          "default": false,
+          "markdownDescription": "In the Commit Graph, show branch and tag labels before the commit message. When off, they come after it."
+        },
+        "lineage.graph.showAuthorColumn": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "Show the Author column in the Commit Graph."
+        },
+        "lineage.graph.showDateColumn": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "Show the Date column in the Commit Graph. `#lineage.dates.format#` and `#lineage.dates.source#` set the date it shows."
+        },
+        "lineage.graph.showHashColumn": {
+          "type": "boolean",
+          "default": false,
+          "markdownDescription": "Show the Hash column (the first 8 characters of the SHA) in the Commit Graph."
+        },
+        "lineage.graph.highlightMyCommits": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "In the Commit Graph, show your commits (by your Git `user.email`) in bold."
+        },
+        "lineage.graph.dimMergeCommits": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "In the Commit Graph, dim merge commits."
+        },
+        "lineage.graph.highlightCurrentBranch": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "In the Commit Graph, give the current branch's commits a background."
+        },
         "lineage.fileHistoryChart.enabled": {
           "type": "boolean",
           "default": true,

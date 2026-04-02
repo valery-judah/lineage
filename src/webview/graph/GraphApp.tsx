@@ -4,6 +4,7 @@ import type {
   GraphFilters,
   GraphRef,
   GraphViewData,
+  GraphViewSettings,
 } from '../../protocol/messages';
 import { type GraphPanel, graphPanelWidth } from '../../protocol/pane-sizes';
 import { MenuCheck, MenuTitle, PopupMenu } from '../shared/PopupMenu';
@@ -14,7 +15,7 @@ import { BranchesPanel } from './BranchesPanel';
 import { GraphDetails } from './GraphDetails';
 import { CommitRow, LANE_WIDTH, laneColor, ROW_HEIGHT } from './GraphRow';
 import { layoutLanes } from './lanes';
-import { type GraphOptions, loadOptions, saveOptions } from './options';
+import { useGraphSettings } from './settings';
 
 /** Rows drawn above and below the visible ones, so fast scrolling doesn't show gaps. */
 const OVERSCAN = 20;
@@ -36,7 +37,7 @@ export function GraphApp() {
   const [data, setData] = useState<GraphViewData>();
   const [details, setDetails] = useState<GraphCommitDetails>();
   const [selected, setSelected] = useState<string>();
-  const [options, setOptionsState] = useState<GraphOptions>(loadOptions);
+  const [settings, changeSettings] = useGraphSettings();
   const [text, setText] = useState('');
   const [path, setPath] = useState('');
   const [scrollTop, setScrollTop] = useState(0);
@@ -45,13 +46,6 @@ export function GraphApp() {
   const loadingMore = useRef(false);
   const pendingScroll = useRef<string | undefined>(undefined);
   usePaneSizes();
-
-  const setOptions = (change: (options: GraphOptions) => GraphOptions) =>
-    setOptionsState((previous) => {
-      const next = change(previous);
-      saveOptions(next);
-      return next;
-    });
 
   useEffect(() => {
     const stop = onMessage((message) => {
@@ -205,15 +199,15 @@ export function GraphApp() {
   // The message keeps 160px; the other columns give way first when the view is narrow.
   const columns = [
     'minmax(160px, 1fr)',
-    options.columns.author && 'minmax(0, 130px)',
-    options.columns.date && 'minmax(0, 165px)',
-    options.columns.hash && 'minmax(0, 72px)',
+    settings.showAuthorColumn && 'minmax(0, 130px)',
+    settings.showDateColumn && 'minmax(0, 165px)',
+    settings.showHashColumn && 'minmax(0, 72px)',
   ].filter(Boolean);
   // The named lines place the lines to drag (see styles.css).
   const layout = [
-    options.showBranches && 'var(--graph-branches-column)',
+    settings.showBranchesPanel && 'var(--graph-branches-column)',
     '[commits] minmax(0, 1fr)',
-    options.showDetails && '[details] var(--graph-details-column)',
+    settings.showCommitDetails && '[details] var(--graph-details-column)',
   ].filter(Boolean);
   const refNames = (kind: GraphRef['kind']) =>
     data.refs.filter((ref) => ref.kind === kind).map((ref) => ref.name);
@@ -228,7 +222,7 @@ export function GraphApp() {
         } as React.CSSProperties
       }
     >
-      {options.showBranches && (
+      {settings.showBranchesPanel && (
         <BranchesPanel
           refs={data.refs}
           root={data.root}
@@ -236,7 +230,7 @@ export function GraphApp() {
           onSelect={(ref) => changeFilters({ ref })}
         />
       )}
-      {options.showBranches && (
+      {settings.showBranchesPanel && (
         <Sash
           className="graph-branches-sash"
           size="graphBranchesWidth"
@@ -244,7 +238,7 @@ export function GraphApp() {
           measure={(x, sash) => panelWidth(sash, 'graphBranchesWidth', x)}
         />
       )}
-      {options.showDetails && (
+      {settings.showCommitDetails && (
         <Sash
           className="graph-details-sash"
           size="graphDetailsWidth"
@@ -341,7 +335,7 @@ export function GraphApp() {
             title="Reload the commits"
             onClick={() => postMessage({ type: 'graphRefresh' })}
           />
-          <ViewMenu options={options} onChange={setOptions} />
+          <ViewMenu settings={settings} onChange={changeSettings} />
         </header>
         {data.error ? (
           <p className="status">Couldn’t read the commits: {data.error}</p>
@@ -373,7 +367,7 @@ export function GraphApp() {
                     head={commit.sha === data.head}
                     inHead={inHead.has(commit.sha)}
                     mine={Boolean(userEmail) && commit.authorEmail.toLowerCase() === userEmail}
-                    options={options}
+                    settings={settings}
                     onSelect={select}
                     onOpen={(sha) => postMessage({ type: 'graphOpenCommit', sha })}
                   />
@@ -388,7 +382,7 @@ export function GraphApp() {
           </p>
         )}
       </section>
-      {options.showDetails && (
+      {settings.showCommitDetails && (
         <GraphDetails
           details={details?.sha === selected ? details : undefined}
           refs={(selected && refsBySha.get(selected)) || []}
@@ -417,56 +411,35 @@ function panelWidth(sash: HTMLElement, panel: GraphPanel, x: number): number {
 }
 
 function ViewMenu({
-  options,
+  settings,
   onChange,
 }: {
-  options: GraphOptions;
-  onChange(change: (options: GraphOptions) => GraphOptions): void;
+  settings: GraphViewSettings;
+  onChange(changes: Partial<GraphViewSettings>): void;
 }) {
-  const item = (
-    label: string,
-    checked: boolean,
-    toggle: (options: GraphOptions) => GraphOptions,
-  ) => <MenuCheck label={label} checked={checked} onChange={() => onChange(toggle)} />;
+  const item = (label: string, key: keyof GraphViewSettings) => (
+    <MenuCheck
+      label={label}
+      title={`Setting: lineage.graph.${key}`}
+      checked={settings[key]}
+      onChange={(checked) => onChange({ [key]: checked })}
+    />
+  );
   return (
     <PopupMenu label={<Icon name="eye" />} title="View options" className="tool-button">
       <MenuTitle>Show</MenuTitle>
-      {item('Branches Panel', options.showBranches, (o) => ({
-        ...o,
-        showBranches: !o.showBranches,
-      }))}
-      {item('Commit Details', options.showDetails, (o) => ({ ...o, showDetails: !o.showDetails }))}
-      {item('Tag Names', options.tagNames, (o) => ({ ...o, tagNames: !o.tagNames }))}
-      {item('References on the Left', options.refsOnLeft, (o) => ({
-        ...o,
-        refsOnLeft: !o.refsOnLeft,
-      }))}
+      {item('Branches Panel', 'showBranchesPanel')}
+      {item('Commit Details', 'showCommitDetails')}
+      {item('Tag Names', 'showTagNames')}
+      {item('References on the Left', 'referencesOnLeft')}
       <MenuTitle>Columns</MenuTitle>
-      {item('Author', options.columns.author, (o) => ({
-        ...o,
-        columns: { ...o.columns, author: !o.columns.author },
-      }))}
-      {item('Date', options.columns.date, (o) => ({
-        ...o,
-        columns: { ...o.columns, date: !o.columns.date },
-      }))}
-      {item('Hash', options.columns.hash, (o) => ({
-        ...o,
-        columns: { ...o.columns, hash: !o.columns.hash },
-      }))}
+      {item('Author', 'showAuthorColumn')}
+      {item('Date', 'showDateColumn')}
+      {item('Hash', 'showHashColumn')}
       <MenuTitle>Highlight</MenuTitle>
-      {item('My Commits', options.highlight.mine, (o) => ({
-        ...o,
-        highlight: { ...o.highlight, mine: !o.highlight.mine },
-      }))}
-      {item('Merge Commits (dimmed)', options.highlight.merges, (o) => ({
-        ...o,
-        highlight: { ...o.highlight, merges: !o.highlight.merges },
-      }))}
-      {item('Current Branch', options.highlight.currentBranch, (o) => ({
-        ...o,
-        highlight: { ...o.highlight, currentBranch: !o.highlight.currentBranch },
-      }))}
+      {item('My Commits', 'highlightMyCommits')}
+      {item('Merge Commits (dimmed)', 'dimMergeCommits')}
+      {item('Current Branch', 'highlightCurrentBranch')}
     </PopupMenu>
   );
 }
