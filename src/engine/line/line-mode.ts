@@ -121,6 +121,9 @@ export function lineModeChanges(
           ...(edit.after && {
             after: { start: mapAfter(edit.after.start), end: mapAfter(edit.after.end) },
           }),
+          ...(edit.anchor !== undefined && {
+            anchor: edit.kind === 'added' ? mapBefore(edit.anchor) : mapAfter(edit.anchor),
+          }),
         });
       }
     }

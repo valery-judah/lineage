@@ -1,7 +1,7 @@
 // Turns the engine's result into what each CodeMirror pane needs: positions, spacer lines, and
 // the changes on that side.
 import { Text } from '@codemirror/state';
-import type { Change, DiffViewData, TextRange } from '../../protocol/messages';
+import type { Change, ChangeKind, DiffViewData, TextRange } from '../../protocol/messages';
 
 export type Side = 'before' | 'after';
 
@@ -24,12 +24,25 @@ export interface PaneChange {
   range: PaneRange;
   /** The same change on the other side (for updates and moves). */
   partner?: PaneRange;
+  /** The words that differ inside an update, on this side (see `Change.parts`). */
+  parts?: { kind: ChangeKind; range: PaneRange }[];
+}
+
+/**
+ * A place on one side where code was added or removed on the other side (see `Change.anchor`):
+ * on the before side, code the after side added; on the after side, code it removed.
+ */
+export interface Bar {
+  at: number;
+  kind: 'added' | 'removed';
 }
 
 export interface PaneLayout {
   doc: Text;
   spacers: Spacer[];
   changes: PaneChange[];
+  /** Where code added or removed on the other side would be, for a thin bar inside changed lines. */
+  bars: Bar[];
   /**
    * Lines (1-based) with no change of their own, shown next to a line where something was only
    * added or only removed. They get the same background, so the pair reads as one modified line.
@@ -58,14 +71,30 @@ export function layoutPanes(data: DiffViewData): Record<Side, PaneLayout> {
       const range = change[side];
       if (!range) return [];
       const partner = change[other];
+      const parts = change.parts?.flatMap((part) => {
+        const partRange = part[side];
+        return partRange ? [{ kind: part.kind, range: toRange(side, partRange) }] : [];
+      });
       return [
         {
           change,
           range: toRange(side, range),
           ...(partner && { partner: toRange(other, partner) }),
+          ...(parts && { parts }),
         },
       ];
     });
+  };
+
+  /** Code added on the after side shows as a bar on the before side, and removed code the other way. */
+  const barsOn = (side: Side): Bar[] => {
+    const kind = side === 'before' ? 'added' : 'removed';
+    return data.result.changes
+      .flatMap((change) => [change, ...(change.parts ?? [])])
+      .filter((change) => change.kind === kind && !change.formatting)
+      .flatMap((change) =>
+        change.anchor === undefined ? [] : [{ at: toPos[side](change.anchor), kind }],
+      );
   };
 
   const modifiedLines: Record<Side, Set<number>> = { before: new Set(), after: new Set() };
@@ -95,12 +124,14 @@ export function layoutPanes(data: DiffViewData): Record<Side, PaneLayout> {
       doc: docs.before,
       spacers: spacers.before,
       changes: changesOn('before'),
+      bars: barsOn('before'),
       modifiedLines: [...modifiedLines.before],
     },
     after: {
       doc: docs.after,
       spacers: spacers.after,
       changes: changesOn('after'),
+      bars: barsOn('after'),
       modifiedLines: [...modifiedLines.after],
     },
   };

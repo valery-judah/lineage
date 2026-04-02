@@ -14,9 +14,13 @@ export function formatDiff(
 
   const beforePositions = new Positions(before);
   const afterPositions = new Positions(after);
-  const lines = result.changes.map((change) =>
+  const lines = result.changes.flatMap((change) => [
     formatChange(change, before, after, beforePositions, afterPositions),
-  );
+    // The words that differ inside an update, indented under it.
+    ...(change.parts ?? []).map(
+      (part) => `  ${formatChange(part, before, after, beforePositions, afterPositions)}`,
+    ),
+  ]);
   return `${header.join(', ')}\n${lines.join('\n')}${lines.length ? '\n' : ''}`;
 }
 

@@ -7,6 +7,7 @@ import {
   diffBlocks,
   endingChanges,
   foldSpan,
+  highlightPieces,
   hunkActionLines,
   hunksOf,
   inlineDoc,
@@ -26,6 +27,52 @@ import {
 const set = (...lines: number[]) => new Set(lines);
 const pairs = (count: number, offset = 0): [number, number][] =>
   Array.from({ length: count }, (_, i) => [i, i + offset]);
+
+describe('highlightPieces', () => {
+  /** Each piece as its text, then "[whole line]" or "[to edge]" when it has that. */
+  const pieces = (doc: Text, from: number, to: number, wholeLines = false) =>
+    highlightPieces(doc, from, to, wholeLines).map((p) =>
+      p.wholeLine
+        ? `${doc.sliceString(p.from, p.to)} [whole line]`
+        : `${doc.sliceString(p.from, p.to)}${p.toEdge ? ' [to edge]' : ''}`,
+    );
+  // A docstring: `    s = """A` (0-12), an empty line (13), `    B."""` (14-23).
+  const docstring = Text.of(['    s = """A', '', '    B."""']);
+
+  it('colors words inside a line', () => {
+    expect(pieces(docstring, 11, 12)).toEqual(['A']);
+  });
+
+  it('reaches the right edge where the range goes past a line, and colors lines inside it whole', () => {
+    // From "A" to "B.": the empty line is inside the range.
+    expect(pieces(docstring, 11, 20)).toEqual(['A [to edge]', ' [whole line]', '    B.']);
+  });
+
+  it('colors whole lines edge to edge when asked, indentation aside', () => {
+    const lines = Text.of(['a', '    added', 'b']);
+    expect(pieces(lines, 6, 11, true)).toEqual(['added [whole line]']);
+    // Not whole lines: `"""` follows "B.".
+    expect(pieces(docstring, 18, 20, true)).toEqual(['B.']);
+  });
+});
+
+describe('layoutPanes bars', () => {
+  it('puts a bar where code added or removed on the other side would be', () => {
+    const before = 'a = f(x)\n';
+    const after = 'a = f(x, y)\n';
+    const data = {
+      before: { text: before },
+      after: { text: after },
+      result: {
+        changes: [{ kind: 'added', after: { start: 7, end: 10 }, anchor: 7 }],
+        alignment: [[0, 0]],
+      },
+    } as unknown as DiffViewData;
+    const layouts = layoutPanes(data);
+    expect(layouts.before.bars).toEqual([{ at: 7, kind: 'added' }]);
+    expect(layouts.after.bars).toEqual([]);
+  });
+});
 
 describe('lineTerminators', () => {
   it('lists each line ending, with "" for the last line', () => {

@@ -3,6 +3,7 @@
 import { monotoneLinePairs } from '../align';
 import type { Change, TextRange } from '../api';
 import type { LanguageConfig } from '../languages/config';
+import { diffTokens } from '../line/tokens';
 import { type CompareKey, endsLine } from '../options';
 import type { SyntaxNode, SyntaxTree } from '../parse/syntax-tree';
 import { lineIndexer } from '../text';
@@ -131,10 +132,105 @@ export function extractChanges(
   }
 
   const merged = coalesce(changes, before.text, after.text);
+  const final = sortChanges(coalesce(pairReplacements(merged, mapping), before.text, after.text));
   return {
-    changes: sortChanges(coalesce(pairReplacements(merged, mapping), before.text, after.text)),
+    changes: addDetails(final, mapping, key),
     alignment: alignLines(mapping, moved),
   };
+}
+
+/**
+ * Adds the words that differ inside each update (see Change.parts), and the place on the other
+ * side of each added or removed piece of code (see Change.anchor).
+ */
+function addDetails(changes: Change[], mapping: Mapping, key: CompareKey): Change[] {
+  const { before, after } = mapping;
+  const leaves = {
+    before: before.nodes.filter((n) => n.children.length === 0),
+    after: after.nodes.filter((n) => n.children.length === 0),
+  };
+  /** The place in the other text of a range on one side: just after its closest matched token. */
+  const otherPlace = (range: TextRange, side: 'before' | 'after'): number | undefined => {
+    const partnerOf = (node: SyntaxNode) =>
+      side === 'before' ? mapping.afterOf(node) : mapping.beforeOf(node);
+    const { previous, next } = neighbours(range, leaves[side], (n) => partnerOf(n) !== undefined);
+    if (previous) return (partnerOf(previous) as SyntaxNode).end;
+    if (next) return (partnerOf(next) as SyntaxNode).start;
+    return undefined;
+  };
+  return changes.map((change) => {
+    if (change.kind === 'updated' && !change.formatting && change.before && change.after) {
+      const parts = wordParts(change.before, change.after, before.text, after.text, key);
+      return parts ? { ...change, parts } : change;
+    }
+    const range = change.kind === 'added' ? change.after : change.before;
+    if ((change.kind === 'added' || change.kind === 'removed') && range) {
+      const anchor = otherPlace(range, change.kind === 'added' ? 'after' : 'before');
+      return anchor === undefined ? change : { ...change, anchor };
+    }
+    return change;
+  });
+}
+
+/**
+ * The words that differ between two ranges, as changes in whole-text offsets. Undefined when
+ * the ranges have no words in common, so the whole update is what changed.
+ */
+function wordParts(
+  beforeRange: TextRange,
+  afterRange: TextRange,
+  beforeText: string,
+  afterText: string,
+  key: CompareKey,
+): Change[] | undefined {
+  const edits = diffTokens(
+    beforeText.slice(beforeRange.start, beforeRange.end),
+    afterText.slice(afterRange.start, afterRange.end),
+    key,
+  );
+  const [only] = edits;
+  const whole =
+    edits.length === 1 &&
+    only?.kind === 'updated' &&
+    only.before?.start === 0 &&
+    only.before.end === beforeRange.end - beforeRange.start &&
+    only.after?.start === 0 &&
+    only.after.end === afterRange.end - afterRange.start;
+  if (edits.length === 0 || whole) return undefined;
+  const shift = (range: TextRange | undefined, by: number) =>
+    range && { start: range.start + by, end: range.end + by };
+  return edits.map((edit) => {
+    const part: Change = { kind: edit.kind };
+    const partBefore = shift(edit.before, beforeRange.start);
+    const partAfter = shift(edit.after, afterRange.start);
+    if (partBefore) part.before = partBefore;
+    if (partAfter) part.after = partAfter;
+    if (edit.anchor !== undefined) {
+      part.anchor = edit.anchor + (edit.kind === 'added' ? beforeRange.start : afterRange.start);
+    }
+    return part;
+  });
+}
+
+/** The closest tokens before and after a range that pass `isMatched`. */
+function neighbours(
+  range: TextRange,
+  leaves: SyntaxNode[],
+  isMatched: (n: SyntaxNode) => boolean,
+): { previous: SyntaxNode | undefined; next: SyntaxNode | undefined } {
+  let first = 0;
+  let hi = leaves.length;
+  while (first < hi) {
+    const mid = (first + hi) >> 1;
+    if ((leaves[mid] as SyntaxNode).start < range.start) first = mid + 1;
+    else hi = mid;
+  }
+  let next = first;
+  while (next < leaves.length && (leaves[next] as SyntaxNode).end <= range.end) next++;
+  while (next < leaves.length && !isMatched(leaves[next] as SyntaxNode)) next++;
+  let previous = first - 1;
+  while (previous >= 0 && !isMatched(leaves[previous] as SyntaxNode)) previous--;
+  return { previous: leaves[previous], next: leaves[next] };
 }
 
 /**
@@ -174,27 +270,6 @@ function alignLines(mapping: Mapping, moved: SyntaxNode[]): [number, number][] {
 function pairReplacements(changes: Change[], mapping: Mapping): Change[] {
   const leaves1 = mapping.before.nodes.filter((n) => n.children.length === 0);
   const leaves2 = mapping.after.nodes.filter((n) => n.children.length === 0);
-
-  /** The closest matched tokens before and after a range. */
-  const neighbours = (
-    range: TextRange,
-    leaves: SyntaxNode[],
-    isMatched: (n: SyntaxNode) => boolean,
-  ) => {
-    let first = 0;
-    let hi = leaves.length;
-    while (first < hi) {
-      const mid = (first + hi) >> 1;
-      if ((leaves[mid] as SyntaxNode).start < range.start) first = mid + 1;
-      else hi = mid;
-    }
-    let next = first;
-    while (next < leaves.length && (leaves[next] as SyntaxNode).end <= range.end) next++;
-    while (next < leaves.length && !isMatched(leaves[next] as SyntaxNode)) next++;
-    let previous = first - 1;
-    while (previous >= 0 && !isMatched(leaves[previous] as SyntaxNode)) previous--;
-    return { previous: leaves[previous], next: leaves[next] };
-  };
 
   const addedByKey = new Map<string, Change | null>();
   for (const change of changes) {

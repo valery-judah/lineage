@@ -25,12 +25,17 @@ const MAX_GAP_PAIRS = 1_000_000;
 
 /**
  * Inside each gap between aligned pairs, also pairs lines with the same text (ignoring
- * indentation), such as blank lines, so they sit next to each other.
+ * indentation), such as blank lines, so they sit next to each other. Lines in `changed` (0-based)
+ * are part of a change, such as a blank line inside an edited docstring, and stay unpaired.
  */
 export function fillAlignmentGaps(
   alignment: readonly [number, number][],
   beforeLines: readonly string[],
   afterLines: readonly string[],
+  changed: { before: ReadonlySet<number>; after: ReadonlySet<number> } = {
+    before: new Set(),
+    after: new Set(),
+  },
 ): [number, number][] {
   const result: [number, number][] = [];
   let previous: [number, number] = [-1, -1];
@@ -42,7 +47,10 @@ export function fillAlignmentGaps(
       gapAfter.length > 0 &&
       gapBefore.length * gapAfter.length <= MAX_GAP_PAIRS
     ) {
-      const same = (b: number, a: number) => beforeLines[b]?.trim() === afterLines[a]?.trim();
+      const same = (b: number, a: number) =>
+        !changed.before.has(b) &&
+        !changed.after.has(a) &&
+        beforeLines[b]?.trim() === afterLines[a]?.trim();
       result.push(...lcs(gapBefore, gapAfter, same));
     }
     if (pair[0] < beforeLines.length) result.push(pair);

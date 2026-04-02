@@ -371,33 +371,85 @@ body {
 
 /* Changes */
 
-.cm-diff-added {
+/* Changed words. The edge fill and the bar (see EdgeWidget and BarWidget) use the same colors. */
+.cm-diff-added,
+.cm-diff-edge-added {
   background: var(--diff-added-text);
 }
 
-.cm-diff-removed {
+.cm-diff-removed,
+.cm-diff-edge-removed {
   background: var(--diff-removed-text);
 }
 
-.cm-diff-changed {
+.cm-diff-changed,
+.cm-diff-edge-changed {
   background: var(--diff-changed-text);
 }
 
+/* Line colors are background colors, so a whole changed line can lay its color on top. */
 .cm-diff-line-added {
-  background: var(--diff-added-line);
+  background-color: var(--diff-added-line);
 }
 
 .cm-diff-line-removed {
-  background: var(--diff-removed-line);
+  background-color: var(--diff-removed-line);
 }
 
 .cm-diff-line-changed {
-  background: var(--diff-changed-line);
+  background-color: var(--diff-changed-line);
 }
 
 .cm-diff-line-moved {
-  background: color-mix(in srgb, var(--diff-moved) 12%, transparent);
+  background-color: color-mix(in srgb, var(--diff-moved) 12%, transparent);
   box-shadow: inset 3px 0 0 var(--diff-moved);
+}
+
+.cm-diff-whole-added {
+  background-image: linear-gradient(var(--diff-added-text), var(--diff-added-text));
+}
+
+.cm-diff-whole-removed {
+  background-image: linear-gradient(var(--diff-removed-text), var(--diff-removed-text));
+}
+
+.cm-diff-whole-changed {
+  background-image: linear-gradient(var(--diff-changed-text), var(--diff-changed-text));
+}
+
+/*
+ * A line with an edge fill or a bar: both are positioned against the line. Clipping keeps the
+ * fill inside the pane's width, so it doesn't widen the scroll area.
+ */
+.cm-diff-anchor-line {
+  position: relative;
+  overflow: clip;
+}
+
+/* From the end of the line's text to the right edge. */
+.cm-diff-edge {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 100vw;
+  pointer-events: none;
+}
+
+/* Where code added or removed on the other side would be, as in PyCharm. */
+.cm-diff-bar {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  margin-left: -1px;
+}
+
+.cm-diff-bar-added {
+  background: color-mix(in srgb, var(--diff-added-color) 70%, transparent);
+}
+
+.cm-diff-bar-removed {
+  background: var(--diff-removed-color);
 }
 
 .cm-diff-moved {

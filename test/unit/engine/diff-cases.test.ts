@@ -22,6 +22,9 @@ const textOf = (text: string, range: TextRange | undefined) =>
   range ? text.slice(range.start, range.end) : '';
 const ofKind = (changes: Change[], kind: Change['kind']) => changes.filter((c) => c.kind === kind);
 const real = (changes: Change[]) => changes.filter((c) => !c.formatting);
+/** The 0-based line that starts with `prefix`. */
+const lineIndex = (text: string, prefix: string) =>
+  text.split('\n').findIndex((line) => line.startsWith(prefix));
 
 describe('structure diff', () => {
   it.each([
@@ -134,6 +137,39 @@ describe('structure diff', () => {
     ]);
     expect(ofKind(real(result.changes), 'added')).toEqual([]);
     expect(ofKind(real(result.changes), 'removed')).toEqual([]);
+  });
+
+  it('python/word-changes: updates list the words that differ; added and removed code has a place on the other side', async () => {
+    const { result, before, after } = await diffOne('python/word-changes');
+    const parts = ofKind(result.changes, 'updated').map((change) =>
+      (change.parts ?? []).map((part) =>
+        part.kind === 'updated'
+          ? `${textOf(before, part.before)} → ${textOf(after, part.after)}`
+          : `${part.kind} ${textOf(after, part.after) || textOf(before, part.before)}`,
+      ),
+    );
+    expect(parts).toEqual([['added TTL '], ['added =60'], [], ['monotonic → time']]);
+    // Where code added or removed would be on the other side: the start of its line up to "|".
+    const placeOf = (kind: 'added' | 'removed', text: string) => {
+      const own = (c: Change) =>
+        kind === 'added' ? textOf(after, c.after) : textOf(before, c.before);
+      const change = result.changes.find((c) => c.kind === kind && own(c) === text);
+      const other = kind === 'added' ? before : after;
+      const at = change?.anchor ?? -1;
+      return `${other.slice(other.lastIndexOf('\n', at - 1) + 1, at).trimStart()}|`;
+    };
+    expect(placeOf('added', ', None')).toBe('entry = self._data.get(key|');
+    expect(placeOf('removed', '# key -> value')).toBe('self._data = {}|');
+    expect(placeOf('removed', 'del self._data[key]')).toBe('if time.time() > expires:|');
+  });
+
+  it('python/block-kinds: the blank line after the docstring stays next to its partner', async () => {
+    const { result, before, after } = await diffOne('python/block-kinds');
+    const blankAfterDocstring = [
+      lineIndex(before, '    def __init__') - 1,
+      lineIndex(after, '    def __init__') - 1,
+    ];
+    expect(result.alignment).toContainEqual(blankAfterDocstring);
   });
 
   it('typescript/type-annotations: factors moved out of the function', async () => {

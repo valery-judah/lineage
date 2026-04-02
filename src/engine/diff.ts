@@ -1,13 +1,13 @@
 import type { Parser } from 'web-tree-sitter';
 import { fillAlignmentGaps } from './align';
-import type { DiffOptions, DiffResult, FallbackReason } from './api';
+import type { Change, DiffOptions, DiffResult, FallbackReason } from './api';
 import type { LanguageConfig } from './languages/config';
 import { lineModeChanges } from './line/line-mode';
 import { extractChanges } from './match/changes';
 import { matchTrees } from './match/gumtree';
 import { compareKey } from './options';
 import { buildSyntaxTree, SubtreeHasher } from './parse/syntax-tree';
-import { detectLineEnding, splitLines } from './text';
+import { detectLineEnding, lineIndexer, splitLines } from './text';
 
 /** Above these sizes (both sides together) the structure diff is skipped for the line diff. */
 export const MAX_STRUCTURE_CHARS = 2_000_000;
@@ -66,11 +66,27 @@ export function diffTexts(
     return {
       mode: 'structure',
       changes,
-      alignment: fillAlignmentGaps(alignment, lines.before, lines.after),
+      alignment: fillAlignmentGaps(alignment, lines.before, lines.after, {
+        before: changedLines(changes, 'before', before),
+        after: changedLines(changes, 'after', after),
+      }),
       ...extra,
     };
   } finally {
     tree1?.delete();
     tree2?.delete();
   }
+}
+
+/** The lines (0-based) that hold part of a change on one side, moves left out. */
+function changedLines(changes: readonly Change[], side: 'before' | 'after', text: string) {
+  const lineOf = lineIndexer(text);
+  const lines = new Set<number>();
+  for (const change of changes) {
+    const range = change[side];
+    if (!range || change.kind === 'moved') continue;
+    const last = lineOf(Math.max(range.start, range.end - 1));
+    for (let line = lineOf(range.start); line <= last; line++) lines.add(line);
+  }
+  return lines;
 }

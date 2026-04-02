@@ -36,6 +36,17 @@ export interface Change {
   after?: TextRange;
   /** True when the change doesn't affect the code: quote style, trailing commas, optional semicolons. */
   formatting?: boolean;
+  /**
+   * Added and removed changes: the offset in the other text where the code would be. The viewer
+   * marks that place when the change is inside a changed line.
+   */
+  anchor?: number;
+  /**
+   * Updated changes: the words that differ, when the two sides have words in common, as
+   * changes of their own ("ttl" → "ttl=60" has one part: "=60" added). The viewer highlights
+   * the parts; the change still counts as one.
+   */
+  parts?: Change[];
 }
 
 export type LineEnding = 'LF' | 'CRLF' | 'mixed' | 'none';
