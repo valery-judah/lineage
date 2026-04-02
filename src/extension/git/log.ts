@@ -125,7 +125,10 @@ export async function lineHistory(
     [
       'log',
       `-L${range.start + 1},${range.end}:${path}`,
-      '--no-prefix',
+      // Git before 2.42 or so always writes "a/" and "b/" here, whatever the options or
+      // settings say; newer Git does what the options say. These options make both the same.
+      '--src-prefix=a/',
+      '--dst-prefix=b/',
       '--no-color',
       `--format=${COMMIT_FORMAT}`,
       revision,
@@ -144,7 +147,8 @@ function hunkRange(start: string, count: string | undefined): LineRange {
 }
 
 /**
- * Parses `git log -L --no-prefix` output: each commit, then a patch of the followed lines.
+ * Parses `git log -L` output, with the "a/" and "b/" prefixes: each commit, then a patch of the
+ * followed lines.
  * `startPath` is the file's path in the revision the log started from.
  */
 export function parseLineLog(output: string, startPath: string): LineRevision[] {
@@ -176,8 +180,8 @@ export function parseLineLog(output: string, startPath: string): LineRevision[] 
         after = after ? cover(after, current) : current;
       }
     }
-    const path = newPath && newPath !== '/dev/null' ? unquotePath(newPath) : undefined;
-    const previousPath = oldPath && oldPath !== '/dev/null' ? unquotePath(oldPath) : undefined;
+    const path = newPath && patchPath(newPath, 'b/');
+    const previousPath = oldPath && patchPath(oldPath, 'a/');
     revisions.push({
       ...commit,
       status: !path ? 'M' : !previousPath ? 'A' : previousPath !== path ? 'R' : 'M',
@@ -196,6 +200,18 @@ export function parseLineLog(output: string, startPath: string): LineRevision[] 
     } else if (revision.previousPath) path = revision.previousPath;
   }
   return revisions;
+}
+
+/**
+ * The file name of a "--- " or "+++ " line, without its prefix ("a/" or "b/"). Undefined for
+ * /dev/null. A quoted name has its prefix inside the quotes, and a name with a space may end
+ * with a tab.
+ */
+function patchPath(value: string, prefix: string): string | undefined {
+  const name = value.replace(/\t$/, '');
+  if (name === '/dev/null') return undefined;
+  const path = unquotePath(name);
+  return path.startsWith(prefix) ? path.slice(prefix.length) : path;
 }
 
 /** The lines from the first range's start, or the second's, to the later end. */

@@ -112,9 +112,9 @@ describe('parseLineLog', () => {
   it('reads renames, file names that look like removed lines, and short hunk headers', () => {
     const output = [
       header(a, b, 'Rename and change'),
-      'diff --git old.sql new.sql\n--- old.sql\n+++ new.sql\n@@ -5 +7,2 @@\n--- comment\n+-- note\n+x\n',
+      'diff --git a/old.sql b/new.sql\n--- a/old.sql\n+++ b/new.sql\n@@ -5 +7,2 @@\n--- comment\n+-- note\n+x\n',
       header(b, c, 'Change'),
-      'diff --git old.sql old.sql\n--- old.sql\n+++ old.sql\n@@ -1,3 +1,4 @@ select\n x\n+y\n',
+      'diff --git a/old.sql b/old.sql\n--- a/old.sql\n+++ b/old.sql\n@@ -1,3 +1,4 @@ select\n x\n+y\n',
     ].join('');
     expect(
       parseLineLog(output, 'new.sql').map((r) => [r.status, r.path, r.previousPath, r.lines]),
@@ -124,14 +124,27 @@ describe('parseLineLog', () => {
     ]);
   });
 
+  it('reads quoted file names and names with a space', () => {
+    const output = [
+      header(a, b, 'Rename'),
+      'diff --git "a/\\303\\274 old.py" "b/\\303\\274 new.py"\n',
+      '--- "a/\\303\\274 old.py"\t\n+++ "b/\\303\\274 new.py"\t\n@@ -1 +1 @@\n-x\n+y\n',
+    ].join('');
+    expect(parseLineLog(output, 'ü new.py')[0]).toMatchObject({
+      status: 'R',
+      path: 'ü new.py',
+      previousPath: 'ü old.py',
+    });
+  });
+
   it('gives a merge without a patch the path the newer commits came from', () => {
     const output = [
       header(a, b, 'Rename'),
-      'diff --git old.py new.py\n--- old.py\n+++ new.py\n@@ -1,2 +1,2 @@\n-x\n+y\n z\n',
+      'diff --git a/old.py b/new.py\n--- a/old.py\n+++ b/new.py\n@@ -1,2 +1,2 @@\n-x\n+y\n z\n',
       header(b, `${c} ${d}`, 'Merge'),
       '',
       header(c, d, 'Change'),
-      'diff --git old.py old.py\n--- old.py\n+++ old.py\n@@ -1,2 +1,2 @@\n-w\n+x\n z\n',
+      'diff --git a/old.py b/old.py\n--- a/old.py\n+++ b/old.py\n@@ -1,2 +1,2 @@\n-w\n+x\n z\n',
     ].join('');
     const merge = parseLineLog(output, 'new.py')[1];
     expect(merge).toMatchObject({ path: 'old.py', previousPath: 'old.py', parents: [c, d] });
