@@ -18,6 +18,7 @@ export const DEFAULT_DIFF_SETTINGS: DiffViewSettings = {
   ignoreLineEndings: true,
   continueToNextFile: true,
   alignChanges: false,
+  showOutline: true,
 };
 
 /** The current settings, and a function that changes them (here at once, and in VS Code). */
@@ -152,7 +153,7 @@ export function DiffSettingsMenu({
       <MenuTitle>Show</MenuTitle>
       <MenuCheck
         label="Formatting changes"
-        title="Highlight changes that don’t affect the code: quote style, trailing commas, optional semicolons"
+        title="Highlight changes that don’t affect the code: quote style, trailing commas, optional semicolons, the order of imports"
         checked={settings.showFormatting}
         onChange={(checked) => onChange({ showFormatting: checked })}
       />

@@ -1,0 +1,6 @@
+# Users.scala
+mode: structure
+added                 —             → 1:48-55        "Option["
+added                 —             → 1:61-86        "], admin: Boolean = false"
+added                 —             → 5:3-51         "def admins: List[User] = members.filter(_.admin)"
+updated               8:38-40       → 9:38-42        "\"\"" → "None"

@@ -1,0 +1,12 @@
+# timer.ts
+mode: structure
+added                 —             → 3:3-27         "private stopped?: number"
+added (formatting)    —             → 3:27-28        ";"
+added                 —             → 5:3-53         "constructor(private readonly clock: () => number ="
+moved                 5:20-28       → 5:54-62        "Date.now"
+added                 —             → 5:62-66        ") {}"
+added                 —             → 8:20-30        "this.clock"
+added                 —             → 9:5-30         "this.stopped = undefined;"
+added                 —             → 12:3-14:4      "stop() { this.stopped = this.clock(); }"
+updated               9:12-20       → 17:12-39       "Date.now" → "(this.stopped ?? this.clock"
+added                 —             → 17:41-42       ")"

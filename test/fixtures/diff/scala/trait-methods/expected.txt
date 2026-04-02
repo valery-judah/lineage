@@ -1,0 +1,10 @@
+# Repository.scala
+mode: structure
+added                 —             → 3:3-24         "def findAll(): Seq[A]"
+updated               3:22-26       → 4:22-26        "Unit" → "Long"
+added                 —             → 12:3-45        "def findAll(): Seq[A] = items.values.toSeq"
+updated               11:22-26      → 14:22-26       "Unit" → "Long"
+updated               11:29-35      → 14:29-15:13    "items(" → "{ val id ="
+updated               11:43-51      → 16:5-18:4      ") = item" → "items(id) = item id }"
+  added                 —             → 16:5-13        "items(id"
+  added                 —             → 16:21-18:4     "id }"

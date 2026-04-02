@@ -31,4 +31,6 @@ export const scala: LanguageConfig = {
   isFormattingToken(node) {
     return node.type === ';' || isTrailingComma(node) || node.type === 'end_marker';
   },
+
+  interchangeableTypes: [['val_definition', 'var_definition', 'given_definition']],
 };

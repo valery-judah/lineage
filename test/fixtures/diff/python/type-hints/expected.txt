@@ -1,0 +1,12 @@
+# users.py
+mode: structure
+added                 —             → 4:20-32        ": list[User]"
+added                 —             → 4:41-46        ": int"
+added                 —             → 4:48-62        "-> User | None"
+updated               11:29-42      → 11:29-39       "Optional[int]" → "int | None"
+  removed               11:29-38      → —              "Optional["
+  updated               11:41-42      → 11:32-39       "]" → "| None"
+added                 —             → 16:28-34       ": Path"
+updated               16:30-44      → 16:36-58       "readonly=False" → "readonly: bool = False"
+  updated               16:38-39      → 16:44-53       "=" → ": bool ="
+added                 —             → 16:60-67       "-> None"

@@ -1,0 +1,4 @@
+# commands.py
+mode: structure
+added                 —             → 3:32-53        "if direction in EXITS"
+added                 —             → 7:9-8:34       "case [\"drop\", item]: return put_down(item)"

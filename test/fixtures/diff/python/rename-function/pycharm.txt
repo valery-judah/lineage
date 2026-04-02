@@ -1,0 +1,13 @@
+# What PyCharm shows for this case: written by scripts/compare-pycharm.mjs.
+# Each block: its kind and its lines before → after. Under it, the colored words:
+# ~ changed, + added, - removed, with line:column.
+
+# downloads.py
+changed  1-2 → 1-2
+    ~ 1:5 "fetch" → 1:5 "download"
+    ~ 1:16 "retries" → 1:19 "attempts"
+    ~ 2:26 "retries" → 2:26 "attempts"
+changed  10 → 10
+    ~ 10:13 "fetch" → 10:13 "download"
+changed  14 → 14
+    ~ 14:12 "fetch" → 14:12 "download"

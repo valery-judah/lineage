@@ -1166,7 +1166,7 @@
         "lineage.diff.showFormatting": {
           "type": "boolean",
           "default": false,
-          "markdownDescription": "Highlight changes that don't affect the code, such as quote style, trailing commas, and optional semicolons."
+          "markdownDescription": "Highlight changes that don't affect the code, such as quote style, trailing commas, optional semicolons, and the order of imports."
         },
         "lineage.diff.ignoreWhitespace": {
           "type": "string",
@@ -1207,6 +1207,11 @@
           "type": "boolean",
           "default": false,
           "markdownDescription": "In the side by side diff of one file and in the merge tool, pad the panes with blank lines so changed blocks sit side by side. When off, as in PyCharm, the panes aren't padded: they scroll together, and shapes between them join each block's lines. Commit and comparison pages always pad."
+        },
+        "lineage.diff.showOutline": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "On commit and comparison pages, list the functions, classes, and methods with changes under each file in the file list. Works for the languages the structure diff supports."
         },
         "lineage.merge.enabled": {
           "type": "boolean",
@@ -1333,6 +1338,7 @@
     "test-repos": "node scripts/make-test-repos.mjs",
     "test-repos:pack": "node scripts/pack-test-repos.mjs",
     "diff": "node out/engine-cli.mjs",
+    "compare-pycharm": "node scripts/compare-pycharm.mjs",
     "preview": "node scripts/preview-webview.mjs",
     "typecheck": "tsc -p src/extension && tsc -p src/engine && tsc -p src/webview && tsc -p test/unit && tsc -p test/integration",
     "lint": "biome check .",

@@ -136,8 +136,8 @@ This is the main reason for the project. The diff parses both versions of a file
 | Line diff fallback        | Use a normal line diff for unsupported languages, files that don't parse, and very large files. The toolbar shows which mode is active.                       | difftastic                                     | P0  |
 | Moved code (same file)    | Show moved code as a move, link the old and new places, and highlight only the edits inside it.                                                               | SemanticDiff, SemanticMerge                    | P0  |
 | Rename detection          | Show a renamed variable or function as one rename, instead of a change at every place it's used.                                                              | —                                              | P1  |
-| Change outline            | A list of the functions, classes, and methods that were added, removed, changed, or moved, with a link to each.                                               | SemanticMerge                                  | P1  |
-| Ignore import order       | Hide changes that only reorder imports.                                                                                                                       | JetBrains                                      | P1  |
+| Change outline            | A list of the functions, classes, and methods that were added, removed, changed, or moved, with a link to each. Done (work queue item 14).                    | SemanticMerge                                  | P1  |
+| Ignore import order       | Hide changes that only reorder imports. Done (work queue item 15).                                                                                            | JetBrains                                      | P1  |
 | Function history          | Commits that changed a chosen function, following it when it moves inside the file.                                                                           | `git log -L` (built into Git), JetBrains       | P1  |
 | Moved code (across files) | Detect a function moved from one file to another in the same commit.                                                                                          | SemanticMerge                                  | P2  |
 | Structure merge           | Merge by syntax tree, so two people adding different functions at the same place don't get a conflict.                                                        | SemanticMerge, Mergiraf (free)                 | P2  |
@@ -288,6 +288,22 @@ Items found while comparing with PyCharm (see [pycharm-review.md](pycharm-review
 - **What:** GitLens's Visual File History in the panel: the active file's commits on a time axis, one row per author, with dots sized by the lines changed and bars for the lines added and deleted.
 - **Done when:** `src/ledger/report.py` in the `file-chart` test repo shows its 49 commits by four authors across the rename; zooming in on August 2024 separates the busy week's commits; clicking a commit opens its change with Older / Newer.
 - **Notes:** a webview view in its own panel tab, following the active editor like the File History view, and listing the same commits (merges that didn't change the file are left out). Line counts come from a second `git log --follow --numstat`, since Git can't print them with the file's status in one log. Zoom and the selection reset when the file changes, and stay when its history is read again after a commit.
+
+### 14. Change outline (P1, section 11) — done
+
+- **What:** the functions, classes, and methods a change added, removed, changed, or moved, each a link to its first change.
+- **Where:** under each file in the file list of commit and comparison pages, and in a toolbar menu of the diff viewer.
+- **Settings:** `lineage.diff.showOutline` (on), also a button at the top of the file list.
+- **Done when:** the `structure-diff` test repo's changes page lists the changed methods of `cache.py` under `TTLCache`, `set` as removed, and `balance` and `history` in `account.py` as moved; clicking one scrolls to it.
+- **Notes:** the engine lists both versions' definitions as the author CodeLens does (top-level functions and classes, and what's inside classes), pairs them by the structure diff's node pairs, so a renamed function stays one function, then by name inside the same class, and counts the changes inside each. A class with changed methods counts as changed and lists them under it. A definition moved with its class isn't marked as moved on its own. Only the structure diff has an outline: files with syntax errors and other languages have none, since their definitions can be missing or cut short. Removed definitions are listed where they would be in the new version. Interfaces, type aliases, and enums aren't listed, as in the CodeLens.
+
+### 15. Ignore import order (P1, section 11) — done
+
+- **What:** imports that only changed order count as formatting, like quote style, and are hidden unless formatting changes are shown.
+- **Where:** the structure diff, so the diff viewer, commit and comparison pages, and the change outline's counts.
+- **Settings:** none of its own; `lineage.diff.showFormatting` shows them.
+- **Done when:** `python/import-order` shows only `import json` added, `, save_records` removed, and the new line in `main`, with "5 formatting hidden"; `typescript/import-order` shows only `readFile,` added and the old `readFile` import removed.
+- **Notes:** a move counts when an import statement moved among the imports next to it (comments between them are fine), or a name moved inside an import's list (a "," next to it on both sides, so `a.b` → `b.a` still counts as a change). Such moves are kept however small they are; other moves of fewer than four nodes show as removed and added. Imports that only run a module (`import './setup'`) aren't counted, and other imports can't move past them. The imports of a reordered run are shown side by side in their new order, except those with edits inside, which stay next to their old versions. Python, TypeScript, JavaScript, and Scala name their import statements in their language settings (`importNodeTypes`). Re-exports (`export … from`) aren't counted.
 
 ## Out of scope
 

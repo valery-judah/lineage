@@ -1,0 +1,8 @@
+# shipping.py
+mode: structure
+updated               4:18-20       → 4:18-22        "==" → "in ("
+added                 —             → 4:26-33        ", \"BE\")"
+added                 —             → 6:5-7:19       "elif country == \"NL\": rate = 5.5"
+added                 —             → 10:8-19        "weight > 20"
+added                 —             → 11:9-12:9      "rate *= 3 elif"
+added                 —             → 12:21-22       ":"

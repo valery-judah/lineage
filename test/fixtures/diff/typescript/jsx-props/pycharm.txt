@@ -1,0 +1,9 @@
+# What PyCharm shows for this case: written by scripts/compare-pycharm.mjs.
+# Each block: its kind and its lines before → after. Under it, the colored words:
+# ~ changed, + added, - removed, with line:column.
+
+# Button.tsx
+changed  12 → 12-18
+    ~ 12:12 " type=\"button\"" → 12:12 "⏎      aria-label={label}⏎     "
+    ~ 12:41 "\"" → 14:21 " btn-primary\"⏎      disabled={disabled}⏎     "
+    ~ 12:60 " disabled={disabled} aria-label={label}" → 16:24 "⏎      type=\"button\"⏎    "

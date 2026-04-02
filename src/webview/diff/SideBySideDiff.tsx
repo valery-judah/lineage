@@ -56,6 +56,12 @@ interface Panes {
   views: Record<Side, EditorView>;
   targets: Target[];
   navigation: NavigationState;
+  /** Blocks of unchanged code that can be hidden, by id (0-based lines on each side). */
+  folds: Record<Side, { from: number; to: number }>[];
+  /** Padded: the sides scroll as one. Not padded: the old side follows the new one. */
+  aligned: boolean;
+  /** The new side's line next to a line of the old side, or where its code would be. */
+  newSideLine(line: number): number;
 }
 
 /**
@@ -92,6 +98,9 @@ export const SideBySideDiff = forwardRef<FileDiffHandle, DiffViewProps>(function
         return goToChange(current.navigation, current.targets, scroller, direction);
       },
       changePositions: () => (panes.current ? stopPositions(panes.current.targets) : []),
+      showLine: (side, line) => {
+        if (panes.current) showLine(panes.current, side, line);
+      },
     }),
     [],
   );
@@ -168,10 +177,16 @@ export const SideBySideDiff = forwardRef<FileDiffHandle, DiffViewProps>(function
         },
       });
     }
+    const { alignment } = data.result;
     const created: Panes = {
       views,
       targets: changeTargets(views, layouts, endings, showFormatting, aligned, data, lineCounts),
       navigation: {},
+      folds: regions,
+      aligned,
+      newSideLine: (line) =>
+        counterpartLine(alignment, 'before', line, lineCounts) ??
+        insertionLine(alignment, 'before', line, lineCounts.after),
     };
     panes.current = created;
     applyRuns(created, data, runsRef.current);
@@ -245,6 +260,35 @@ export const SideBySideDiff = forwardRef<FileDiffHandle, DiffViewProps>(function
     </div>
   );
 });
+
+/** See `FileDiffHandle.showLine`. */
+function showLine(panes: Panes, side: Side, line: number): void {
+  const { views } = panes;
+  // Without padding, only the new side scrolls: go to the new side's line next to this one.
+  const scrollSide = side === 'after' || panes.aligned ? side : 'after';
+  const scrollLine = scrollSide === side ? line : panes.newSideLine(line);
+  for (const [id, fold] of panes.folds.entries()) {
+    const covers = (s: Side, l: number) => fold[s].from <= l && l <= fold[s].to;
+    if (covers(side, line) || covers(scrollSide, scrollLine)) {
+      for (const each of SIDES) expandFoldIn(views[each], id);
+    }
+  }
+  panes.navigation.lastStop = undefined;
+  const lineAt = (s: Side, l: number) => {
+    const doc = views[s].state.doc;
+    return doc.line(Math.max(1, Math.min(l + 1, doc.lines)));
+  };
+  const target = lineAt(side, line);
+  if (scrollSide === side) {
+    flashRange(views[side], target.from, target.to);
+    return;
+  }
+  const scrollTo = lineAt(scrollSide, scrollLine);
+  views[scrollSide].dispatch({
+    effects: EditorView.scrollIntoView(scrollTo.from, { y: 'center' }),
+  });
+  flashRange(views[side], target.from, target.to, false);
+}
 
 function applyRuns(panes: Panes, data: DiffViewData, runs: SyntaxRuns | undefined): void {
   if (runs?.data !== data) return;
@@ -358,7 +402,10 @@ function createView({
   staging,
 }: ViewOptions): EditorView {
   const layout = layouts[side];
-  const moves = layout.changes.filter((c) => c.change.kind === 'moved' && c.partner);
+  // Reordered imports count as formatting, so they don't jump.
+  const moves = layout.changes.filter(
+    (c) => c.change.kind === 'moved' && !c.change.formatting && c.partner,
+  );
 
   return new EditorView({
     parent,

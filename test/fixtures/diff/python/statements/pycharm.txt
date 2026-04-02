@@ -1,0 +1,10 @@
+# What PyCharm shows for this case: written by scripts/compare-pycharm.mjs.
+# Each block: its kind and its lines before → after. Under it, the colored words:
+# ~ changed, + added, - removed, with line:column.
+
+# ledger.py
+added    — → 8-9
+removed  17 → —
+changed  24 → 25
+    ~ 24:5 "print(\"" → 25:5 "log.info(\"read %d "
+    - 24:17 ":"

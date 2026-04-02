@@ -3,17 +3,22 @@ import { type ReactNode, useEffect, useRef, useState } from 'react';
 /** The menu's width at most, to decide which way it opens. */
 const MENU_WIDTH = 260;
 
-/** A button that opens a menu of options below it; a click outside or Escape closes it. */
+/**
+ * A button that opens a menu of options below it; a click outside or Escape closes it. Children
+ * given as a function get a function that closes the menu, such as after a pick.
+ */
 export function PopupMenu({
   label,
   title,
   className,
+  disabled,
   children,
 }: {
   label: ReactNode;
   title: string;
   className?: string;
-  children: ReactNode;
+  disabled?: boolean;
+  children: ReactNode | ((close: () => void) => ReactNode);
 }) {
   const [open, setOpen] = useState(false);
   /** Opens to the right of the button when there's no room to its left. */
@@ -42,6 +47,7 @@ export function PopupMenu({
         aria-expanded={open}
         aria-haspopup="menu"
         title={title}
+        disabled={disabled}
         onClick={() => {
           const left = anchor.current?.getBoundingClientRect().right ?? 0;
           setToRight(left < MENU_WIDTH);
@@ -52,7 +58,7 @@ export function PopupMenu({
       </button>
       {open && (
         <div className={`popup-menu${toRight ? ' to-right' : ''}`} role="menu">
-          {children}
+          {typeof children === 'function' ? children(() => setOpen(false)) : children}
         </div>
       )}
     </span>

@@ -1,0 +1,3 @@
+# storage.py
+mode: structure
+added                 —             → 6:1-8:25       "def append(path, text): with open(path, \"a\") as f…"

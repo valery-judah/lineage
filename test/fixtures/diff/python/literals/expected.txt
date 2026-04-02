@@ -1,0 +1,10 @@
+# defaults.py
+mode: structure
+updated               2:16-18       → 2:16-18        "30" → "45"
+updated               3:14-17       → 3:14-18        "0.5" → "0.75"
+  updated               3:16-17       → 3:16-18        "5" → "75"
+updated               4:15-20       → 4:15-22        "error" → "warning"
+updated               5:16-20       → 5:16-20        "app-" → "app_"
+added                 —             → 6:30-39        ", \"gamma\""
+updated               11:13-34      → 11:13-41       "timeout %ds, level %s" → "timeout %d seconds, level %s"
+  updated               11:22-24      → 11:22-31       "ds" → "d seconds"

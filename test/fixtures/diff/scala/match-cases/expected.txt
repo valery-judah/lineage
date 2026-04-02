@@ -1,0 +1,4 @@
+# Shapes.scala
+mode: structure
+added                 —             → 3:20-28        "if r > 0"
+added                 —             → 5:5-53         "case Rectangle(w, h) => s\"rectangle of $w by $h\""

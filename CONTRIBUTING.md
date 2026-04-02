@@ -25,6 +25,7 @@ pnpm run build
 | `pnpm run test-repos`                                 | Rebuild the test Git repos in `test/repos/` (see below)                                   |
 | `pnpm run test-repos:pack`                            | Pack the test repos into `lineage-test-repos-<version>.tar.gz` (see below)                |
 | `pnpm run diff -- <old> <new>`                        | Run the diff engine on two files and print the changes                                    |
+| `pnpm run compare-pycharm [case ...]`                 | Compare PyCharm's diff with Lineage's on the diff cases (see below)                       |
 | `pnpm run preview`                                    | Show the webviews in a browser at http://localhost:5180 (see below)                       |
 
 ## Running the extension
@@ -38,6 +39,8 @@ Webview code is loaded when a panel opens, so after changing it, rebuild and rel
 ## Test repos
 
 `pnpm run test-repos` builds Git repos in `test/repos/` (not committed) for trying the extension and comparing it with other Git tools. The list of repos and what each one contains is at the top of `scripts/make-test-repos.mjs`. The diff cases and their expected results are in `test/fixtures/diff/README.md`.
+
+`pnpm run compare-pycharm` runs PyCharm's own diff code on the diff cases and prints its blocks and colored words next to Lineage's. It needs PyCharm or IntelliJ IDEA installed, and finds it in `~/Applications` or `/Applications`, or through `PYCHARM_HOME`. [docs/pycharm-diff.md](docs/pycharm-diff.md) explains how PyCharm's diff works and what the comparison found.
 
 Commands that change a test repo (merges, rebases, staging) leave it changed. Run `pnpm run test-repos` again to start over.
 

@@ -1,0 +1,11 @@
+# What PyCharm shows for this case: written by scripts/compare-pycharm.mjs.
+# Each block: its kind and its lines before → after. Under it, the colored words:
+# ~ changed, + added, - removed, with line:column.
+
+# shapes.py
+removed  4-19 → —
+changed  29 → 13-29
+    ~ 29:27 "=" → 13:27 " "
+    ~ 29:35 "2f" → 13:35 "1f"
+    ~ 29:49 "=" → 13:49 " "
+    ~ 29:62 "2f}\"" → 13:62 "1f}\"⏎⏎⏎def circle_area(radiu… return 2 * (width + height)"

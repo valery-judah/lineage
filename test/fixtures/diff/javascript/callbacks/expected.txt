@@ -1,0 +1,10 @@
+# load.js
+mode: structure
+added                 —             → 1:23-31        "options,"
+updated               2:3-6         → 2:3-8          "let" → "const"
+updated               2:17-19       → 2:19-40        "[]" → "new Array(ids.length)"
+added                 —             → 4:27-34        ", index"
+added                 —             → 5:14-22        "options,"
+updated               9:7-25        → 9:7-28         "results.push(item)" → "results[index] = item"
+  updated               9:14-20       → 9:14-24        ".push(" → "[index] ="
+  removed               9:24-25       → —              ")"

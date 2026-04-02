@@ -1,0 +1,5 @@
+# Orders.scala
+mode: structure
+added                 —             → 2:30-48        ", since: LocalDate"
+added                 —             → 6:7-7:25       "recent = orders.filter(_.date.isAfter(since)) if …"
+updated               6:13-19       → 8:13-19        "orders" → "recent"

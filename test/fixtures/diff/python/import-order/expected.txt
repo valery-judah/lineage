@@ -1,11 +1,10 @@
 # app.py
 mode: structure
-moved                 5:1-16        → 1:1-16         "import argparse"
+moved (formatting)    5:1-16        → 1:1-16         "import argparse"
 added                 —             → 2:1-12         "import json"
-moved                 3:1-10        → 3:1-10         "import os"
-added                 —             → 5:25-33        "Counter,"
-removed               4:36-45       → —              ", Counter"
-moved                 2:1-25        → 6:1-25         "from pathlib import Path"
-moved                 8:1-27        → 8:1-27         "from .report import render"
+moved (formatting)    3:1-10        → 3:1-10         "import os"
+moved (formatting)    4:38-45       → 5:25-32        "Counter"
+moved (formatting)    2:1-25        → 6:1-25         "from pathlib import Path"
+moved (formatting)    8:1-27        → 8:1-27         "from .report import render"
 removed               7:34-48       → —              ", save_records"
 added                 —             → 23:5-65        "args.out.with_suffix(\".json\").write_text(json.dum…"

@@ -1,0 +1,9 @@
+# theme.ts
+mode: structure
+updated               2:23-30       → 2:23-30        "#0055ff" → "#0044cc"
+  updated               2:24-30       → 2:24-30        "0055ff" → "0044cc"
+added                 —             → 2:54-71        ", text: '#111111'"
+added                 —             → 3:24-28        ", 32"
+added                 —             → 6:5-17         "weight: 500,"
+added                 —             → 11:37-55       ", disabled = false"
+added                 —             → 12:19-28       "disabled,"

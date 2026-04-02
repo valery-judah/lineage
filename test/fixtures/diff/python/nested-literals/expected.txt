@@ -1,0 +1,8 @@
+# settings.py
+mode: structure
+updated               3:18-27       → 3:18-29        "localhost" → "db.internal"
+added                 —             → 5:9-19         "\"pool\": 10"
+added (formatting)    —             → 5:19-20        ","
+updated               6:42-45       → 9:16-19        "300" → "600"
+added (formatting)    —             → 9:19-20        ","
+added                 —             → 11:36-46       ", \"import\""

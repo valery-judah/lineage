@@ -1,0 +1,21 @@
+# What PyCharm shows for this case: written by scripts/compare-pycharm.mjs.
+# Each block: its kind and its lines before → after. Under it, the colored words:
+# ~ changed, + added, - removed, with line:column.
+
+# cache.py
+removed  1-3 → —
+changed  5 → 2
+    + 2:14 " TTL"
+changed  7 → 4
+    + 4:27 "=60"
+changed  9 → 6
+    - 9:24 "  # key -> value"
+changed  11 → 8
+    ~ 11:24 "default" → 8:24 "fallback"
+changed  13 → 10-11
+    ~ 13:35 ")" → 10:35 ", None)⏎        self.reads += 1"
+added    — → 14
+changed  17-18 → 16
+    ~ 17:17 "monotonic" → 16:17 "time"
+    - 18:1 "            del self._data[key]⏎"
+removed  22-24 → —

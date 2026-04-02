@@ -1,0 +1,5 @@
+# app.py
+mode: structure
+added                 —             → 2:59-71        ", config.tls"
+removed               3:38-55       → —              "config.cache_ttl,"
+moved                 4:38-52       → 4:19-33        "config.workers"
