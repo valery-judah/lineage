@@ -593,6 +593,12 @@ body {
   box-shadow: none;
 }
 
+/* The old side of a scrolling diff, and yours in the merge tool, have no scrollbar, so their line
+   numbers sit next to the strip; the next pane's scrollbar serves them (see forwardWheel). */
+.merge-panes > .code-pane:first-child .cm-scroller {
+  overflow-y: hidden;
+}
+
 .panes:not(.page) > .code-pane:first-child .cm-scroller {
   overflow-y: hidden;
 }
@@ -1102,6 +1108,20 @@ body {
   --merge-inserted: color-mix(in srgb, var(--vscode-charts-green, #89d185) 22%, transparent);
   --merge-deleted: color-mix(in srgb, var(--vscode-descriptionForeground, #888) 20%, transparent);
   --merge-handled: color-mix(in srgb, var(--vscode-descriptionForeground, #888) 9%, transparent);
+  /* The edges of the shapes between the panes, and the thin line where a block has no lines. */
+  --merge-conflict-edge: color-mix(in srgb, var(--vscode-charts-red, #f14c4c) 40%, transparent);
+  --merge-modified-edge: color-mix(in srgb, var(--vscode-charts-blue, #3794ff) 40%, transparent);
+  --merge-inserted-edge: color-mix(in srgb, var(--vscode-charts-green, #89d185) 40%, transparent);
+  --merge-deleted-edge: color-mix(
+    in srgb,
+    var(--vscode-descriptionForeground, #888) 35%,
+    transparent
+  );
+  --merge-handled-edge: color-mix(
+    in srgb,
+    var(--vscode-descriptionForeground, #888) 18%,
+    transparent
+  );
 
   display: flex;
   flex-direction: column;
@@ -1111,7 +1131,10 @@ body {
 .merge-headers,
 .merge-panes {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 40px minmax(0, 1fr) 40px minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) var(--diff-strip) minmax(0, 1fr) var(--diff-strip) minmax(
+      0,
+      1fr
+    );
 }
 
 .merge-headers {
@@ -1131,32 +1154,87 @@ body {
   min-height: 0;
 }
 
-/* The strips between the panes: each block's band and its » and ✕ buttons. */
+/* The strips between the panes, where a shape joins each block's lines in the next pane. */
 .merge-gap {
   position: relative;
   overflow: hidden;
-  border-left: 1px solid var(--diff-border);
-  border-right: 1px solid var(--diff-border);
 }
 
-.merge-band {
-  position: absolute;
-  left: 0;
-  right: 0;
+.cm-merge-block-buttons {
+  display: inline-flex;
 }
 
-.merge-block-buttons {
-  position: absolute;
-  left: 0;
-  right: 0;
-  z-index: 1;
-  display: flex;
-  gap: 2px;
-  justify-content: center;
-  padding-top: 1px;
+.diff-connector.merge-conflict {
+  fill: var(--merge-conflict);
 }
 
-.merge-block-button,
+.diff-connector.merge-modified {
+  fill: var(--merge-modified);
+}
+
+.diff-connector.merge-inserted {
+  fill: var(--merge-inserted);
+}
+
+.diff-connector.merge-deleted {
+  fill: var(--merge-deleted);
+}
+
+.diff-connector.merge-handled {
+  fill: var(--merge-handled);
+}
+
+.diff-connector-edge.merge-conflict,
+.cm-merge-insert-conflict {
+  --insert-color: var(--merge-conflict-edge);
+  stroke: var(--merge-conflict-edge);
+}
+
+.diff-connector-edge.merge-modified,
+.cm-merge-insert-modified {
+  --insert-color: var(--merge-modified-edge);
+  stroke: var(--merge-modified-edge);
+}
+
+.diff-connector-edge.merge-inserted,
+.cm-merge-insert-inserted {
+  --insert-color: var(--merge-inserted-edge);
+  stroke: var(--merge-inserted-edge);
+}
+
+.diff-connector-edge.merge-deleted,
+.cm-merge-insert-deleted {
+  --insert-color: var(--merge-deleted-edge);
+  stroke: var(--merge-deleted-edge);
+}
+
+.diff-connector-edge.merge-handled,
+.cm-merge-insert-handled {
+  --insert-color: var(--merge-handled-edge);
+  stroke: var(--merge-handled-edge);
+}
+
+/* The colors of a block's lines carry on through the gutters, so it reads as one band. */
+.cm-gutterElement.cm-merge-gutter-conflict {
+  background: var(--merge-conflict);
+}
+
+.cm-gutterElement.cm-merge-gutter-modified {
+  background: var(--merge-modified);
+}
+
+.cm-gutterElement.cm-merge-gutter-inserted {
+  background: var(--merge-inserted);
+}
+
+.cm-gutterElement.cm-merge-gutter-deleted {
+  background: var(--merge-deleted);
+}
+
+.cm-gutterElement.cm-merge-gutter-handled {
+  background: var(--merge-handled);
+}
+
 .cm-merge-wand {
   min-width: 16px;
   height: 1.35em;
@@ -1171,7 +1249,6 @@ body {
   cursor: pointer;
 }
 
-.merge-block-button:hover,
 .cm-merge-wand:hover {
   background: var(--vscode-button-background);
   color: var(--vscode-button-foreground);

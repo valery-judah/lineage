@@ -55,7 +55,7 @@ The [user guide](docs/user-guide.md) describes each feature in full.
 ### Merge conflicts
 
 - **Lineage: Show Merge Conflicts** (also on Source Control's Merge Changes group, and in the Commits view during a merge, rebase, cherry-pick, or revert) lists the conflicted files with what each side did to them. From there: **Merge…**, **Accept Yours**, **Accept Theirs**, **Resolve Simple Conflicts**, **Abort**, **Skip This Commit**, and **Commit Merge** / **Continue Rebase**.
-- The merge tool shows yours │ the result │ theirs. The result starts from the common ancestor with the changes only one side made already applied, and conflicts in import lists merged.
+- The merge tool shows yours │ the result │ theirs, with shapes between the panes that join each block's lines, as in the diff. The result starts from the common ancestor with the changes only one side made already applied, and conflicts in import lists merged.
 - **»** / **«** apply a block from that side and **✕** leaves it out. **✦** merges a conflict where the two sides changed different words, unless that would add syntax errors. You can edit the result directly, and Undo brings back a block's state with its text.
 - **Apply** writes the result and marks the file resolved. **Cancel**, or closing the tab, leaves the file as it was.
 
