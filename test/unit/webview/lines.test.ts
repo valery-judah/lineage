@@ -385,6 +385,17 @@ describe('lineKinds', () => {
     expect(kinds).toEqual({ before: { 2: 'changed' }, after: { 2: 'changed', 3: 'changed' } });
   });
 
+  it('colors the blank lines of a block too, so the colors match the shape between the sides', () => {
+    // "import x" and the two blank lines after it are removed.
+    const kinds = kindsOf(
+      'import x\n\n\nclass A:\n',
+      'class A:\n',
+      [{ kind: 'removed', before: [0, 8] }],
+      [[3, 0]],
+    );
+    expect(kinds).toEqual({ before: { 1: 'removed', 2: 'removed', 3: 'removed' }, after: {} });
+  });
+
   it('keeps moved code apart, and leaves formatting changes uncolored', () => {
     const kinds = kindsOf(
       'f\na\nb\n',
@@ -497,6 +508,36 @@ describe('diffBlocks', () => {
     expect(blocks).toEqual([
       { kind: 'changed', before: { start: 1, end: 2 }, after: { start: 1, end: 2 } },
       { kind: 'added', before: { start: 3, end: 3 }, after: { start: 3, end: 4 } },
+    ]);
+  });
+
+  it('calls a block changed when its other side has only a blank line, as PyCharm does', () => {
+    // "x" is removed, and a blank line takes its place.
+    const data = {
+      before: { label: '', text: 'a\nx\nb\n' },
+      after: { label: '', text: 'a\n\nb\n' },
+      result: {
+        alignment: [
+          [0, 0],
+          [2, 2],
+        ],
+        changes: [{ kind: 'removed', before: { start: 2, end: 3 } }],
+      },
+    } as unknown as DiffViewData;
+    const layouts = layoutPanes(data);
+    const args = [
+      layouts,
+      data.result.alignment,
+      { before: [], after: [] },
+      { before: 3, after: 3 },
+    ] as const;
+    expect(diffBlocks(...args)).toEqual([
+      { kind: 'changed', before: { start: 1, end: 2 }, after: { start: 1, end: 2 } },
+    ]);
+    const kinds = lineKinds(...args);
+    expect([...kinds.before, ...kinds.after]).toEqual([
+      [2, 'changed'],
+      [2, 'changed'],
     ]);
   });
 });
