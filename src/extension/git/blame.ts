@@ -39,11 +39,17 @@ export interface FileBlame {
   commits: Map<string, BlameCommit>;
 }
 
+/** Blame as git prints it, with the text of each blamed line. */
+export interface ParsedBlame extends FileBlame {
+  /** Each line's text, without its line ending. */
+  text: string[];
+}
+
 export interface BlameOptions {
   /** Path relative to the repository root, with forward slashes. */
   path: string;
-  /** Text to blame instead of the file on disk, such as an editor's unsaved text. */
-  contents?: string;
+  /** Blame the file as it is in this revision, such as HEAD. Without it, the file on disk. */
+  rev?: string;
   /** Skip the commits listed in .git-blame-ignore-revs, when the file exists. */
   useIgnoreRevsFile?: boolean;
 }
@@ -54,18 +60,33 @@ export async function blameFile(
   git: GitRunner,
   root: string,
   options: BlameOptions,
-): Promise<FileBlame> {
+): Promise<ParsedBlame> {
   const args = ['blame', '--porcelain'];
-  if (options.contents !== undefined) args.push('--contents', '-');
   if (options.useIgnoreRevsFile && existsSync(join(root, IGNORE_REVS_FILE))) {
     args.push('--ignore-revs-file', IGNORE_REVS_FILE);
   }
+  if (options.rev) args.push(options.rev);
   args.push('--', options.path);
-  const output = await git.run(args, {
-    cwd: root,
-    ...(options.contents !== undefined && { input: options.contents }),
-  });
-  return parseBlamePorcelain(output);
+  return parseBlamePorcelain(await git.run(args, { cwd: root }));
+}
+
+/**
+ * The commit blame gives lines that aren't committed. `summary` is "Not committed yet" for a file
+ * Git doesn't know, and "Uncommitted changes" for edits to a committed file.
+ */
+export function uncommittedCommit(path: string, summary: string, now = Date.now()): BlameCommit {
+  return {
+    sha: UNCOMMITTED_SHA,
+    uncommitted: true,
+    author: '',
+    authorEmail: '',
+    authorTime: now,
+    committer: '',
+    committerEmail: '',
+    committerTime: now,
+    summary,
+    path,
+  };
 }
 
 /**
@@ -73,16 +94,21 @@ export async function blameFile(
  * "<sha> <original line> <final line> [<lines in group>]". The first time a commit appears, its
  * details follow ("author ...", "summary ...", ...). Every line's text follows a tab.
  */
-export function parseBlamePorcelain(output: string): FileBlame {
+export function parseBlamePorcelain(output: string): ParsedBlame {
   const commits = new Map<string, BlameCommit>();
   const lines: BlameLine[] = [];
+  const text: string[] = [];
   let current: BlameCommit | undefined;
   let originalLine = 0;
   let finalLine = 0;
 
   for (const line of output.split('\n')) {
     if (line.startsWith('\t')) {
-      if (current) lines[finalLine - 1] = { commit: current, originalLine };
+      if (current) {
+        lines[finalLine - 1] = { commit: current, originalLine };
+        // Git splits lines at "\n" only: a CRLF file's lines end with "\r".
+        text[finalLine - 1] = line.slice(1).replace(/\r$/, '');
+      }
       continue;
     }
 
@@ -150,7 +176,9 @@ export function parseBlamePorcelain(output: string): FileBlame {
     }
   }
 
-  return { lines, commits };
+  // VS Code doesn't show a byte order mark as text, so it can't be part of the first line.
+  if (text[0]?.startsWith('\uFEFF')) text[0] = text[0].slice(1);
+  return { lines, commits, text };
 }
 
 /**

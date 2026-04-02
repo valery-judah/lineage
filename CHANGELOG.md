@@ -18,6 +18,10 @@ All notable changes to Lineage are listed here.
 - The diff colors follow PyCharm: in side by side mode, a block with lines on both sides is blue on both sides, a block that only adds lines is green, and one that only removes lines is gray. The inline view shows old lines gray and new lines green.
 - The diff viewer, commit page, and merge tool toolbars use VS Code's icons, laid out as in PyCharm: ↑ ↓ for changes, ← 2/5 files → for files, and icon buttons for collapsing unchanged code, side by side or inline, and the settings menu. The collapse switch is no longer repeated in the settings menu.
 
+### Fixed
+
+- Blame marks the same added lines as VS Code's change bars in the gutter. When blank lines were added next to other blank lines, blame could say an added line was committed and call an old blank line next to it uncommitted.
+
 ## 0.1.0 (unreleased)
 
 The first release.

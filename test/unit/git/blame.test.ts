@@ -3,6 +3,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { devNull, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { blameEditedText } from '../../../src/extension/blame/edited-text';
 import {
   blameFile,
   commitMessage,
@@ -85,13 +86,27 @@ describe('blameFile', () => {
     expect(lines[0]?.commit.previous).toBeUndefined();
   });
 
+  it('blames a revision, with the text of each line', async () => {
+    writeFileSync(join(root, 'b.py'), 'edited on disk\n');
+    try {
+      const blame = await blameFile(git, root, { path: 'b.py', rev: 'HEAD' });
+      expect(blame.text).toEqual(['x = 1', 'y = 20', 'z =  3']);
+      expect(blame.lines.map((line) => line.commit.sha)).toEqual([
+        shas.first,
+        shas.second,
+        shas.reformat,
+      ]);
+    } finally {
+      run('alice', '2025-04-01T10:00:00Z', 'checkout', '--', 'b.py');
+    }
+  });
+
   it('blames unsaved text: edited lines are uncommitted', async () => {
-    const { lines } = await blameFile(git, root, {
-      path: 'b.py',
-      contents: 'x = 1\ny = 21\nz =  3\nw = 4\n',
-    });
+    const committed = await blameFile(git, root, { path: 'b.py', rev: 'HEAD' });
+    const { lines } = blameEditedText(committed, 'x = 1\ny = 21\nz =  3\nw = 4\n', 'b.py');
     expect(lines.map((line) => line.commit.uncommitted)).toEqual([false, true, false, true]);
     expect(lines[1]?.commit.sha).toBe(UNCOMMITTED_SHA);
+    expect(lines[2]?.commit.sha).toBe(shas.reformat);
   });
 
   it('skips commits listed in .git-blame-ignore-revs when asked', async () => {
@@ -123,13 +138,29 @@ describe('parseBlamePorcelain', () => {
       '\tline two',
       '',
     ].join('\n');
-    const { lines, commits } = parseBlamePorcelain(output);
+    const { lines, commits, text } = parseBlamePorcelain(output);
     expect(commits.size).toBe(1);
     expect(lines).toHaveLength(2);
+    expect(text).toEqual(['line one', 'line two']);
     expect(lines[1]).toMatchObject({
       originalLine: 2,
       commit: { author: 'Alice Ng', path: 'src/ü.py' },
     });
+  });
+
+  it('drops CRLF line endings and a byte order mark from the text', () => {
+    const sha = 'b'.repeat(40);
+    const output = [
+      `${sha} 1 1 2`,
+      'author Alice Ng',
+      'summary First',
+      'filename a.py',
+      '\t\uFEFFfirst\r',
+      `${sha} 2 2`,
+      '\tsecond\r',
+      '',
+    ].join('\n');
+    expect(parseBlamePorcelain(output).text).toEqual(['first', 'second']);
   });
 });
 
