@@ -34,6 +34,18 @@ body {
   );
   --diff-removed-line: color-mix(in srgb, var(--vscode-editor-foreground, #cccccc) 9%, transparent);
   --diff-moved: var(--vscode-charts-purple, #b180d7);
+  /*
+   * The thin line where a block has no lines on one side, and the edges of the shapes between
+   * the sides: faint, as in PyCharm, and one color so they read as one line where they meet.
+   */
+  --diff-added-edge: color-mix(in srgb, var(--diff-added-color) 30%, transparent);
+  --diff-changed-edge: color-mix(in srgb, var(--diff-changed-color) 30%, transparent);
+  --diff-removed-edge: color-mix(
+    in srgb,
+    var(--vscode-editor-foreground, #cccccc) 25%,
+    transparent
+  );
+  --diff-moved-edge: color-mix(in srgb, var(--diff-moved) 30%, transparent);
   --diff-fill: var(--vscode-diffEditor-diagonalFill, rgba(204, 204, 204, 0.2));
   --diff-border: var(--vscode-panel-border, rgba(128, 128, 128, 0.35));
 
@@ -252,40 +264,41 @@ body {
 }
 
 .diff-connector-edge.added {
-  stroke: color-mix(in srgb, var(--diff-added-color) 60%, transparent);
+  stroke: var(--diff-added-edge);
 }
 
 .diff-connector-edge.removed {
-  stroke: color-mix(in srgb, var(--diff-removed-color) 60%, transparent);
+  stroke: var(--diff-removed-edge);
 }
 
 .diff-connector-edge.changed {
-  stroke: color-mix(in srgb, var(--diff-changed-color) 60%, transparent);
+  stroke: var(--diff-changed-edge);
 }
 
 .diff-connector-edge.moved {
-  stroke: color-mix(in srgb, var(--diff-moved) 60%, transparent);
+  stroke: var(--diff-moved-edge);
 }
 
 /*
  * Where a block has no lines on one side (and the sides aren't padded), a 1px line on that side
  * shows where its lines would be, through the text and the gutters: at the top of the line below,
- * or at the bottom of the last line. It is as wide as the edges of the shapes between the sides.
+ * or at the bottom of the last line. It has the width and color of the edges of the shapes between
+ * the sides.
  */
 .cm-diff-insert-added {
-  --insert-color: var(--diff-added-color);
+  --insert-color: var(--diff-added-edge);
 }
 
 .cm-diff-insert-removed {
-  --insert-color: var(--diff-removed-color);
+  --insert-color: var(--diff-removed-edge);
 }
 
 .cm-diff-insert-changed {
-  --insert-color: var(--diff-changed-color);
+  --insert-color: var(--diff-changed-edge);
 }
 
 .cm-diff-insert-moved {
-  --insert-color: var(--diff-moved);
+  --insert-color: var(--diff-moved-edge);
 }
 
 .cm-diff-insert {
