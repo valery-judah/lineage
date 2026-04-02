@@ -25,7 +25,7 @@ export interface FileBlockHandle {
   /** Screen positions (y) of the changes, when the diff is shown. */
   changePositions(): number[];
   /** Shows the diff if it's hidden or not created yet, then a line of it (see `FileDiffHandle`). */
-  showLine(side: Side, line: number): void;
+  showLine(side: Side, line: number, then?: () => void): void;
   /** The element the diff scrolls in, when it has one (see `FileDiffHandle.scroller`). */
   scroller(): HTMLElement | null;
   /** Scrolls the diff's scroller so change `index` is in its middle, as far as it can go. */
@@ -57,8 +57,10 @@ export const FileBlock = forwardRef<FileBlockHandle, Props>(function FileBlock(
   const [near, setNear] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
   const shown = near && !collapsed && diff.status === 'ready';
-  /** A line to show once the diff is created. */
-  const pendingLine = useRef<{ side: Side; line: number } | undefined>(undefined);
+  /** A line to show once the diff is created, and what to do after. */
+  const pendingLine = useRef<{ side: Side; line: number; then?: () => void } | undefined>(
+    undefined,
+  );
 
   useImperativeHandle(
     ref,
@@ -66,12 +68,13 @@ export const FileBlock = forwardRef<FileBlockHandle, Props>(function FileBlock(
       element: element.current,
       isShown: () => shown,
       changePositions: () => fileDiff.current?.changePositions() ?? [],
-      showLine: (side, line) => {
+      showLine: (side, line, then) => {
         if (shown && fileDiff.current) {
           fileDiff.current.showLine(side, line);
+          then?.();
           return;
         }
-        pendingLine.current = { side, line };
+        pendingLine.current = { side, line, then };
         setNear(true);
         setCollapsed(false);
       },
@@ -86,9 +89,10 @@ export const FileBlock = forwardRef<FileBlockHandle, Props>(function FileBlock(
     const pending = pendingLine.current;
     if (!shown || !pending) return;
     pendingLine.current = undefined;
-    const frame = requestAnimationFrame(() =>
-      fileDiff.current?.showLine(pending.side, pending.line),
-    );
+    const frame = requestAnimationFrame(() => {
+      fileDiff.current?.showLine(pending.side, pending.line);
+      pending.then?.();
+    });
     return () => cancelAnimationFrame(frame);
   }, [shown]);
 
