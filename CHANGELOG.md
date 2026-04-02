@@ -9,8 +9,13 @@ All notable changes to Lineage are listed here.
 - Commit and comparison pages name the functions, classes, and methods each file's change added, removed, changed, or moved, under the file in the file list. Click one to go to its first change. In the diff viewer, a toolbar button lists them for the file. This works for TypeScript, JavaScript, Python, and Scala. `lineage.diff.showOutline`, or the button at the top of the file list, turns the rows off.
 - The structure diff counts imports in a new order as formatting, so sorted imports are hidden with the other formatting changes. An import added among them is shown on its own. Imports that only run a module, such as `import './setup'`, and imports moved past other code still show as moved.
 
+### Changed
+
+- Commit and comparison pages don't pad the side by side diff with blank lines any more, so they look like the diff viewer: shapes between the sides join each block's two sides. Each file's diff is in a box no taller than the page, and a longer file scrolls inside its box. **Align changes** is now in these pages' gear menu too, and brings back the padding.
+
 ### Fixed
 
+- In the side by side diff, the old side couldn't be scrolled when the new side had nothing to scroll, such as a deleted file longer than the window. The wheel over the old side now scrolls it. The same goes for yours in the merge tool.
 - In the structure diff, adding an argument to a call and renaming another one could pair the renamed argument with the added one. Every comma after the added argument then showed as changed, the renamed argument showed as added, and its lines joined into one changed block. Now the added argument shows as added and the renamed one as changed.
 - In the structure diff, changing an `elif` condition and adding an `elif` after it could pair the old branch with the new one, and show the old branch's code as moved. Now the changed condition shows as changed and the new branch as added.
 - In the structure diff, when two arguments, list items, or members swapped places, the comma or semicolon between them showed as removed and added. Now only the code that moved is shown.

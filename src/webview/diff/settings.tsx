@@ -106,15 +106,8 @@ const WHITESPACE_CHOICES: {
   },
 ];
 
-/**
- * The gear menu: what the comparison ignores, and what the viewer shows. `alignOption` shows the
- * "Align changes" switch, for the single-file viewer (pages of several diffs always align).
- */
-export function DiffSettingsMenu({
-  settings,
-  onChange,
-  alignOption = false,
-}: ControlProps & { alignOption?: boolean }) {
+/** The gear menu: what the comparison ignores, and what the viewer shows. */
+export function DiffSettingsMenu({ settings, onChange }: ControlProps) {
   return (
     <PopupMenu
       label={<Icon name="settings-gear" />}
@@ -157,14 +150,12 @@ export function DiffSettingsMenu({
         checked={settings.showFormatting}
         onChange={(checked) => onChange({ showFormatting: checked })}
       />
-      {alignOption && (
-        <MenuCheck
-          label="Align changes"
-          title="Pad the two sides with blank lines so changed blocks sit side by side, instead of joining them with shapes"
-          checked={settings.alignChanges}
-          onChange={(checked) => onChange({ alignChanges: checked })}
-        />
-      )}
+      <MenuCheck
+        label="Align changes"
+        title="Pad the two sides with blank lines so changed blocks sit side by side, instead of joining them with shapes"
+        checked={settings.alignChanges}
+        onChange={(checked) => onChange({ alignChanges: checked })}
+      />
       <MenuTitle>Navigation</MenuTitle>
       <MenuCheck
         label="F7 goes on to the next file"
