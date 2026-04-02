@@ -268,8 +268,9 @@ body {
 }
 
 /*
- * Where a block has no lines on one side (and the sides aren't padded), a thin line on that side
- * shows where its lines would be, through the text and the gutters.
+ * Where a block has no lines on one side (and the sides aren't padded), a 1px line on that side
+ * shows where its lines would be, through the text and the gutters: at the top of the line below,
+ * or at the bottom of the last line. It is as wide as the edges of the shapes between the sides.
  */
 .cm-diff-insert-added {
   --insert-color: var(--diff-added-color);
@@ -288,15 +289,11 @@ body {
 }
 
 .cm-diff-insert {
-  box-shadow:
-    inset 0 1px 0 var(--insert-color),
-    0 -1px 0 var(--insert-color);
+  box-shadow: inset 0 1px 0 var(--insert-color);
 }
 
 .cm-diff-insert-below {
-  box-shadow:
-    inset 0 -1px 0 var(--insert-color),
-    0 1px 0 var(--insert-color);
+  box-shadow: inset 0 -1px 0 var(--insert-color);
 }
 
 /* Lines between columns that can be dragged, as VS Code's: they show when pointed at for a
