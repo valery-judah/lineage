@@ -136,8 +136,11 @@ code {
   color: var(--vscode-descriptionForeground);
 }
 
+/* Loading, empty, and "nothing matches" texts: centered, with room around them. */
 .status {
-  padding: 8px;
+  margin: 0;
+  padding: var(--space-7);
+  text-align: center;
 }
 
 /* Shared parts (src/webview/shared): pills, hashes, files, notices, and buttons. */
@@ -427,11 +430,11 @@ button.hash:hover {
 }
 
 .toolbar .badge {
-  padding: 1px 6px;
-  border-radius: 3px;
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius-box);
   background: var(--vscode-badge-background);
   color: var(--vscode-badge-foreground);
-  font-size: 0.9em;
+  font-size: var(--text-xs);
 }
 
 .toolbar .toggle {
@@ -548,22 +551,25 @@ button.hash:hover {
   box-shadow: 0 2px 8px var(--vscode-widget-shadow, rgba(0, 0, 0, 0.36));
 }
 
+/* Each side's version, in a bar as high as the toolbars. */
 .side-headers {
   display: grid;
   grid-template-columns: var(--diff-columns);
-  font-size: 0.9em;
-  color: var(--vscode-descriptionForeground);
+  font-size: var(--text-s);
   border-bottom: 1px solid var(--diff-border);
 }
 
 .side-headers > div {
-  padding: 2px 8px;
+  height: var(--height-bar);
+  padding: 0 var(--space-5);
   overflow: hidden;
+  line-height: var(--height-bar);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .side-headers .missing-file {
+  color: var(--vscode-descriptionForeground);
   font-style: italic;
 }
 

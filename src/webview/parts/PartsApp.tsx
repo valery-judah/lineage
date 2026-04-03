@@ -52,6 +52,7 @@ const VERSIONS: Version[] = [
   { kind: 'remote', name: 'origin/main' },
   { kind: 'tag', name: 'v1.1.0' },
   { kind: 'head' },
+  { kind: 'head', branch: 'main' },
   { kind: 'staged' },
   { kind: 'workingTree' },
   { kind: 'workingTree', unsaved: true },

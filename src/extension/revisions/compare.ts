@@ -13,7 +13,7 @@ import {
   type RevisionDeps,
 } from './context';
 import { pickRef, pickRevision } from './pick';
-import { commitVersion, refVersion } from './versions';
+import { commitVersion, headVersion, refVersion } from './versions';
 
 /**
  * Opens the diff viewer: the file at `revision` (a commit or ref, which `version` names) on the
@@ -30,6 +30,8 @@ export async function compareWithRevision(
   followedLines?: DiffInput['followedLines'],
 ): Promise<void> {
   const before = await fileAtRevision(deps.git, file.root, revision, revisionPath);
+  const beforeVersion =
+    version.kind === 'head' && !version.branch ? await headVersion(deps.git, file.root) : version;
   const document = file.document;
   const path = file.revision?.path ?? file.workingPath;
 
@@ -37,7 +39,7 @@ export async function compareWithRevision(
     path,
     languageId: document.languageId,
     before: {
-      version,
+      version: beforeVersion,
       ...(revisionPath !== path && { path: revisionPath }),
       ...(before === undefined && { missing: true }),
       text: before ?? '',

@@ -17,8 +17,8 @@ export type Version =
   | CommitVersion
   /** A branch, a remote branch, or a tag. */
   | { kind: 'branch' | 'remote' | 'tag'; name: string }
-  /** The commit checked out, by Git's name for it. */
-  | { kind: 'head' }
+  /** The commit checked out, by Git's name for it, with its branch unless HEAD is detached. */
+  | { kind: 'head'; branch?: string }
   /** The index: what the next commit takes. */
   | { kind: 'staged' }
   /** The files on disk; `unsaved` when the editor has edits that aren't saved. */

@@ -1,5 +1,6 @@
 // The buttons at the left of the diff toolbars, as in PyCharm: ↑ ↓ for the previous and next
 // change, then ← 2/5 files → for the previous and next file of the list.
+import { plural } from '../../protocol/text';
 import { IconButton, ToolGroup } from '../shared/toolbar';
 import type { Direction } from './file-steps';
 
@@ -41,7 +42,7 @@ export function FileSteps({
         onClick={() => onStep(-1)}
       />
       <span className="tool-count" title={listTitle}>
-        {index}/{count} {count === 1 ? 'file' : 'files'}
+        {index}/{plural(count, 'file')}
       </span>
       <IconButton
         icon="arrow-right"

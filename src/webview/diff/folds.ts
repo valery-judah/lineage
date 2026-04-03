@@ -3,6 +3,7 @@
 // expands the block in both.
 import { type Extension, StateEffect, StateField, type Text } from '@codemirror/state';
 import { Decoration, type DecorationSet, EditorView, WidgetType } from '@codemirror/view';
+import { plural } from '../../protocol/text';
 import { LINE_HEIGHT } from './decorations';
 
 export interface Fold {
@@ -30,7 +31,7 @@ class FoldWidget extends WidgetType {
     const element = document.createElement('div');
     element.className = 'cm-diff-fold';
     element.style.height = `${LINE_HEIGHT}em`;
-    element.textContent = `⋯ ${this.lines} unchanged line${this.lines === 1 ? '' : 's'}`;
+    element.textContent = `⋯ ${plural(this.lines, 'unchanged line')}`;
     element.title = 'Click to show these lines';
     element.addEventListener('mousedown', (event) => event.preventDefault());
     element.addEventListener('click', () => this.onExpand(this.id));

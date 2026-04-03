@@ -121,8 +121,8 @@ function Separator() {
 
 /**
  * A version as a page names it: a branch or tag as a pill; a commit as its hash, subject, and the
- * author and age when the extension sent them; HEAD, Staged, Working Tree, and a stash as gray
- * pills. Each parent of a merge and the missing versions are words.
+ * author and age when the extension sent them; HEAD (with its branch), Staged, Working Tree, and a
+ * stash as gray pills. Each parent of a merge and the missing versions are words.
  */
 export function VersionLabel({ version }: { version: Version }) {
   switch (version.kind) {
@@ -131,8 +131,19 @@ export function VersionLabel({ version }: { version: Version }) {
     case 'tag':
       return <RefPill kind={version.kind} name={version.name} />;
     case 'head':
+      return (
+        <span className="version">
+          <RefPill kind="head" name="HEAD" />
+          {version.branch && (
+            <>
+              {' '}
+              <RefPill kind="branch" name={version.branch} current />
+            </>
+          )}
+        </span>
+      );
     case 'staged':
-      return <RefPill kind={version.kind} name={versionName(version)} />;
+      return <RefPill kind="staged" name={versionName(version)} />;
     case 'stash':
       return <RefPill kind="stash" name={version.name ?? 'stash'} />;
     case 'workingTree':

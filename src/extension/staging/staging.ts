@@ -10,6 +10,7 @@ import type { Repository } from '../git/vscode-git';
 import { languageIdForPath } from '../languages';
 import type { RevisionDeps } from '../revisions/context';
 import { parseRevisionUri } from '../revisions/revision-documents';
+import { headVersion } from '../revisions/versions';
 import {
   DiffPanel,
   type DiffStart,
@@ -203,15 +204,16 @@ async function readUnstaged(deps: RevisionDeps, file: StagingFile): Promise<Diff
 }
 
 async function readStaged(deps: RevisionDeps, file: StagingFile): Promise<DiffInput> {
-  const [head, index] = await Promise.all([
+  const [head, index, headRef] = await Promise.all([
     fileAtRevision(deps.git, file.root, 'HEAD', file.path),
     readIndexFile(deps.git, file.root, file.path),
+    headVersion(deps.git, file.root),
   ]);
   return {
     path: file.path,
     languageId: languageIdForPath(file.path),
     before: {
-      version: { kind: 'head' },
+      version: headRef,
       ...(head === undefined && { missing: true }),
       text: head ?? '',
     },

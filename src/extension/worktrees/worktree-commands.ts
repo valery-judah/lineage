@@ -27,6 +27,7 @@ import { validBranchName } from '../graph/graph-commands';
 import { languageIdForPath } from '../languages';
 import { compareWithRevision } from '../revisions/compare';
 import type { RevisionDeps } from '../revisions/context';
+import { headVersion } from '../revisions/versions';
 import { relativeTime, shownTime } from '../text/dates';
 import { DiffPanel } from '../webviews/diff-panel';
 import type { OpenWindows } from './open-windows';
@@ -587,7 +588,7 @@ export async function showWorktreeFileChange(
       path: file.path,
       languageId: languageIdForPath(file.path),
       before: {
-        version: { kind: 'head' },
+        version: await headVersion(deps.git, folder),
         ...(basePath !== file.path && { path: basePath }),
         ...(before === undefined && { missing: true }),
         text: before ?? '',

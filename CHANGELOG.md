@@ -24,6 +24,8 @@ All notable changes to Lineage are listed here.
 - A comparison page's toolbar shows the two versions once, such as `main → Working Tree`, where it repeated them after the title.
 - Hashes on commit and comparison pages and in the commit graph's details lose the gray box VS Code drew around them.
 - A file's line counts on commit and comparison pages say what they count on hover: "12 lines added, 3 deleted".
+- The diff viewer names each side as the other pages do: branches and tags in colored pills, HEAD with the branch it's on, and a commit's hash in gray. The side labels are larger, and the toolbar shows the file's name, then its folder in gray.
+- Loading and empty texts in Lineage's pages are centered.
 
 ### Fixed
 
