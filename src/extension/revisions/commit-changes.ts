@@ -58,14 +58,15 @@ export async function showRevisionChanges(
 }
 
 /**
- * Shows what history[index] changed in the file, at the lines a line history follows, with Older
- * / Newer to step through the commits that changed those lines.
+ * Shows what history[index] changed in the file, at the lines a line or function history follows,
+ * with Older / Newer to step through the commits that changed those lines (`of`).
  */
 export async function showLineRevisionChanges(
   deps: RevisionDeps,
   file: HistoryFile,
   history: LineRevision[],
   index: number,
+  of: 'lines' | 'function' = 'lines',
 ): Promise<void> {
   const revision = history[index];
   if (!revision) return;
@@ -73,12 +74,18 @@ export async function showLineRevisionChanges(
     deps,
     {
       ...(await revisionInput(deps, file, revision, 0)),
-      history: { ...historyPosition(history, index), of: 'lines' },
+      history: { ...historyPosition(history, index), of },
       ...(revision.lines && { followedLines: revision.lines }),
     },
     {
       navigate: (direction) =>
-        showLineRevisionChanges(deps, file, history, direction === 'older' ? index + 1 : index - 1),
+        showLineRevisionChanges(
+          deps,
+          file,
+          history,
+          direction === 'older' ? index + 1 : index - 1,
+          of,
+        ),
     },
   );
 }

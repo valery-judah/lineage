@@ -74,6 +74,11 @@ export const FEATURE_SWITCHES: readonly FeatureSwitch[] = [
     detail: 'The commits that changed the selected lines, in the Lineage sidebar',
   },
   {
+    setting: 'lineage.views.functionHistory.enabled',
+    label: 'Function History view',
+    detail: 'The commits that changed the function at the cursor, in the Lineage sidebar',
+  },
+  {
     setting: 'lineage.remotes.enabled',
     label: 'Remote links',
     detail: 'Open or copy links to GitHub, GitLab, Bitbucket, Azure DevOps, and Gitea',

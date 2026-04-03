@@ -56,6 +56,7 @@ import { type ChangesNode, ChangesView, OPEN_CHANGED_FILE_COMMAND } from './view
 import { CommitsView } from './views/commits-view';
 import { FILE_HISTORY_CHART_VIEW_ID, FileHistoryChartView } from './views/file-history-chart';
 import { type FileHistoryNode, FileHistoryView } from './views/file-history-view';
+import { type FunctionHistoryNode, FunctionHistoryView } from './views/function-history-view';
 import {
   type CommitRef,
   type FileChangeRef,
@@ -98,6 +99,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   const links = { git, gitApi, blame };
   const fileHistoryView = new FileHistoryView(revisions);
   const lineHistoryView = new LineHistoryView(revisions);
+  const functionHistoryView = new FunctionHistoryView(revisions);
   const graphView = new GraphView(revisions);
   const fileHistoryChart = new FileHistoryChartView(revisions);
   const graphCommand = (id: string, run: (deps: typeof revisions, arg: unknown) => Promise<void>) =>
@@ -178,6 +180,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     changesView,
     fileHistoryView,
     lineHistoryView,
+    functionHistoryView,
     vscode.window.registerFileDecorationProvider(new StatusFileDecorations()),
     registerCommand('lineage.commits.refresh', async () => commitsView.refresh()),
     // Commit tooltips show dates.
@@ -188,6 +191,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
       worktreesView.refresh();
       fileHistoryView.refresh();
       lineHistoryView.refresh();
+      functionHistoryView.refresh();
     }),
     registerCommand('lineage.commits.loadMore', async () => commitsView.loadMore()),
     registerCommand('lineage.branches.refresh', async () => branchesView.refresh()),
@@ -260,6 +264,14 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     registerCommand('lineage.lineHistory.openFile', (node) =>
       lineHistoryView.openFile(node as LineHistoryNode),
     ),
+    registerCommand('lineage.showFunctionHistory', () => functionHistoryView.show()),
+    registerCommand('lineage.functionHistory.refresh', async () => functionHistoryView.refresh()),
+    registerCommand('lineage.functionHistory.openChanges', (node) =>
+      functionHistoryView.openChanges(node as FunctionHistoryNode),
+    ),
+    registerCommand('lineage.functionHistory.openFile', (node) =>
+      functionHistoryView.openFile(node as FunctionHistoryNode),
+    ),
     registerCommand(SHOW_COMMIT_DETAILS_COMMAND, async (arg) => {
       const ref = commitRefOf(arg);
       if (ref) await showCommitDetails(revisions, ref.root, ref.sha);
@@ -295,8 +307,8 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
 export function deactivate(): void {}
 
 /**
- * The commit a command is about: from a command link ({ root, sha }), a File History or Line
- * History item, or a Commits view item ({ root, commit }).
+ * The commit a command is about: from a command link ({ root, sha }), a File History, Line
+ * History, or Function History item, or a Commits view item ({ root, commit }).
  */
 function commitRefOf(arg: unknown): CommitRef | undefined {
   if (!arg || typeof arg !== 'object') return undefined;

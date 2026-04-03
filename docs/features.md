@@ -138,7 +138,7 @@ This is the main reason for the project. The diff parses both versions of a file
 | Rename detection          | Show a renamed variable or function as one rename, instead of a change at every place it's used.                                                              | —                                              | P1  |
 | Change outline            | A list of the functions, classes, and methods that were added, removed, changed, or moved, with a link to each. Done (work queue item 14).                    | SemanticMerge                                  | P1  |
 | Ignore import order       | Hide changes that only reorder imports. Done (work queue item 15).                                                                                            | JetBrains                                      | P1  |
-| Function history          | Commits that changed a chosen function, following it when it moves inside the file.                                                                           | `git log -L` (built into Git), JetBrains       | P1  |
+| Function history          | Commits that changed a chosen function, following it when it moves inside the file. Done (work queue item 17).                                                | `git log -L` (built into Git), JetBrains       | P1  |
 | Moved code (across files) | Detect a function moved from one file to another in the same commit.                                                                                          | SemanticMerge                                  | P2  |
 | Structure merge           | Merge by syntax tree, so two people adding different functions at the same place don't get a conflict.                                                        | SemanticMerge, Mergiraf (free)                 | P2  |
 
@@ -312,6 +312,14 @@ Items found while comparing with PyCharm (see [pycharm-review.md](pycharm-review
 - **Settings:** `lineage.views.lineHistory.enabled` (on).
 - **Done when:** selecting `group_payouts` (lines 25–43) in `src/ledger/report.py` of the `file-chart` test repo lists its 11 commits, the oldest three from before the rename from `summary.py`; clicking one opens its change at the function, with the lines marked, and Older / Newer step through the 11 commits.
 - **Notes:** `git log -L` finds the commits and each commit's lines, in its version and its parent's; the diff viewer starts at them, keeps them from being folded, and marks them with a bar. A merge that changed the lines in a way neither parent did is listed without lines, since Git shows no patch for it. In the working copy, the selection is mapped to HEAD's lines with the line diff that blame uses, so a changed line follows the line it replaced; selected lines with uncommitted changes add an **Uncommitted changes** item that compares the working copy with HEAD. The view only reads history while it's shown, waits for the selection to settle, and reads it again when HEAD moves.
+
+### 17. Function history (P1, section 11) — done
+
+- **What:** the commits that changed one function, method, or class, as JetBrains's Show History for Method lists them, following it when it moves within the file or its name changes.
+- **Where:** a Function History view in the Lineage sidebar, following the function at the cursor; **Lineage: Show Function History** in the editor's right-click menu.
+- **Settings:** `lineage.views.functionHistory.enabled` (on).
+- **Done when:** with the cursor in `group_payouts` in `src/ledger/report.py` of the `file-chart` test repo, the view lists its 11 commits out of the file's 49, the oldest ones from before the rename from `summary.py`; clicking one opens its change at the function, marked on both sides.
+- **Notes:** the view reads the file's history (`git log --follow`), and for each commit, newest first, finds the function by its name and class in the commit's version and its parent's, from the engine's outline. A commit whose two versions of the function have the same text didn't change it, so a commit that only moved it is left out. When the parent has no function with that name, the structure diff's outline says which definition it was (a new name, or a move into another class), and the view follows that one. It stops at the commit that added the function. Each version is read and parsed once, since a commit's version is usually the next commit's parent's. Merge commits aren't checked, as in the File History view. The diff viewer shows the function's lines with the same marks as a line history.
 
 ### 19. Branches (P1, section 3) — done
 

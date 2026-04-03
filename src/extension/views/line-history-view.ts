@@ -30,16 +30,19 @@ interface FollowedLines {
   uncommitted: boolean;
 }
 
-export type LineHistoryNode =
-  | {
-      kind: 'commit';
-      file: TrackedFile;
-      history: LineRevision[];
-      index: number;
-      /** Tag names by commit, for the whole repository. */
-      tags: Map<string, string[]>;
-    }
-  | { kind: 'uncommitted'; followed: FollowedLines };
+/** A commit of a line or function history. */
+export interface LineCommitNode {
+  kind: 'commit';
+  file: TrackedFile;
+  history: LineRevision[];
+  index: number;
+  /** Tag names by commit, for the whole repository. */
+  tags: Map<string, string[]>;
+  /** Set when the function's name changed in this commit: its old name. */
+  previousName?: string;
+}
+
+export type LineHistoryNode = LineCommitNode | { kind: 'uncommitted'; followed: FollowedLines };
 
 /** Wait this long after the selection changes, so moving the cursor doesn't run git for each line. */
 const FOLLOW_DELAY_MS = 250;
@@ -116,30 +119,7 @@ export class LineHistoryView
       };
       return item;
     }
-    const revision = node.history[node.index] as LineRevision;
-    const renamed = revision.status === 'R' && revision.previousPath !== revision.path;
-    const item = commitItem(node.file.root, revision, {
-      id: `lineHistory:${revision.sha}`,
-      collapsible: false,
-      tags: node.tags.get(revision.sha) ?? [],
-      autolinks: autolinksFor(this.deps.gitApi, node.file.root),
-      ...(renamed && { note: `Renamed from ${revision.previousPath}` }),
-    });
-    if (revision.sha === node.file.shownSha) {
-      item.iconPath = new vscode.ThemeIcon('eye');
-      item.description = `${item.description as string} · shown`;
-    } else if (revision.status === 'A') {
-      item.iconPath = new vscode.ThemeIcon('diff-added');
-    } else if (renamed) {
-      item.iconPath = new vscode.ThemeIcon('diff-renamed');
-    }
-    item.contextValue = 'lineRevision';
-    item.command = {
-      command: 'lineage.lineHistory.openChanges',
-      title: 'Open Changes',
-      arguments: [node],
-    };
-    return item;
+    return revisionItem(this.deps, node, 'lineHistory');
   }
 
   async getChildren(node?: LineHistoryNode): Promise<LineHistoryNode[]> {
@@ -202,23 +182,7 @@ export class LineHistoryView
    * follows them from that commit back.
    */
   async openFile(node: LineHistoryNode): Promise<void> {
-    if (node.kind !== 'commit') return;
-    const revision = node.history[node.index];
-    if (!revision) return;
-    const uri = revisionUri({
-      root: node.file.root,
-      sha: revision.sha,
-      path: revision.path,
-      workingPath: node.file.workingPath,
-    });
-    const lines = revision.lines?.after;
-    await vscode.window.showTextDocument(await vscode.workspace.openTextDocument(uri), {
-      preview: true,
-      ...(lines &&
-        lines.end > lines.start && {
-          selection: new vscode.Range(lines.start, 0, lines.end, 0),
-        }),
-    });
+    if (node.kind === 'commit') await openFileWithLines(node);
   }
 
   /**
@@ -324,4 +288,62 @@ function sameLines(a: FollowedLines, b: FollowedLines): boolean {
     a.range?.end === b.range?.end &&
     a.uncommitted === b.uncommitted
   );
+}
+
+/** The tree item of a commit in the Line History or Function History view. */
+export function revisionItem(
+  deps: RevisionDeps,
+  node: LineCommitNode,
+  view: 'lineHistory' | 'functionHistory',
+): vscode.TreeItem {
+  const revision = node.history[node.index] as LineRevision;
+  const renamed = revision.status === 'R' && revision.previousPath !== revision.path;
+  const note = node.previousName
+    ? `Renamed from ${node.previousName}`
+    : renamed
+      ? `Renamed from ${revision.previousPath}`
+      : undefined;
+  const item = commitItem(node.file.root, revision, {
+    id: `${view}:${revision.sha}`,
+    collapsible: false,
+    tags: node.tags.get(revision.sha) ?? [],
+    autolinks: autolinksFor(deps.gitApi, node.file.root),
+    ...(note && { note }),
+  });
+  const added = revision.lines ? revision.lines.before.end === revision.lines.before.start : false;
+  if (revision.sha === node.file.shownSha) {
+    item.iconPath = new vscode.ThemeIcon('eye');
+    item.description = `${item.description as string} · shown`;
+  } else if (revision.status === 'A' || (view === 'functionHistory' && added)) {
+    item.iconPath = new vscode.ThemeIcon('diff-added');
+  } else if (renamed || node.previousName) {
+    item.iconPath = new vscode.ThemeIcon('diff-renamed');
+  }
+  item.contextValue = 'lineRevision';
+  item.command = {
+    command: `lineage.${view}.openChanges`,
+    title: 'Open Changes',
+    arguments: [node],
+  };
+  return item;
+}
+
+/** Opens the file as it was at the commit, with the followed lines selected. */
+export async function openFileWithLines(node: LineCommitNode): Promise<void> {
+  const revision = node.history[node.index];
+  if (!revision) return;
+  const uri = revisionUri({
+    root: node.file.root,
+    sha: revision.sha,
+    path: revision.path,
+    workingPath: node.file.workingPath,
+  });
+  const lines = revision.lines?.after;
+  await vscode.window.showTextDocument(await vscode.workspace.openTextDocument(uri), {
+    preview: true,
+    ...(lines &&
+      lines.end > lines.start && {
+        selection: new vscode.Range(lines.start, 0, lines.end, 0),
+      }),
+  });
 }
