@@ -18,6 +18,10 @@ All notable changes to Lineage are listed here.
 - The current branch in the Commits view says "origin/main is gone" when its upstream branch was deleted on the remote, as the Branches view does. Its tooltip uses the Branches view's words: "Tracking origin/main: 2 commits to push, 1 to pull."
 - A stash made on a detached HEAD shows the commit it was made on, such as `detached at 8c4fc0a`.
 - Hashes in messages, titles, and conflict names are always 7 characters long.
+- The diff viewer names the older side of a commit's change by the parent's own hash and subject, such as `b25af39 · Handle empty input in truncate()`, where it said `142711e^`. The newer side adds the commit's subject, author, and age. Commit pages name the parent the same way: `b25af39 → 142711e`.
+- The files on disk are called Working Tree everywhere; the diff viewer said "Working copy". A side whose version doesn't have the file says "no file in this version", where it said "(file not there)".
+- On a merge commit's **Conflict resolutions** page, the tooltip of a file's "vs second parent" tag gives the parent's subject too.
+- A comparison page's toolbar shows the two versions once, such as `main → Working Tree`, where it repeated them after the title.
 
 ### Fixed
 

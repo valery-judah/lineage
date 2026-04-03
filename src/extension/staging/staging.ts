@@ -190,15 +190,13 @@ async function readUnstaged(deps: RevisionDeps, file: StagingFile): Promise<Diff
     path: file.path,
     languageId: document?.languageId ?? languageIdForPath(file.path),
     before: {
-      label: index === undefined ? 'Staged (file not added)' : 'Staged',
+      version: { kind: 'staged' },
+      ...(index === undefined && { missing: true }),
       text: index ?? '',
     },
     after: {
-      label: !document
-        ? 'Working copy (file deleted)'
-        : document.isDirty
-          ? 'Working copy (unsaved)'
-          : 'Working copy',
+      version: { kind: 'workingTree', ...(document?.isDirty && { unsaved: true }) },
+      ...(!document && { missing: true }),
       text: document?.getText() ?? '',
     },
   };
@@ -212,8 +210,16 @@ async function readStaged(deps: RevisionDeps, file: StagingFile): Promise<DiffIn
   return {
     path: file.path,
     languageId: languageIdForPath(file.path),
-    before: { label: head === undefined ? 'HEAD (file not there)' : 'HEAD', text: head ?? '' },
-    after: { label: index === undefined ? 'Staged (file removed)' : 'Staged', text: index ?? '' },
+    before: {
+      version: { kind: 'head' },
+      ...(head === undefined && { missing: true }),
+      text: head ?? '',
+    },
+    after: {
+      version: { kind: 'staged' },
+      ...(index === undefined && { missing: true }),
+      text: index ?? '',
+    },
   };
 }
 

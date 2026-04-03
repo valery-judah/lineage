@@ -45,7 +45,7 @@ Opening a diff:
 
 1. The extension host gets both versions of the file: from Git (`git show <sha>:<path>`) or from the unsaved editor.
 2. It sends both texts to the worker. The worker returns a list of changes: text ranges on each side, each marked added, removed, changed, or moved, with moved code linked to its new place.
-3. The extension host sends the texts and the changes to the webview, which draws them.
+3. The extension host sends the texts and the changes to the webview, which draws them. It sends each side's version as data, such as a commit's hash, subject, and author, and the webview words it with the helpers in `src/protocol/text.ts`, so all pages name versions the same way.
 4. When the user stages a change, the webview sends the change back. The extension host turns it into the lines it covers and runs `git apply --cached` with a patch for those lines.
 
 Showing the worktrees that other windows have open:
@@ -99,7 +99,7 @@ One package, with each part in its own folder and its own `tsconfig.json`. The e
 │   │   ├── history-chart/    File History Chart: rows by author, time axis, zoom
 │   │   ├── merge/            conflicts page and three-pane merge tool
 │   │   └── shared/           theme colors, message client, popup menu, toolbar buttons, lines to drag between columns
-│   └── protocol/             message types, the limits of the sizes set by dragging, and text helpers (short hashes, plurals, paths), shared by the extension host and the webview
+│   └── protocol/             message types, the limits of the sizes set by dragging, and text helpers (short hashes, plurals, paths, version names), shared by the extension host and the webview
 ├── grammars/                 tree-sitter .wasm files, copied from npm packages or GitHub releases by scripts/build-grammars.mjs and committed
 ├── test/
 │   ├── unit/                 Vitest: engine, git output parsers, templates, remote links, merge, graph

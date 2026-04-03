@@ -4,13 +4,16 @@ import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type {
+  AppliedChanges,
   ConflictSideAction,
   MergeSideInfo,
   OperationInfo,
   OperationKind,
+  Version,
 } from '../../protocol/messages';
-import { shortSha } from '../../protocol/text';
+import { shortSha, versionName } from '../../protocol/text';
 import type { GitRunner } from '../git/runner';
+import { commitVersion } from '../revisions/versions';
 
 /** A file Git couldn't merge, and what each side did to it. */
 export interface ConflictedFile {
@@ -54,11 +57,19 @@ export async function readConflictedFiles(git: GitRunner, root: string): Promise
   return parseConflictedFiles(output);
 }
 
-/** The title and sides of conflicts that no merge, rebase, cherry-pick, or revert left. */
+/** What applied the changes, and the sides, of conflicts that no operation left. */
 export interface LooseConflicts {
-  title: string;
+  applied: AppliedChanges;
   ours: MergeSideInfo;
   theirs: MergeSideInfo;
+}
+
+/** The branch checked out, or HEAD's commit when it's detached. */
+async function currentVersion(run: (args: string[]) => Promise<string>): Promise<Version> {
+  const branch = await run(['symbolic-ref', '--short', '-q', 'HEAD']).catch(() => '');
+  if (branch) return { kind: 'branch', name: branch };
+  const sha = await run(['rev-parse', 'HEAD']).catch(() => '');
+  return sha ? commitVersion(sha) : { kind: 'head' };
 }
 
 /**
@@ -70,43 +81,50 @@ const STASH_MARKER = /^>>>>>>> Stashed changes(?::.*)?$/m;
 /**
  * Names the sides of conflicts that Git left without an operation in progress. `git stash apply`
  * leaves such conflicts and labels the stash's side "Stashed changes" in the files; `git apply
- * --3way` leaves them too. `title` is for when no file shows they came from a stash, such as a
- * file deleted on one side, which has no conflict markers.
+ * --3way` leaves them too. When no file shows they came from a stash, such as a file deleted on
+ * one side, which has no conflict markers, they're "the applied changes".
  */
 export async function looseConflicts(
   git: GitRunner,
   root: string,
   files: readonly ConflictedFile[],
-  title = 'Conflicted files',
 ): Promise<LooseConflicts> {
   const run = (args: string[]) => git.run(args, { cwd: root }).then((output) => output.trim());
-  const branch = await run(['symbolic-ref', '--short', '-q', 'HEAD']).catch(() => '');
-  const head = branch || shortSha(await run(['rev-parse', 'HEAD']).catch(() => 'HEAD'));
-  const ours = {
-    name: head,
-    detail: branch ? `${branch}, your branch` : `${head}, the current commit`,
+  const head = await currentVersion(run);
+  const ours: MergeSideInfo = {
+    version: head,
+    detail:
+      head.kind === 'branch'
+        ? `${head.name}, your branch`
+        : `${versionName(head)}, the current commit`,
   };
   for (const file of files) {
     const text = await readFile(join(root, file.path), 'utf8').catch(() => '');
     if (STASH_MARKER.test(text)) {
       return {
-        title: `Applying a stash to ${head}`,
+        applied: 'stash',
         ours,
-        theirs: { name: 'the stash', detail: 'the stash being applied' },
+        theirs: { version: { kind: 'stash' }, detail: 'the stash being applied' },
       };
     }
   }
   return {
-    title,
+    applied: 'changes',
     ours,
-    theirs: { name: 'the applied changes', detail: 'the changes being applied' },
+    theirs: { version: { kind: 'applied' }, detail: 'the changes being applied' },
   };
 }
 
-/** The branch name in a merge message: "Merge branch 'feature/x' into main" → "feature/x". */
-export function mergedName(message: string): string | undefined {
+/** What a merge message names: "Merge branch 'feature/x' into main" → the branch feature/x. */
+export function mergedVersion(message: string): Version | undefined {
   const firstLine = message.split('\n')[0] ?? '';
-  return /^Merge (?:remote-tracking branch|branch|tag|commit) '([^']+)'/.exec(firstLine)?.[1];
+  const match = /^Merge (remote-tracking branch|branch|tag|commit) '([^']+)'/.exec(firstLine);
+  if (!match) return undefined;
+  const [, kind, name = ''] = match;
+  if (kind === 'remote-tracking branch') return { kind: 'remote', name };
+  if (kind === 'tag') return { kind: 'tag', name };
+  if (kind === 'commit') return commitVersion(name);
+  return { kind: 'branch', name };
 }
 
 async function readText(path: string): Promise<string | undefined> {
@@ -126,32 +144,47 @@ export async function readOperation(
   const gitDir = await run(['rev-parse', '--absolute-git-dir']);
   const at = (name: string) => join(gitDir, name);
   const summary = (sha: string) => run(['log', '-1', '--format=%s', sha]).catch(() => '');
-  const branch = await run(['symbolic-ref', '--short', '-q', 'HEAD']).catch(() => '');
-  const current = branch || shortSha(await run(['rev-parse', 'HEAD']).catch(() => ''));
+  const current = await currentVersion(run);
+  const currentName = versionName(current);
+  const yours: MergeSideInfo = { version: current, detail: `${currentName}, your branch` };
 
   const mergeHead = await readText(at('MERGE_HEAD'));
   if (mergeHead) {
     const sha = mergeHead.split('\n')[0] ?? '';
-    const name = mergedName((await readText(at('MERGE_MSG'))) ?? '') ?? shortSha(sha);
+    const other = mergedVersion((await readText(at('MERGE_MSG'))) ?? '') ?? commitVersion(sha);
     return {
       kind: 'merge',
-      title: `Merging ${name} into ${current}`,
-      ours: { name: current, detail: `${current}, your branch` },
-      theirs: { name, detail: `${name}, the branch being merged` },
+      current,
+      other,
+      ours: yours,
+      theirs: { version: other, detail: `${versionName(other)}, the branch being merged` },
     };
   }
 
   for (const folder of ['rebase-merge', 'rebase-apply']) {
     if (!existsSync(at(folder))) continue;
-    const headName = ((await readText(at(`${folder}/head-name`))) ?? '').replace(
-      /^refs\/heads\//,
-      '',
-    );
+    const headName = (await readText(at(`${folder}/head-name`))) ?? '';
+    // A branch, or "detached HEAD" when the rebase started without one.
+    const rebased: Version = headName.startsWith('refs/heads/')
+      ? { kind: 'branch', name: headName.slice('refs/heads/'.length) }
+      : { kind: 'head' };
+    const rebasedName = versionName(rebased);
     const onto = (await readText(at(`${folder}/onto`))) ?? '';
-    const ontoName =
-      (await run(['name-rev', '--name-only', '--no-undefined', '--refs=refs/heads/*', onto])
-        .then((name) => name.replace(/^refs\/heads\//, ''))
-        .catch(() => '')) || shortSha(onto);
+    const ontoBranch = await run([
+      'name-rev',
+      '--name-only',
+      '--no-undefined',
+      '--refs=refs/heads/*',
+      onto,
+    ])
+      .then((name) => name.replace(/^refs\/heads\//, ''))
+      .catch(() => '');
+    // name-rev says "main~2" for a commit behind a branch: that's the commit, not the branch.
+    const ontoVersion: Version =
+      ontoBranch && !/[~^]/.test(ontoBranch)
+        ? { kind: 'branch', name: ontoBranch }
+        : commitVersion(onto);
+    const ontoName = versionName(ontoVersion);
     const stopped = (await readText(at('REBASE_HEAD'))) ?? '';
     const done = Number(
       (await readText(at(`${folder}/${folder === 'rebase-merge' ? 'msgnum' : 'next'}`))) ?? '',
@@ -161,18 +194,19 @@ export async function readOperation(
     );
     const progress =
       Number.isInteger(done) && Number.isInteger(total) && total > 0 ? { done, total } : undefined;
-    const commit = stopped ? `${shortSha(stopped)} ${await summary(stopped)}`.trim() : 'a commit';
-    const branchName = headName || 'the branch';
+    const subject = stopped ? await summary(stopped) : '';
+    const commit = stopped ? `${shortSha(stopped)} ${subject}`.trim() : 'a commit';
     return {
       kind: 'rebase',
-      title: `Rebasing ${branchName} onto ${ontoName}${progress ? ` (commit ${progress.done} of ${progress.total})` : ''}`,
+      current: rebased,
+      other: ontoVersion,
       ours: {
-        name: ontoName,
-        detail: `${ontoName}, with the commits of ${branchName} rebased so far`,
+        version: ontoVersion,
+        detail: `${ontoName}, with the commits of ${rebasedName} rebased so far`,
       },
       theirs: {
-        name: stopped ? shortSha(stopped) : branchName,
-        detail: `${commit}, from ${branchName}`,
+        version: stopped ? commitVersion(stopped, { subject }) : rebased,
+        detail: `${commit}, from ${rebasedName}`,
       },
       ...(progress && { progress }),
     };
@@ -184,15 +218,18 @@ export async function readOperation(
   ] as const) {
     const sha = await readText(at(file));
     if (!sha) continue;
-    const commit = `${shortSha(sha)} ${await summary(sha)}`.trim();
-    const picking = kind === 'cherry-pick';
+    const subject = await summary(sha);
+    const other = commitVersion(sha, { subject });
+    const commit = `${shortSha(sha)} ${subject}`.trim();
     return {
       kind,
-      title: picking ? `Cherry-picking ${commit} onto ${current}` : `Reverting ${commit}`,
-      ours: { name: current, detail: `${current}, your branch` },
-      theirs: picking
-        ? { name: shortSha(sha), detail: `${commit}, the commit being cherry-picked` }
-        : { name: `revert of ${shortSha(sha)}`, detail: `The changes that undo ${commit}` },
+      current,
+      other,
+      ours: yours,
+      theirs:
+        kind === 'cherry-pick'
+          ? { version: other, detail: `${commit}, the commit being cherry-picked` }
+          : { version: other, undo: true, detail: `The changes that undo ${commit}` },
     };
   }
   return undefined;

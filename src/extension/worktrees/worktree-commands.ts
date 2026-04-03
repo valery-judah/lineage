@@ -587,14 +587,16 @@ export async function showWorktreeFileChange(
       path: file.path,
       languageId: languageIdForPath(file.path),
       before: {
-        label: before === undefined ? 'HEAD (file not there)' : 'HEAD',
+        version: { kind: 'head' },
+        ...(basePath !== file.path && { path: basePath }),
+        ...(before === undefined && { missing: true }),
         text: before ?? '',
       },
-      after: { label: 'Working copy (file not there)', text: '' },
+      after: { version: { kind: 'workingTree' }, missing: true, text: '' },
     });
     return;
   }
   const document = await vscode.workspace.openTextDocument(workingUri);
   const context = { root: folder, workingPath: file.path, workingUri, document };
-  await compareWithRevision(deps, context, 'HEAD', basePath, 'HEAD');
+  await compareWithRevision(deps, context, 'HEAD', basePath, { kind: 'head' });
 }

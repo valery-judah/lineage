@@ -6,12 +6,13 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { GitRunner } from '../../../src/extension/git/runner';
 import {
   acceptSide,
-  mergedName,
+  mergedVersion,
   parseConflictedFiles,
   readConflictedFiles,
   readConflictVersions,
   readOperation,
 } from '../../../src/extension/merge/conflict-state';
+import { operationHeading } from '../../../src/protocol/text';
 
 describe('parseConflictedFiles', () => {
   it('reads what each side did from the stage modes', () => {
@@ -30,13 +31,19 @@ describe('parseConflictedFiles', () => {
   });
 });
 
-describe('mergedName', () => {
-  it('reads the branch from a merge message', () => {
-    expect(mergedName("Merge branch 'feature/discounts'\n\n# Conflicts:")).toBe(
-      'feature/discounts',
-    );
-    expect(mergedName("Merge remote-tracking branch 'origin/main' into dev")).toBe('origin/main');
-    expect(mergedName('Something else')).toBeUndefined();
+describe('mergedVersion', () => {
+  it('reads what a merge message names', () => {
+    expect(mergedVersion("Merge branch 'feature/discounts'\n\n# Conflicts:")).toEqual({
+      kind: 'branch',
+      name: 'feature/discounts',
+    });
+    expect(mergedVersion("Merge remote-tracking branch 'origin/main' into dev")).toEqual({
+      kind: 'remote',
+      name: 'origin/main',
+    });
+    expect(mergedVersion("Merge tag 'v1.1.0'")).toEqual({ kind: 'tag', name: 'v1.1.0' });
+    expect(mergedVersion("Merge commit '2b8b504'")).toEqual({ kind: 'commit', sha: '2b8b504' });
+    expect(mergedVersion('Something else')).toBeUndefined();
   });
 });
 
@@ -82,12 +89,16 @@ describe('a merge in progress', () => {
 
   it('names the operation and its sides', async () => {
     const operation = await readOperation(git, dir);
+    const main = { kind: 'branch', name: 'main' };
+    const side = { kind: 'branch', name: 'side' };
     expect(operation).toMatchObject({
       kind: 'merge',
-      title: 'Merging side into main',
-      ours: { name: 'main' },
-      theirs: { name: 'side' },
+      current: main,
+      other: side,
+      ours: { version: main, detail: 'main, your branch' },
+      theirs: { version: side, detail: 'side, the branch being merged' },
     });
+    expect(operation && operationHeading(operation)).toBe('Merging side into main');
   });
 
   it('lists the conflicted file and its three versions', async () => {

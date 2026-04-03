@@ -209,9 +209,9 @@ describe('stash commands', () => {
     const conflicted = await readConflictedFiles(git, root);
     expect(conflicted).toMatchObject([{ path: 'a.txt', ours: 'modified', theirs: 'modified' }]);
     expect(await looseConflicts(git, root, conflicted)).toEqual({
-      title: 'Applying a stash to main',
-      ours: { name: 'main', detail: 'main, your branch' },
-      theirs: { name: 'the stash', detail: 'the stash being applied' },
+      applied: 'stash',
+      ours: { version: { kind: 'branch', name: 'main' }, detail: 'main, your branch' },
+      theirs: { version: { kind: 'stash' }, detail: 'the stash being applied' },
     });
   });
 
@@ -241,7 +241,7 @@ describe('stash commands', () => {
     expect((await applyStash(git, root, long, false)).conflicts).toEqual(['renamed.txt']);
     expect(read('renamed.txt')).toContain('>>>>>>> Stashed changes:long.txt');
     const conflicted = await readConflictedFiles(git, root);
-    expect((await looseConflicts(git, root, conflicted)).theirs.name).toBe('the stash');
+    expect((await looseConflicts(git, root, conflicted)).applied).toBe('stash');
   });
 
   it('throws Git’s message when local changes are in the way', async () => {

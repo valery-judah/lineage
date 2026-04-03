@@ -31,7 +31,7 @@ Priorities:
 | Open line's commit       | Open the diff of the commit that last changed the current line.                                       | P0  |
 | Open file at revision    | Open a read-only copy of the file as it was at a given commit.                                        | P0  |
 | File history chart       | The file's commits on a time axis by author, with lines added and deleted. Done (work queue item 13). | P2  |
-| Restore file             | Replace the working copy with the file from a chosen revision.                                        | P1  |
+| Restore file             | Replace the working tree with the file from a chosen revision.                                        | P1  |
 
 ## 3. Sidebar views
 
@@ -311,7 +311,7 @@ Items found while comparing with PyCharm (see [pycharm-review.md](pycharm-review
 - **Where:** a Line History view in the Lineage sidebar, following the active editor's selection; **Lineage: Show Line History** in the editor's right-click menu.
 - **Settings:** `lineage.views.lineHistory.enabled` (on).
 - **Done when:** selecting `group_payouts` (lines 25–43) in `src/ledger/report.py` of the `file-chart` test repo lists its 11 commits, the oldest three from before the rename from `summary.py`; clicking one opens its change at the function, with the lines marked, and Older / Newer step through the 11 commits.
-- **Notes:** `git log -L` finds the commits and each commit's lines, in its version and its parent's; the diff viewer starts at them, keeps them from being folded, and marks them with a bar. A merge that changed the lines in a way neither parent did is listed without lines, since Git shows no patch for it. In the working copy, the selection is mapped to HEAD's lines with the line diff that blame uses, so a changed line follows the line it replaced; selected lines with uncommitted changes add an **Uncommitted changes** item that compares the working copy with HEAD. The view only reads history while it's shown, waits for the selection to settle, and reads it again when HEAD moves.
+- **Notes:** `git log -L` finds the commits and each commit's lines, in its version and its parent's; the diff viewer starts at them, keeps them from being folded, and marks them with a bar. A merge that changed the lines in a way neither parent did is listed without lines, since Git shows no patch for it. In the working tree, the selection is mapped to HEAD's lines with the line diff that blame uses, so a changed line follows the line it replaced; selected lines with uncommitted changes add an **Uncommitted changes** item that compares the working tree with HEAD. The view only reads history while it's shown, waits for the selection to settle, and reads it again when HEAD moves.
 
 ### 17. Function history (P1, section 11) — done
 

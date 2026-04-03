@@ -21,9 +21,8 @@ async function viewData(applyNonConflicting: boolean): Promise<MergeViewData> {
   return {
     path: 'x.txt',
     languageId: 'plaintext',
-    title: 'Merging',
-    ours: { name: 'main', detail: 'main' },
-    theirs: { name: 'feature', detail: 'feature' },
+    ours: { version: { kind: 'branch', name: 'main' }, detail: 'main' },
+    theirs: { version: { kind: 'branch', name: 'feature' }, detail: 'feature' },
     base,
     oursText: ours,
     theirsText: theirs,

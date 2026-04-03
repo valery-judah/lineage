@@ -13,7 +13,7 @@ import type {
   SyntaxTheme,
   WebviewToExtension,
 } from '../../protocol/messages';
-import { shortSha } from '../../protocol/text';
+import { changesTitle, shortSha } from '../../protocol/text';
 import { dateFormat, dateSource } from '../blame/settings';
 import type { CommitDetails } from '../git/commits';
 import { languageIdForPath } from '../languages';
@@ -91,7 +91,7 @@ export class ChangesPanel {
     current.source = source;
     current.inputs = [];
     current.diffs = source.data.files.map(() => ({ status: 'loading' }));
-    current.panel.title = source.data.title;
+    current.panel.title = changesTitle(source.data);
     current.panel.reveal();
     current.watchStaged(source);
     current.postPage();
@@ -220,11 +220,21 @@ export class ChangesPanel {
     let input = this.inputs[index];
     if (!input) {
       const { before, after } = await source.readFile(file);
+      const { versions } = source.data;
       input = {
         path: file.path,
         languageId: languageIdForPath(file.path),
-        before: { label: file.beforeLabel ?? source.data.labels.before, text: before ?? '' },
-        after: { label: source.data.labels.after, text: after ?? '' },
+        before: {
+          version: file.before ?? versions.before,
+          ...(file.previousPath && file.previousPath !== file.path && { path: file.previousPath }),
+          ...(before === undefined && { missing: true }),
+          text: before ?? '',
+        },
+        after: {
+          version: versions.after,
+          ...(after === undefined && { missing: true }),
+          text: after ?? '',
+        },
       };
       this.inputs[index] = input;
     }

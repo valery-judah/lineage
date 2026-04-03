@@ -171,7 +171,7 @@ export class FunctionHistoryView
       { root: file.root, workingPath: file.workingPath, workingUri: document.uri, document },
       'HEAD',
       file.workingPath,
-      'HEAD',
+      { kind: 'head' },
       undefined,
       { ...(committedLines && { before: committedLines }), after: definition.lines },
     );

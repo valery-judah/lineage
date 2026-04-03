@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type {
+  DiffSide,
   DiffViewData,
   FileListPosition,
   HistoryPosition,
@@ -8,6 +9,7 @@ import type {
   StagingInfo,
   SyntaxTheme,
 } from '../../protocol/messages';
+import { joinFacts, versionLabel } from '../../protocol/text';
 import { usePaneSizes } from '../shared/Sash';
 import { TextButton, ToolGroup, ToolSeparator } from '../shared/toolbar';
 import { onMessage, postMessage } from '../shared/vscode-api';
@@ -158,15 +160,19 @@ export function DiffApp() {
       </header>
       {settings.layout === 'inline' ? (
         <div className="side-headers single">
-          <div>
-            {data.before.label} → {data.after.label}
+          <div title={`${sideText(data.before)} → ${sideText(data.after)}`}>
+            <SideLabel side={data.before} /> → <SideLabel side={data.after} />
           </div>
         </div>
       ) : (
         <div className="side-headers">
-          <div>{data.before.label}</div>
+          <div title={sideText(data.before)}>
+            <SideLabel side={data.before} />
+          </div>
           <div />
-          <div>{data.after.label}</div>
+          <div title={sideText(data.after)}>
+            <SideLabel side={data.after} />
+          </div>
         </div>
       )}
       <FileDiff
@@ -264,6 +270,27 @@ function FileListControls({ list }: { list: FileListPosition }) {
       }}
       onStep={(direction) => postMessage({ type: 'openListFile', direction, start: 'first' })}
     />
+  );
+}
+
+/** A side has no file in a version that exists; "none" versions say that themselves. */
+function missingNote(side: DiffSide): string | undefined {
+  return side.missing && side.version.kind !== 'none' ? 'no file in this version' : undefined;
+}
+
+/** A side's version, the file's path in it when it had another, and a note when it isn't there. */
+function sideText(side: DiffSide): string {
+  return joinFacts(versionLabel(side.version), side.path, missingNote(side));
+}
+
+function SideLabel({ side }: { side: DiffSide }) {
+  const missing = missingNote(side);
+  return (
+    <>
+      {versionLabel(side.version)}
+      {side.path && ` · ${side.path}`}
+      {missing && <span className="missing-file"> · {missing}</span>}
+    </>
   );
 }
 

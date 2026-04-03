@@ -87,8 +87,8 @@ describe('lineTerminators', () => {
 describe('endingChanges', () => {
   const data = (before: string, after: string, alignment: [number, number][]) =>
     ({
-      before: { label: '', text: before },
-      after: { label: '', text: after },
+      before: { version: { kind: 'head' }, text: before },
+      after: { version: { kind: 'workingTree' }, text: after },
       result: { alignment },
     }) as unknown as DiffViewData;
 
@@ -356,8 +356,8 @@ describe('lineKinds', () => {
     alignment: [number, number][],
   ) => {
     const data = {
-      before: { label: '', text: before },
-      after: { label: '', text: after },
+      before: { version: { kind: 'head' }, text: before },
+      after: { version: { kind: 'workingTree' }, text: after },
       result: {
         alignment,
         changes: changes.map((change) => ({
@@ -523,8 +523,8 @@ describe('insertionLine', () => {
 describe('diffBlocks', () => {
   it('gives each block its lines on both sides, empty where it has none', () => {
     const data = {
-      before: { label: '', text: 'a\nb\nc\n' },
-      after: { label: '', text: 'a\nB\nc\nd\n' },
+      before: { version: { kind: 'head' }, text: 'a\nb\nc\n' },
+      after: { version: { kind: 'workingTree' }, text: 'a\nB\nc\nd\n' },
       result: {
         alignment: [
           [0, 0],
@@ -553,8 +553,8 @@ describe('diffBlocks', () => {
   it('calls a block changed when its other side has only a blank line, as PyCharm does', () => {
     // "x" is removed, and a blank line takes its place.
     const data = {
-      before: { label: '', text: 'a\nx\nb\n' },
-      after: { label: '', text: 'a\n\nb\n' },
+      before: { version: { kind: 'head' }, text: 'a\nx\nb\n' },
+      after: { version: { kind: 'workingTree' }, text: 'a\n\nb\n' },
       result: {
         alignment: [
           [0, 0],
@@ -583,8 +583,8 @@ describe('diffBlocks', () => {
   it('calls a block changed when a line keeps code of its own next to code that moved out', () => {
     // `a * b` moved into a new variable: the old line keeps `return round(… - d)`.
     const data = {
-      before: { label: '', text: 'return round(a * b - d)\n' },
-      after: { label: '', text: 't = a * b\nreturn round(t - d)\n' },
+      before: { version: { kind: 'head' }, text: 'return round(a * b - d)\n' },
+      after: { version: { kind: 'workingTree' }, text: 't = a * b\nreturn round(t - d)\n' },
       result: {
         alignment: [[0, 1]],
         changes: [
@@ -608,8 +608,8 @@ describe('diffBlocks', () => {
 
   it('keeps a line that moved whole as moved, with the ";" at its end', () => {
     const data = {
-      before: { label: '', text: 'a: string;\nb: number;\n' },
-      after: { label: '', text: 'b: number;\na: string;\n' },
+      before: { version: { kind: 'head' }, text: 'a: string;\nb: number;\n' },
+      after: { version: { kind: 'workingTree' }, text: 'b: number;\na: string;\n' },
       result: {
         alignment: [[0, 1]],
         changes: [{ kind: 'moved', before: { start: 11, end: 20 }, after: { start: 0, end: 9 } }],

@@ -2,7 +2,7 @@
 // incoming commits. Expanding a commit lists its changed files.
 import * as path from 'node:path';
 import * as vscode from 'vscode';
-import { plural } from '../../protocol/text';
+import { operationHeading, plural } from '../../protocol/text';
 import { isOn } from '../features';
 import {
   type BranchStatus,
@@ -203,7 +203,7 @@ export class CommitsView implements vscode.TreeDataProvider<Node>, vscode.Dispos
       : undefined;
     if (operation) {
       const conflicts = (await readConflictedFiles(this.git, root)).length;
-      nodes.push({ kind: 'operation', root, title: operation.title, conflicts });
+      nodes.push({ kind: 'operation', root, title: operationHeading(operation), conflicts });
     }
     nodes.push({ kind: 'status', root, status });
     if (status.behind > 0) nodes.push({ kind: 'incoming', root, count: status.behind });
