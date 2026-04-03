@@ -210,7 +210,10 @@ describe('stash commands', () => {
     expect(conflicted).toMatchObject([{ path: 'a.txt', ours: 'modified', theirs: 'modified' }]);
     expect(await looseConflicts(git, root, conflicted)).toEqual({
       applied: 'stash',
-      ours: { version: { kind: 'branch', name: 'main' }, detail: 'main, your branch' },
+      ours: {
+        version: { kind: 'branch', name: 'main', current: true },
+        detail: 'main, your branch',
+      },
       theirs: { version: { kind: 'stash' }, detail: 'the stash being applied' },
     });
   });

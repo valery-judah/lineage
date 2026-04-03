@@ -1438,17 +1438,26 @@ button.hash:hover {
   flex-direction: column;
   min-height: 100%;
   box-sizing: border-box;
-  padding: 12px 16px;
+  padding: var(--space-5) var(--space-6);
+}
+
+.conflicts-header {
+  margin-bottom: var(--space-5);
 }
 
 .conflicts-header h1 {
-  margin: 0 0 4px;
-  font-size: 1.3em;
+  margin: 0 0 var(--space-2);
+  font-size: var(--text-xl);
   font-weight: 600;
 }
 
 .conflicts-header p {
-  margin: 0 0 12px;
+  margin: 0;
+}
+
+/* Scrolls sideways when the view is narrower than the table can get. */
+.conflicts-table-frame {
+  overflow-x: auto;
 }
 
 .conflicts-table {
@@ -1457,15 +1466,14 @@ button.hash:hover {
 }
 
 .conflicts-table th {
-  padding: 4px 8px;
+  padding: var(--space-2) var(--space-4);
   border-bottom: 1px solid var(--diff-border);
   font-weight: 600;
   text-align: left;
-  white-space: nowrap;
 }
 
 .conflicts-table td {
-  padding: 4px 8px;
+  padding: var(--space-2) var(--space-4);
   border-bottom: 1px solid var(--diff-border);
   vertical-align: middle;
 }
@@ -1474,17 +1482,21 @@ button.hash:hover {
   background: var(--vscode-list-hoverBackground);
 }
 
-.conflict-path {
-  font-weight: 600;
+/* A file's status letter and name, and what each side did to it: "M Modified". */
+.conflict-file,
+.side-action {
+  display: inline-flex;
+  gap: var(--space-3);
+  align-items: baseline;
+  max-width: 100%;
+  white-space: nowrap;
 }
 
-.conflict-path .muted {
-  font-weight: normal;
-}
-
+/* The buttons wrap when the view is narrow; their labels don't. */
 .conflicts-table .row-actions {
   display: flex;
-  gap: 4px;
+  flex-wrap: wrap;
+  gap: var(--space-2);
   justify-content: flex-end;
   white-space: nowrap;
 }
@@ -1538,14 +1550,17 @@ button.hash:hover {
     );
 }
 
+/* The pane titles, the same size as the diff viewer's. */
 .merge-headers {
-  font-size: 0.9em;
+  font-size: var(--text-s);
   border-bottom: 1px solid var(--diff-border);
 }
 
 .merge-header {
-  padding: 2px 8px;
+  height: var(--height-bar);
+  padding: 0 var(--space-5);
   overflow: hidden;
+  line-height: var(--height-bar);
   text-overflow: ellipsis;
   white-space: nowrap;
 }

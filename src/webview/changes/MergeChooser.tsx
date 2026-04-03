@@ -1,11 +1,10 @@
 import type { MergeInfo, MergeView } from '../../protocol/messages';
-import { parentName, plural, shortSha } from '../../protocol/text';
+import { capitalize, parentName, plural, shortSha } from '../../protocol/text';
 import { postMessage } from '../shared/vscode-api';
 
 /** "First parent", "Second parent", …, "Parent 6". */
 function parentLabel(index: number): string {
-  const name = parentName(index);
-  return name.charAt(0).toUpperCase() + name.slice(1);
+  return capitalize(parentName(index));
 }
 
 function fileCount(count: number): string {

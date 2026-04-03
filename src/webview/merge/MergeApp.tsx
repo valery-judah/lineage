@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { MergeViewData, SyntaxTheme } from '../../protocol/messages';
-import { conflictsHeading, sideName } from '../../protocol/text';
+import { conflictsHeadingParts, operationStep, sideName } from '../../protocol/text';
 import { useDiffSettings } from '../diff/settings';
 import { Button } from '../shared/buttons';
 import { MenuCheck, PopupMenu } from '../shared/PopupMenu';
@@ -8,6 +8,7 @@ import { Icon, IconButton, ToolGroup, ToolSeparator } from '../shared/toolbar';
 import { onMessage, postMessage } from '../shared/vscode-api';
 import { MergeEditor } from './merge-editor';
 import { type MergeProgress, progressText } from './merge-model';
+import { HeadingParts, SideName } from './sides';
 
 /** The merge tool for one conflicted file: yours │ result │ theirs. */
 export function MergeApp() {
@@ -79,6 +80,8 @@ export function MergeApp() {
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
+  const step = data?.operation && operationStep(data.operation);
+
   const apply = () => {
     const current = editor.current;
     if (!current) return;
@@ -142,8 +145,9 @@ export function MergeApp() {
             {progress && progress.simple > 0 ? ` (${progress.simple})` : ''}
           </button>
           <span className="grow" />
-          <span className="muted" title={data.path}>
-            {conflictsHeading(data, 1)}
+          <span className="merge-title muted" title={data.path}>
+            <HeadingParts parts={conflictsHeadingParts(data, 1) ?? []} />
+            {step && ` · ${step}`}
           </span>
           {progress && <span>{progressText(progress)}</span>}
           <PopupMenu
@@ -165,17 +169,17 @@ export function MergeApp() {
       {data && (
         <div className="merge-headers">
           <div className="merge-header" title={data.ours.detail}>
-            Changes from <strong>{sideName(data.ours)}</strong>
-            <span className="muted"> · {data.ours.detail}</span>
+            Yours<span className="muted"> · </span>
+            <SideName side={data.ours} />
           </div>
           <div />
-          <div className="merge-header">
-            Result <span className="muted">· starts from the common ancestor; you can edit it</span>
+          <div className="merge-header" title="Starts from the common ancestor. You can edit it.">
+            Result<span className="muted"> · from the common ancestor</span>
           </div>
           <div />
           <div className="merge-header" title={data.theirs.detail}>
-            Changes from <strong>{sideName(data.theirs)}</strong>
-            <span className="muted"> · {data.theirs.detail}</span>
+            Theirs<span className="muted"> · </span>
+            <SideName side={data.theirs} />
           </div>
         </div>
       )}

@@ -1,6 +1,7 @@
 // The merge tool's rules: what each block's buttons do to the result, and which blocks are
 // still open. No CodeMirror, so it can be tested on its own.
 import type { MergeViewChunk, MergeViewData, TextRangeData } from '../../protocol/messages';
+import { plural } from '../../protocol/text';
 
 export type MergeSide = 'ours' | 'theirs';
 
@@ -165,9 +166,8 @@ export function mergeProgress(data: MergeViewData, flags: readonly ChunkFlags[])
 /** "2 conflicts and 1 change left", "All changes are handled". */
 export function progressText(progress: MergeProgress): string {
   const parts = [
-    progress.conflicts > 0 &&
-      (progress.conflicts === 1 ? '1 conflict' : `${progress.conflicts} conflicts`),
-    progress.changes > 0 && (progress.changes === 1 ? '1 change' : `${progress.changes} changes`),
+    progress.conflicts > 0 && plural(progress.conflicts, 'conflict'),
+    progress.changes > 0 && plural(progress.changes, 'change'),
   ].filter(Boolean);
   return parts.length === 0 ? 'All changes are handled' : `${parts.join(' and ')} left`;
 }
