@@ -4,10 +4,12 @@ import {
   changesTitle,
   conflictsHeading,
   joinFacts,
+  lineCountsText,
   operationHeading,
   parentName,
   plural,
   refLabel,
+  renamedFrom,
   SHORT_SHA_LENGTH,
   shortSha,
   sideName,
@@ -65,6 +67,20 @@ describe('splitPath', () => {
       folder: 'src/textkit',
     });
     expect(splitPath('README.md')).toEqual({ name: 'README.md', folder: '' });
+  });
+});
+
+describe('renamedFrom and lineCountsText', () => {
+  it('names the old file by its name in the same folder, by its path in another', () => {
+    expect(renamedFrom('src/textkit/strings.py', 'src/textkit/utils.py')).toBe('utils.py');
+    expect(renamedFrom('src/textkit/strings.py', 'lib/utils.py')).toBe('lib/utils.py');
+    expect(renamedFrom('strings.py', 'utils.py')).toBe('utils.py');
+    expect(renamedFrom('src/strings.py', 'strings.py')).toBe('strings.py');
+  });
+
+  it('says line counts in words', () => {
+    expect(lineCountsText(12, 3)).toBe('12 lines added, 3 deleted');
+    expect(lineCountsText(1, 0)).toBe('1 line added, 0 deleted');
   });
 });
 

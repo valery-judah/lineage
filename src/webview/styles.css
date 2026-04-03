@@ -59,6 +59,78 @@ body {
     minmax(0, 1fr);
 }
 
+/*
+ * The webviews' scale: spacing, type, corners, and heights, and the colors of names and file
+ * states. Colors come from the theme; the fallbacks are VS Code's defaults, for themes (and the
+ * preview) that don't set them.
+ */
+:root {
+  --space-1: 2px;
+  --space-2: 4px;
+  --space-3: 6px;
+  --space-4: 8px;
+  --space-5: 12px;
+  --space-6: 16px;
+  --space-7: 24px;
+
+  --text-xs: 11px;
+  --text-s: 12px;
+  --text-m: var(--vscode-font-size, 13px);
+  --text-l: 16px;
+  --text-xl: 18px;
+  --font-ui: var(--vscode-font-family);
+  --font-code: var(--vscode-editor-font-family);
+
+  --radius-button: 2px;
+  --radius-box: 4px;
+  --radius-tool: 5px;
+  --radius-pill: 9px;
+  --height-pill: 18px;
+  --height-row: 22px;
+  --height-bar: 28px;
+
+  /* Branches, remote branches, and tags, in the colors of VS Code's Source Control Graph. */
+  --ref-branch: var(--vscode-scmGraph-historyItemRefColor, #59a4f9);
+  --ref-remote: var(--vscode-scmGraph-historyItemRemoteRefColor, #b180d7);
+  --ref-tag: var(--vscode-charts-orange, #d18616);
+
+  /* Files, in the colors of VS Code's Explorer and Source Control views. */
+  --file-added: var(--vscode-gitDecoration-addedResourceForeground, #81b88b);
+  --file-modified: var(--vscode-gitDecoration-modifiedResourceForeground, #e2c08d);
+  --file-deleted: var(--vscode-gitDecoration-deletedResourceForeground, #c74e39);
+  --file-renamed: var(--vscode-gitDecoration-renamedResourceForeground, #73c991);
+  --file-untracked: var(--vscode-gitDecoration-untrackedResourceForeground, #73c991);
+  --file-conflict: var(--vscode-gitDecoration-conflictingResourceForeground, #e4676b);
+
+  /* Notices, in the colors of VS Code's input messages and notification icons. */
+  --notice-info-icon: var(--vscode-notificationsInfoIcon-foreground, #3794ff);
+  --notice-info-border: var(--vscode-inputValidation-infoBorder, var(--notice-info-icon));
+  --notice-info-background: var(
+    --vscode-inputValidation-infoBackground,
+    color-mix(in srgb, var(--notice-info-icon) 15%, transparent)
+  );
+  --notice-warning-icon: var(--vscode-notificationsWarningIcon-foreground, #cca700);
+  --notice-warning-border: var(--vscode-inputValidation-warningBorder, var(--notice-warning-icon));
+  --notice-warning-background: var(
+    --vscode-inputValidation-warningBackground,
+    color-mix(in srgb, var(--notice-warning-icon) 15%, transparent)
+  );
+  --notice-error-icon: var(--vscode-notificationsErrorIcon-foreground, #f14c4c);
+  --notice-error-border: var(--vscode-inputValidation-errorBorder, var(--notice-error-icon));
+  --notice-error-background: var(
+    --vscode-inputValidation-errorBackground,
+    color-mix(in srgb, var(--notice-error-icon) 15%, transparent)
+  );
+}
+
+/* VS Code's styles for webviews give every <code> a gray box; hashes and names have their own. */
+code {
+  padding: 0;
+  background: none;
+  color: inherit;
+  font-family: var(--font-code);
+}
+
 .status,
 .muted {
   color: var(--vscode-descriptionForeground);
@@ -66,6 +138,271 @@ body {
 
 .status {
   padding: 8px;
+}
+
+/* Shared parts (src/webview/shared): pills, hashes, files, notices, and buttons. */
+
+/* A branch, remote branch, or tag, and the versions named like them: HEAD, Staged, a stash. */
+.ref-pill {
+  --pill-color: var(--vscode-descriptionForeground);
+  --pill-icon-color: var(--pill-color);
+  display: inline-flex;
+  gap: var(--space-1);
+  align-items: center;
+  box-sizing: border-box;
+  max-width: 100%;
+  height: var(--height-pill);
+  padding: 0 var(--space-3);
+  border: 1px solid color-mix(in srgb, var(--pill-color) 55%, transparent);
+  border-radius: var(--radius-pill);
+  background: color-mix(in srgb, var(--pill-color) 14%, transparent);
+  color: var(--vscode-foreground);
+  font-size: var(--text-xs);
+  font-weight: normal;
+  line-height: 16px;
+  white-space: nowrap;
+  vertical-align: middle;
+}
+
+.ref-pill:has(> .codicon) {
+  padding-left: var(--space-2);
+}
+
+.ref-pill > .codicon {
+  flex: none;
+  color: var(--pill-icon-color);
+  font-size: 12px;
+}
+
+.ref-pill-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ref-pill.branch {
+  --pill-color: var(--ref-branch);
+}
+
+.ref-pill.remote {
+  --pill-color: var(--ref-remote);
+  border-style: dashed;
+}
+
+.ref-pill.tag {
+  --pill-color: var(--ref-tag);
+}
+
+/* The current branch is filled. */
+.ref-pill.current {
+  --pill-icon-color: var(--vscode-editor-background);
+  border-color: var(--pill-color);
+  background: var(--pill-color);
+  color: var(--vscode-editor-background);
+  font-weight: 600;
+}
+
+/* A commit hash, in the editor's font and gray, as VS Code's Source Control Graph shows it. */
+.hash {
+  color: var(--vscode-descriptionForeground);
+  font-family: var(--font-code);
+  font-size: var(--text-s);
+  white-space: nowrap;
+}
+
+button.hash {
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--vscode-textLink-foreground);
+  cursor: pointer;
+}
+
+button.hash:hover {
+  text-decoration: underline;
+}
+
+.hash-group {
+  display: inline-flex;
+  gap: var(--space-1);
+  align-items: center;
+  vertical-align: middle;
+}
+
+/* A version as a page names it: a commit's icon, hash, subject, author, and age. */
+.version > .codicon {
+  margin-right: var(--space-2);
+  color: var(--vscode-descriptionForeground);
+  font-size: 14px;
+  vertical-align: text-bottom;
+}
+
+/* A file's status letter, in the colors of VS Code's file lists. */
+.status-letter {
+  flex: none;
+  width: 1.2em;
+  font-family: var(--font-code);
+  font-weight: 600;
+}
+
+.status-A,
+.status-C {
+  color: var(--file-added);
+}
+
+.status-M,
+.status-T {
+  color: var(--file-modified);
+}
+
+.status-D {
+  color: var(--file-deleted);
+}
+
+.status-R {
+  color: var(--file-renamed);
+}
+
+.status-U {
+  color: var(--file-untracked);
+}
+
+.status-conflict {
+  color: var(--file-conflict);
+}
+
+/* A file's name, then its folder in gray; the folder gives up its room first. */
+.path-label {
+  display: inline-flex;
+  gap: var(--space-3);
+  align-items: baseline;
+  min-width: 0;
+  max-width: 100%;
+  white-space: nowrap;
+}
+
+.path-name,
+.path-detail {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* The name doesn't shrink: losing even part of a pixel would show an ellipsis. It's cut only
+   when it's wider than the whole label. */
+.path-name {
+  flex: none;
+  max-width: 100%;
+}
+
+.path-detail {
+  color: var(--vscode-descriptionForeground);
+}
+
+.line-counts {
+  font-family: var(--font-code);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.added {
+  color: var(--file-added);
+}
+
+.deleted {
+  color: var(--file-deleted);
+}
+
+/* A message in a page: info, a warning, or an error. */
+.notice {
+  display: flex;
+  gap: var(--space-4);
+  align-items: flex-start;
+  padding: var(--space-4) var(--space-5);
+  border: 1px solid var(--notice-border);
+  border-radius: var(--radius-box);
+  background: var(--notice-background);
+  color: var(--notice-foreground, var(--vscode-foreground));
+  line-height: 1.45;
+}
+
+.notice > .codicon {
+  flex: none;
+  margin-top: 1px;
+  color: var(--notice-icon);
+}
+
+.notice-body {
+  min-width: 0;
+}
+
+.notice-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+}
+
+.notice.info {
+  --notice-icon: var(--notice-info-icon);
+  --notice-border: var(--notice-info-border);
+  --notice-background: var(--notice-info-background);
+  --notice-foreground: var(--vscode-inputValidation-infoForeground);
+}
+
+.notice.warning {
+  --notice-icon: var(--notice-warning-icon);
+  --notice-border: var(--notice-warning-border);
+  --notice-background: var(--notice-warning-background);
+  --notice-foreground: var(--vscode-inputValidation-warningForeground);
+}
+
+.notice.error {
+  --notice-icon: var(--notice-error-icon);
+  --notice-border: var(--notice-error-border);
+  --notice-background: var(--notice-error-background);
+  --notice-foreground: var(--vscode-inputValidation-errorForeground);
+}
+
+/* Buttons of pages, footers, and notices, as VS Code's: the main action, and the others. */
+.button {
+  padding: 3px 12px;
+  border: 1px solid var(--vscode-button-border, transparent);
+  border-radius: var(--radius-button);
+  background: var(--vscode-button-secondaryBackground);
+  color: var(--vscode-button-secondaryForeground);
+  font: inherit;
+  cursor: pointer;
+}
+
+.button.primary {
+  background: var(--vscode-button-background);
+  color: var(--vscode-button-foreground);
+}
+
+.button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.button:hover:not(:disabled) {
+  background: var(--vscode-button-secondaryHoverBackground);
+}
+
+.button.primary:hover:not(:disabled) {
+  background: var(--vscode-button-hoverBackground);
+}
+
+.link-button {
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--vscode-textLink-foreground);
+  font: inherit;
+  cursor: pointer;
+}
+
+.link-button:hover {
+  text-decoration: underline;
 }
 
 .diff-app {
@@ -146,7 +483,11 @@ body {
   margin: 0 4px;
 }
 
-/* Buttons with an icon, as in VS Code's own toolbars: no border or background until pointed at. */
+/*
+ * Buttons with an icon, as in VS Code's own toolbars: no border or background until pointed at.
+ * Inside a toolbar, the toolbar's own button style would win without the second selector.
+ */
+.tool-button,
 .toolbar .tool-button {
   display: inline-flex;
   align-items: center;
@@ -155,9 +496,10 @@ body {
   height: 22px;
   padding: 0 3px;
   border: 1px solid transparent;
-  border-radius: 5px;
+  border-radius: var(--radius-tool);
   background: none;
   color: var(--vscode-icon-foreground, var(--vscode-foreground));
+  cursor: pointer;
 }
 
 .toolbar .tool-button.text {
@@ -165,11 +507,13 @@ body {
   color: var(--vscode-foreground);
 }
 
+.tool-button:disabled,
 .toolbar .tool-button:disabled {
   opacity: 0.4;
   cursor: default;
 }
 
+.tool-button:hover:not(:disabled),
 .toolbar .tool-button:hover:not(:disabled),
 .toolbar .tool-button[aria-expanded="true"] {
   background: var(--vscode-toolbar-hoverBackground, rgba(90, 93, 94, 0.31));
@@ -767,14 +1111,6 @@ body {
   border-radius: 3px;
 }
 
-.added {
-  color: var(--vscode-gitDecoration-addedResourceForeground, #81b88b);
-}
-
-.deleted {
-  color: var(--vscode-gitDecoration-deletedResourceForeground, #c74e39);
-}
-
 .file-row {
   display: flex;
   gap: 8px;
@@ -793,43 +1129,10 @@ body {
   background: var(--vscode-list-hoverBackground);
 }
 
-.file-status {
-  width: 1.2em;
-  font-weight: 600;
-  font-family: var(--vscode-editor-font-family);
-}
-
-.status-A,
-.status-C {
-  color: var(--vscode-gitDecoration-addedResourceForeground, #81b88b);
-}
-
-.status-M,
-.status-T {
-  color: var(--vscode-gitDecoration-modifiedResourceForeground, #e2c08d);
-}
-
-.status-D {
-  color: var(--vscode-gitDecoration-deletedResourceForeground, #c74e39);
-}
-
-.status-R {
-  color: var(--vscode-gitDecoration-renamedResourceForeground, #73c991);
-}
-
-.status-U {
-  color: var(--vscode-gitDecoration-untrackedResourceForeground, #73c991);
-}
-
 .file-dir {
   flex: 1;
   overflow: hidden;
   text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.file-counts {
-  font-family: var(--vscode-editor-font-family);
   white-space: nowrap;
 }
 
@@ -1120,35 +1423,6 @@ body {
   .file-list-sash {
     display: none;
   }
-}
-
-/* Buttons of pages and footers: the main action, and the others. */
-.page-button {
-  padding: 3px 12px;
-  border: 1px solid var(--vscode-button-border, transparent);
-  border-radius: 2px;
-  background: var(--vscode-button-secondaryBackground);
-  color: var(--vscode-button-secondaryForeground);
-  font: inherit;
-  cursor: pointer;
-}
-
-.page-button.primary {
-  background: var(--vscode-button-background);
-  color: var(--vscode-button-foreground);
-}
-
-.page-button:disabled {
-  opacity: 0.5;
-  cursor: default;
-}
-
-.page-button:hover:not(:disabled) {
-  background: var(--vscode-button-secondaryHoverBackground);
-}
-
-.page-button.primary:hover:not(:disabled) {
-  background: var(--vscode-button-hoverBackground);
 }
 
 /* Conflicts page */
@@ -1828,19 +2102,6 @@ body {
 
 .graph-link {
   color: var(--vscode-textLink-foreground);
-}
-
-.link-button {
-  padding: 0;
-  border: none;
-  background: none;
-  color: var(--vscode-textLink-foreground);
-  font: inherit;
-  cursor: pointer;
-}
-
-.link-button:hover {
-  text-decoration: underline;
 }
 
 .icon-button {

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { MergeViewData, SyntaxTheme } from '../../protocol/messages';
 import { conflictsHeading, sideName } from '../../protocol/text';
 import { useDiffSettings } from '../diff/settings';
+import { Button } from '../shared/buttons';
 import { MenuCheck, PopupMenu } from '../shared/PopupMenu';
 import { Icon, IconButton, ToolGroup, ToolSeparator } from '../shared/toolbar';
 import { onMessage, postMessage } from '../shared/vscode-api';
@@ -187,39 +188,28 @@ export function MergeApp() {
       </div>
       {data && (
         <footer className="merge-footer">
-          <button
-            type="button"
-            className="page-button"
+          <Button
             title={`Resolve the whole file with ${data.ours.detail}`}
             onClick={() => postMessage({ type: 'acceptSide', path: data.path, side: 'ours' })}
           >
             Accept Left
-          </button>
-          <button
-            type="button"
-            className="page-button"
+          </Button>
+          <Button
             title={`Resolve the whole file with ${data.theirs.detail}`}
             onClick={() => postMessage({ type: 'acceptSide', path: data.path, side: 'theirs' })}
           >
             Accept Right
-          </button>
+          </Button>
           <span className="grow" />
-          <button
-            type="button"
-            className="page-button"
+          <Button
             title="Close without changing the file"
             onClick={() => postMessage({ type: 'closeMerge' })}
           >
             Cancel
-          </button>
-          <button
-            type="button"
-            className="page-button primary"
-            title="Save the result to the file and mark it resolved"
-            onClick={apply}
-          >
+          </Button>
+          <Button primary title="Save the result to the file and mark it resolved" onClick={apply}>
             Apply
-          </button>
+          </Button>
         </footer>
       )}
     </div>

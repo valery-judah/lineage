@@ -57,6 +57,7 @@ The script needs only Node.js and Git, so it builds the same repos on another co
 - **Comparison page** adds the commit lists of `old/experiment` and `main` from the `history` test repo. **Commit page** shows the changes under a made-up commit whose message has issue links.
 - The conflicts page and the merge tool show the conflicts of the `merge-conflict` and `rebase-conflict` test repos; they don't change the repos. Add `&apply=false` to a merge tool address to open it without applying the non-conflicting changes. Add `&lines=12-20` (and `&oldLines=10-17`) to a diff's address to mark those lines as a line history does, with Older / Newer. The commit graph shows the `graph` and `history` test repos, and the File History Chart a file of the `file-chart` and `history` test repos.
 - Add `&staging=unstaged` or `&staging=staged` to a viewer address to show the staging buttons; the messages they send appear in the browser console. Add `&list` to show the case as one file of a list of all cases, to try the ← and → file buttons and F7 past the last change.
+- **Shared parts** shows the pills, hashes, people, dates, file rows, notices, and buttons of `src/webview/shared` in each of their states. Check a change to them there in a light, a dark, and a high contrast theme.
 - Toolbar settings are kept in the browser's local storage.
 
 ## Continuous integration

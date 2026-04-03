@@ -6,6 +6,7 @@ import type {
   OperationKind,
 } from '../../protocol/messages';
 import { conflictsHeading, sideName } from '../../protocol/text';
+import { Button } from '../shared/buttons';
 import { onMessage, postMessage } from '../shared/vscode-api';
 
 const CONTINUE_LABELS: Record<OperationKind, string> = {
@@ -113,9 +114,8 @@ export function ConflictsApp() {
                     {file.simple ? ` (${file.simple} simple)` : ''}
                   </td>
                   <td className="row-actions">
-                    <button
-                      type="button"
-                      className="page-button primary"
+                    <Button
+                      primary
                       disabled={!mergeable}
                       title={
                         mergeable
@@ -125,23 +125,19 @@ export function ConflictsApp() {
                       onClick={() => open(file.path)}
                     >
                       Merge…
-                    </button>
-                    <button
-                      type="button"
-                      className="page-button"
+                    </Button>
+                    <Button
                       title={sideTitle(file.ours, ours.detail)}
                       onClick={() => accept(file.path, 'ours')}
                     >
                       Accept Yours
-                    </button>
-                    <button
-                      type="button"
-                      className="page-button"
+                    </Button>
+                    <Button
                       title={sideTitle(file.theirs, theirs.detail)}
                       onClick={() => accept(file.path, 'theirs')}
                     >
                       Accept Theirs
-                    </button>
+                    </Button>
                   </td>
                 </tr>
               );
@@ -152,45 +148,36 @@ export function ConflictsApp() {
       {(operation || files.length > 0) && (
         <footer className="conflicts-footer">
           {files.length > 0 && (
-            <button
-              type="button"
-              className="page-button"
+            <Button
               disabled={simpleFiles === 0}
               title="Merge every file whose conflicts are all simple (the two sides changed different words, or different imports), and mark it resolved"
               onClick={() => postMessage({ type: 'resolveSimple' })}
             >
               ✦ Resolve Simple Conflicts{simpleFiles > 0 ? ` (${plural(simpleFiles, 'file')})` : ''}
-            </button>
+            </Button>
           )}
           <span className="grow" />
           {(operation?.kind === 'rebase' || operation?.kind === 'cherry-pick') && (
-            <button
-              type="button"
-              className="page-button"
+            <Button
               title={`Leave out ${theirs?.detail ?? 'this commit'} and go on with the next commit`}
               onClick={() => postMessage({ type: 'skipCommit' })}
             >
               Skip This Commit
-            </button>
+            </Button>
           )}
           {operation && (
             <>
-              <button
-                type="button"
-                className="page-button"
-                onClick={() => postMessage({ type: 'abortOperation' })}
-              >
+              <Button onClick={() => postMessage({ type: 'abortOperation' })}>
                 {ABORT_LABELS[operation.kind]}
-              </button>
-              <button
-                type="button"
-                className="page-button primary"
+              </Button>
+              <Button
+                primary
                 disabled={files.length > 0}
                 title={files.length > 0 ? 'Resolve every file first' : undefined}
                 onClick={() => postMessage({ type: 'continueOperation' })}
               >
                 {CONTINUE_LABELS[operation.kind]}
-              </button>
+              </Button>
             </>
           )}
         </footer>

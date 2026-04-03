@@ -2,18 +2,11 @@ import { useState } from 'react';
 import type { GraphCommitDetails, GraphRef } from '../../protocol/messages';
 import { graphDetailsSplit } from '../../protocol/pane-sizes';
 import { linkedPieces, messageRanges, type TextRange } from '../changes/message';
+import { LinkButton } from '../shared/buttons';
+import { StatusLetter, statusWord } from '../shared/files';
 import { Sash } from '../shared/Sash';
 import { postMessage } from '../shared/vscode-api';
 import { RefLabels } from './GraphRow';
-
-const STATUS_NAMES: Record<string, string> = {
-  A: 'Added',
-  M: 'Modified',
-  D: 'Deleted',
-  R: 'Renamed',
-  C: 'Copied',
-  T: 'Type changed',
-};
 
 /** Part of the message, with issue IDs as links. */
 function LinkedText({ details, range }: { details: GraphCommitDetails; range: TextRange }) {
@@ -71,10 +64,10 @@ export function GraphDetails({ details, refs, root, color }: Props) {
               key={file.path}
               type="button"
               className="graph-file"
-              title={`${STATUS_NAMES[file.status] ?? file.status}: ${file.previousPath ? `${file.previousPath} → ` : ''}${file.path}. Click to open the change.`}
+              title={`${statusWord(file.status)}: ${file.previousPath ? `${file.previousPath} → ` : ''}${file.path}. Click to open the change.`}
               onClick={() => postMessage({ type: 'graphOpenFile', sha: details.sha, index })}
             >
-              <span className={`file-status status-${file.status}`}>{file.status}</span>
+              <StatusLetter status={file.status} />
               <span className="graph-file-name">{file.path.slice(slash + 1)}</span>
               {slash > 0 && (
                 <span className="muted graph-file-dir">{file.path.slice(0, slash)}</span>
@@ -120,21 +113,14 @@ export function GraphDetails({ details, refs, root, color }: Props) {
             : `In ${details.branches.length === 1 ? '1 branch' : `${details.branches.length} branches`}: ${branches.join(', ')}`}
           {!allBranches && details.branches.length > BRANCHES_SHOWN && (
             <>
-              …{' '}
-              <button type="button" className="link-button" onClick={() => setAllBranches(true)}>
-                Show all
-              </button>
+              … <LinkButton onClick={() => setAllBranches(true)}>Show all</LinkButton>
             </>
           )}
         </p>
         <p className="graph-commit-actions">
-          <button
-            type="button"
-            className="link-button"
-            onClick={() => postMessage({ type: 'graphOpenCommit', sha: details.sha })}
-          >
+          <LinkButton onClick={() => postMessage({ type: 'graphOpenCommit', sha: details.sha })}>
             Open Commit Page
-          </button>
+          </LinkButton>
         </p>
       </section>
     </aside>
