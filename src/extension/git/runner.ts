@@ -11,6 +11,17 @@ export class GitError extends Error {
   }
 }
 
+/**
+ * Git's own message for a failed command, or the error's message. Errors from VS Code's Git
+ * extension carry Git's message in `stderr` too.
+ */
+export function gitErrorText(error: unknown): string {
+  if (error instanceof GitError) return error.stderr.trim() || error.message;
+  const stderr = (error as { stderr?: unknown } | undefined)?.stderr;
+  if (typeof stderr === 'string' && stderr.trim()) return stderr.trim();
+  return error instanceof Error ? error.message : String(error);
+}
+
 export interface RunOptions {
   /** Working directory. Usually the repository root. */
   cwd?: string;

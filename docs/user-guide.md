@@ -28,6 +28,8 @@ VS Code doesn't report clicks on labels, so Lineage treats a click that puts the
 
 - **Changes**: the files with staged and unstaged changes, in two groups, as PyCharm's Commit window shows them with its staging area on. See [Staging](#staging).
 - **Commits**: the current branch with its upstream status (`↑2 ↓1 · origin/main`), incoming commits, and the branch's commits (unpushed ones marked), 50 at a time. Tagged commits show a tag icon and their tags first, and an author with "*" means someone else made the commit (a cherry-pick or an applied patch; the tooltip says who). Expand a commit to list its changed files with their status in that commit; click a file to open its change.
+- **Branches**: the local branches with how far each is from its upstream branch. See [Branches](#branches).
+- **Worktrees**: the repository's worktrees, with each one's branch, changes, and the windows that have it open. See [Worktrees](#worktrees).
 - **File History**: the commits that changed the active file, following renames; the version on screen is marked. Click a commit to open its change (with Older / Newer); the inline button opens the file at that commit.
 - **Line History**: the commits that changed the lines selected in the active editor. See [Line history](#line-history).
 - **Function History**: the commits that changed the function, method, or class at the cursor. See [Function history](#function-history).
@@ -45,6 +47,45 @@ When the selected lines have changes that aren't committed, the view lists **Unc
 The **Function History** view lists the commits that changed the function, method, or class at the cursor, newest first, in TypeScript, JavaScript, Python, and Scala files. It follows the function through the file's history, across renames of the file. When a commit changed the function's name, or moved it into another class, the view keeps following it under its old name, as the structure diff pairs the two, and the commit's tooltip says "Renamed from" the old name. A commit that only moved the function within the file isn't listed. The commit that added the function is the last one. A method is named with its class, such as `TTLCache.set`, and the view's title shows it.
 
 The view follows the cursor and reads the history again only when the cursor moves to another function. A long history takes a moment: the view says how many commits it has read. Click a commit to open its change at the function, which is marked and kept visible, with Older and Newer through the same commits. The inline button opens the file at that commit with the function selected. When the function has changes that aren't committed, **Uncommitted changes** comes first. **Lineage: Show Function History** (also in the editor's right-click menu) opens the view.
+
+## Branches
+
+The **Branches** view in the Lineage sidebar lists the local branches: the current one first, with a check mark, then the others by their last commit, newest first. It starts collapsed; click its title to open it. Each branch shows how far it is from its upstream branch, such as `↑2 ↓1 · origin/main` (2 commits to push, 1 to pull), "not published" when it has no upstream branch, or "is gone" when its upstream branch was deleted on the remote. Then come the worktree that has the branch checked out, if it's another one, and the age of its last commit. The tooltip adds the last commit and the worktree's folder.
+
+- Expand a branch to list its commits, 50 at a time, as the Commits view lists the current branch's: commits that aren't pushed yet are marked, and **Incoming** lists the commits on the upstream branch that the branch doesn't have. Expand a commit to list its files.
+- **Check Out** (the first inline button) checks out the branch. Git checks out a branch in only one worktree at a time, so for a branch checked out in another worktree, Lineage offers to open that worktree in a new window. When your changes are in the way, Git's message names the files.
+- **Compare with Current Branch** (the second inline button) opens the comparison page: the commits only on each branch, and the files that differ.
+- The right-click menu also has **New Branch Here…**, **Open in New Worktree**, **Merge into Current Branch**, **Rebase Current Branch onto This…**, **Compare with Working Tree**, **Show in Commit Graph**, **Rename…**, and **Delete Branch**. A merge or rebase that stops on conflicts offers the conflicts page.
+- **Open in New Worktree** checks the branch out in a new folder and opens it. See [Worktrees](#worktrees).
+- **Delete Branch** deletes a branch right away when its commits are on its upstream branch, or on HEAD when it has none, as `git branch -d` does. Otherwise it says how many of its commits aren't there, and asks first. After deleting, the message has **Restore**, which makes the branch again at the same commit, with its upstream branch and other settings.
+- **New Branch…** in the view's title bar makes a branch where the current branch is, and checks it out.
+
+The view follows the repository of the active editor's file, and reads the branches again when they change, also after `git branch` or `git fetch` in a terminal. `lineage.views.branches.enabled` turns it off.
+
+## Worktrees
+
+A worktree is another folder of the same repository, with another branch checked out. With a worktree for each branch, you can work on two branches at once, each in its own VS Code window.
+
+The **Worktrees** view in the Lineage sidebar lists the repository's worktrees: the ones this window has open first, then the main worktree, then the others by their branch's last commit, newest first. It starts collapsed. Each worktree shows its branch (or `detached at 8c4fc0a`), the number of files with uncommitted changes, how far the branch is from its upstream branch (`↑2 ↓1`), a merge, rebase, cherry-pick, revert, or bisect in progress, "locked", and where it's open: "this window", "open in another window", or "open in 2 other windows". The icon shows the same: a check mark for this window, two windows for another window, a lock, or a warning when the folder is missing. The tooltip adds the folder, the last commit, and the names of the windows that have the worktree open, with their unsaved files.
+
+- Expand a worktree to list its changed files, marked "staged", "partly staged", or "conflict". Click a file to compare it with the worktree's HEAD. The inline button opens the file.
+- **Open in New Window** (the inline button) opens the worktree in a new VS Code window. If a window has it open already, VS Code brings that window to the front. The right-click menu also has **Open in This Window**, **Add to Workspace**, **Open in Integrated Terminal**, **Reveal in Finder** (**Reveal in File Explorer** on Windows, **Open Containing Folder** on Linux), **Compare with Current Branch**, **Lock…**, **Unlock**, and **Delete Worktree…**.
+- **New Worktree…** (the **+** button in the view's title bar) lists the local branches that no worktree has checked out, and the remote branches that have no local branch of the same name. For a remote branch, Git makes a local branch that tracks it. **New Branch…** at the top of the list makes a new branch, as below.
+- **New Branch in New Worktree…** (in the view's "…" menu) makes a branch at the current commit, in a new worktree. If you have uncommitted changes, it asks whether to move them to the new worktree. Lineage moves them with a stash: it stashes them here, applies the stash in the new worktree, then drops the stash. If a step fails, the changes stay in the stash. Unsaved edits don't move, so save your files first.
+- **Switch Worktree…** (in the view's "…" menu and the Command Palette) lists the worktrees as the view does. Pick one to open it in a new window, or use its buttons to open it in this window or add it to the workspace. The two items at the top make a new worktree.
+
+New worktrees go in a folder next to the main one: for a repository in `~/code/app`, a worktree for `feature/login` goes in `~/code/app.worktrees/feature-login`. When VS Code's Git extension can make worktrees, Lineage asks it to, so the extension's own setup for new worktrees runs too. `lineage.worktrees.openAfterCreate` says where a new worktree opens: `newWindow` (the default), `thisWindow`, or `prompt`, which asks each time and also offers to add it to the workspace.
+
+**Delete Worktree…** asks first and says what will be lost: the folder with all its files, also the ones Git ignores; files with uncommitted changes; and unsaved files in a window that has the worktree open. It also says when the worktree is locked. The branch stays: the message after deleting has **Delete Branch**, which works as in the Branches view. The main worktree, and a worktree this window has open, can't be deleted.
+
+A worktree whose folder Git can't find shows "folder is missing". If you moved the folder, **Repair…** asks where it is now and tells Git. **Remove from Git's List…** removes the worktree from Git's list, and the branch stays. If the folder is on a drive that isn't connected, use **Lock…** instead: Git keeps a locked worktree in its list.
+
+The view stays up to date in two ways:
+
+- Git keeps each worktree's HEAD, staging, and lock in the main worktree's `.git` folder, which all worktrees share. The view watches those files, so it updates when a worktree is made, deleted, or locked, or switches branch, from any window or from a terminal. For a worktree that no window has open, the view counts the changed files with `git status`, and counts again when this window gets focus.
+- Git doesn't know which windows have which worktree open, so each VS Code window keeps a small file in Lineage's storage folder. The file lists the worktrees the window has open, with their changed and unsaved files. A window writes its file when that changes and once a minute, and deletes it when it closes. The other windows read the files when they change. When a window crashes, the others delete its file once they see its process has ended, and ignore a file that hasn't been written for 5 minutes.
+
+When another window deletes a worktree that this window has open, this window says so and offers to close. `lineage.views.worktrees.enabled` turns off the view and the window files.
 
 ## Commit page
 
@@ -78,6 +119,8 @@ Discarding edits the file in the editor, so Undo brings the lines back. Picking 
 | `lineage.revisions.enabled`             | The ← and → buttons                  |
 | `lineage.views.changes.enabled`         | Changes view                         |
 | `lineage.views.commits.enabled`         | Commits view                         |
+| `lineage.views.branches.enabled`        | Branches view                        |
+| `lineage.views.worktrees.enabled`       | Worktrees view                       |
 | `lineage.views.fileHistory.enabled`     | File History view                    |
 | `lineage.views.lineHistory.enabled`     | Line History view                    |
 | `lineage.views.functionHistory.enabled` | Function History view                |

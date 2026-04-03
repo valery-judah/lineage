@@ -71,7 +71,7 @@ async function currentBranch(deps: RevisionDeps, root: string): Promise<string |
   return name.trim() || undefined;
 }
 
-function validBranchName(deps: RevisionDeps, root: string) {
+export function validBranchName(deps: RevisionDeps, root: string) {
   return async (name: string): Promise<string | undefined> => {
     if (!name.trim()) return 'Enter a name.';
     try {
