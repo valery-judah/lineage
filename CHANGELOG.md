@@ -29,10 +29,11 @@ All notable changes to Lineage are listed here.
 - Commit pages show the branches and tags that contain the commit, as pills. The parents' hashes are links to their pages, also on stash pages. **Copy SHA** and **Open on Remote** became icon buttons; the copy button's tooltip says **Copy Hash**.
 - Comparison pages show branches and tags as pills in the toolbar and above the commit lists, with the current branch filled. A merge commit's **Compare with** buttons are pills.
 - A renamed file in commit and comparison pages shows "renamed from utils.py" after its folder, and the line counts stay at the right end of the file list. Files in a commit page are separated by one line, where there were two.
-- A file whose diff can't be computed, and a commit graph that can't read its commits, show the error in a red box.
+- Errors in Lineage's pages show in a red box: a file whose diff can't be computed, and a commit graph or File History Chart that can't read the history.
 - The commit graph's branch and tag labels use the pills of the other pages: each kind has its own color, where a label took the color of its line, and the current branch is filled.
 - The commit graph's details show the hash with a copy button, the commit's age before its date, and the branches that contain it as pills, which wrap. A renamed file says where it came from.
 - **Copy Commit SHA** is now called **Copy Commit Hash**.
+- The File History Chart shows the file's name, hashes, and line counts as the other pages do.
 - The conflicts page names the branches in its heading as pills, with the checked-out branch filled, and moves a rebase's step to the line below: "Commit 1 of 3 · 1 file with conflicts". The Yours and Theirs columns show what each side did with the letters and colors of file lists. When the page is narrow, the buttons wrap and the table scrolls sideways, where buttons were cut off.
 - The merge tool's pane titles name the sides as the conflicts page does: "Yours · main", "Result · from the common ancestor", "Theirs · ddae264 Add priority field". They said "Changes from main" with a long description, which is now the tooltip.
 

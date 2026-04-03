@@ -172,8 +172,8 @@ export class FileHistoryChartView implements vscode.WebviewViewProvider, vscode.
       return { data: { ...base, commits, ...(message && { message }) }, history };
     } catch (error) {
       log(`File History Chart: ${errorText(error)}`);
-      const message = errorText(error).replace(/^git .*?failed \(exit code \d+\): /, '');
-      return { data: { ...base, commits: [], message }, history: [] };
+      const text = errorText(error).replace(/^git .*?failed \(exit code \d+\): /, '');
+      return { data: { ...base, commits: [], error: text }, history: [] };
     }
   }
 

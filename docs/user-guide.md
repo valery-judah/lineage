@@ -185,7 +185,7 @@ The File History Chart tab in the panel (**Lineage: Show File History Chart**, o
 - Each author has a row, with the author who made the most commits at the top. The number after the name counts their commits. Pointing at a name highlights that author's commits.
 - Each commit is a dot in its author's row. A dot's area grows with the lines the commit changed; binary files get an empty circle. When the editor shows an older version of the file, its commit is selected and has a dashed outline.
 - Under the rows, a bar for each commit shows the lines it added (up, green) and deleted (down, red), scaled to the commits in view.
-- Pointing at a dot or bar shows the commit's message, SHA, author, date, and line counts. Clicking it opens the commit's change to the file in the diff viewer, with Older / Newer.
+- Pointing at a dot or bar shows the commit's message, hash, author, date, and line counts. Clicking it opens the commit's change to the file in the diff viewer, with Older / Newer.
 
 Scrolling over the chart zooms the time axis around the pointer, and scrolling sideways or dragging moves along it. **Show All**, double-click, or **0** shows the whole history again. With the chart focused, ← and → select the previous and next commit, Home and End the first and last, Enter opens the selected commit's change, and + and − zoom.
 

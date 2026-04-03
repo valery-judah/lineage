@@ -531,8 +531,10 @@ export interface HistoryChartData {
   shownSha?: string;
   /** VS Code's display language, for the dates on the time axis. */
   locale: string;
-  /** Shown in place of the chart: no file, a file outside Git, no commits yet, or a Git error. */
+  /** Shown in place of the chart: no file, a file outside Git, or no commits yet. */
   message?: string;
+  /** Set when Git failed: its error, without Git's command line. */
+  error?: string;
 }
 
 /** One file's diff on a changes page. The extension sends them one by one. */
