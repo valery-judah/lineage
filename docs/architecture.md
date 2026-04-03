@@ -48,6 +48,12 @@ Opening a diff:
 3. The extension host sends the texts and the changes to the webview, which draws them.
 4. When the user stages a change, the webview sends the change back. The extension host turns it into the lines it covers and runs `git apply --cached` with a patch for those lines.
 
+Showing the worktrees that other windows have open:
+
+1. Each VS Code window with the Worktrees view on writes a JSON file to `windows/` in Lineage's global storage folder (`context.globalStorageUri`): its process ID, its name, and the worktrees it has open, with their changed and unsaved files. It writes to a temporary file and renames it, so other windows never read half a file. It writes when what it has open changes and once a minute, and deletes the file when it closes.
+2. Each window watches that folder and reads the other files when they change, when it gets focus, and once a minute. It deletes a file whose process has ended or that is a day old, and ignores a file that hasn't been written for 5 minutes.
+3. The Worktrees view also watches Git's files in the `.git` folder that all worktrees share: `worktrees/*`, each worktree's HEAD, index, lock, and merge or rebase state, and `refs/heads`. They change when any window or a terminal makes, deletes, or locks a worktree, or switches its branch.
+
 ## Project layout
 
 One package, with each part in its own folder and its own `tsconfig.json`. The engine's `tsconfig.json` doesn't include VS Code's types, so importing `vscode` from the engine fails the build. That keeps the engine testable on its own, and later usable as a command-line tool.
@@ -71,7 +77,8 @@ One package, with each part in its own folder and its own `tsconfig.json`. The e
 │   │   ├── git/              runs git, parses its output, repo state, file watchers, cache
 │   │   ├── blame/            line blame, hover, status bar, file blame, author CodeLens
 │   │   ├── revisions/        previous/next revision, compare with..., comparisons of branches
-│   │   ├── views/            sidebar views (changes, commits, file and line history) and the File History Chart
+│   │   ├── views/            sidebar views (changes, commits, branches, worktrees, file and line history) and the File History Chart
+│   │   ├── worktrees/        worktree commands, and the files that tell each window which worktrees the others have open
 │   │   ├── staging/          stage, unstage, and discard blocks and lines
 │   │   ├── graph/            commit graph view and its right-click commands
 │   │   ├── merge/            conflicts page, three-way merge, merge tool
