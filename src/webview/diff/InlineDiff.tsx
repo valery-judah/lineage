@@ -3,6 +3,7 @@ import { EditorView, gutter } from '@codemirror/view';
 import { forwardRef, useEffect, useImperativeHandle, useRef } from 'react';
 import type { DiffViewData } from '../../protocol/messages';
 import { vscodeTheme } from '../shared/theme';
+import { cursorLine, middleLine } from './current-line';
 import { flashExtension, flashRange, inlineDecorations } from './decorations';
 import type { DiffViewProps, FileDiffHandle } from './FileDiff';
 import { expandFoldIn, foldExtension } from './folds';
@@ -22,10 +23,12 @@ import {
   inlineLines,
   insertionLine,
   kindSpans,
+  linesAt,
   moveLines,
   realLineCount,
 } from './lines';
 import {
+  currentStop,
   goToChange,
   type NavigationState,
   scrollToLines,
@@ -54,6 +57,12 @@ interface Inline {
   folds: { id: number; from: number; to: number }[];
   /** The new side's line next to a line of the old side, or where its code would be. */
   newSideLine(line: number): number;
+  /** The view's lines, with each one's line on each side. */
+  lines: InlineLine[];
+  /** The line of each side at a line of one side (see `linesAt`). */
+  linesAt(side: Side, line: number): Record<Side, number>;
+  /** The user clicked in the view after the last F7: its cursor shows where the user is. */
+  clicked: boolean;
 }
 
 /** One column: unchanged lines once, and each changed block as its old lines, then its new lines. */
@@ -77,9 +86,14 @@ export const InlineDiff = forwardRef<FileDiffHandle, DiffViewProps>(function Inl
       goToChange: (direction) => {
         const inline = current.current;
         if (!inline) return false;
-        return goToChange(inline.navigation, inline.targets, inline.view.scrollDOM, direction);
+        const { navigation, targets, view } = inline;
+        const moved = goToChange(navigation, targets, view.scrollDOM, direction);
+        // Where the user is now: the change, not the line clicked before.
+        if (moved) inline.clicked = false;
+        return moved;
       },
       changePositions: () => (current.current ? stopPositions(current.current.targets) : []),
+      currentLines: () => (current.current ? currentLines(current.current) : undefined),
       showLine: (side, line) => {
         if (current.current) showLine(current.current, side, line);
       },
@@ -170,8 +184,15 @@ export const InlineDiff = forwardRef<FileDiffHandle, DiffViewProps>(function Inl
       newSideLine: (line) =>
         counterpartLine(alignment, 'before', line, lineCounts) ??
         insertionLine(alignment, 'before', line, lineCounts.after),
+      lines,
+      linesAt: (side, line) => linesAt(alignment, side, line, lineCounts),
+      clicked: false,
     };
     current.current = created;
+    const onClick = () => {
+      created.clicked = true;
+    };
+    view.contentDOM.addEventListener('mousedown', onClick);
     applyRuns(created, data, runsRef.current);
 
     const previous = lastScroll.current;
@@ -188,6 +209,7 @@ export const InlineDiff = forwardRef<FileDiffHandle, DiffViewProps>(function Inl
     return () => {
       cancelAnimationFrame(frame);
       lastScroll.current = { path: data.path, top: view.scrollDOM.scrollTop };
+      view.contentDOM.removeEventListener('mousedown', onClick);
       view.destroy();
       current.current = null;
     };
@@ -199,6 +221,22 @@ export const InlineDiff = forwardRef<FileDiffHandle, DiffViewProps>(function Inl
 
   return <div className={`inline-pane${fill ? '' : ' page'}`} ref={parent} />;
 });
+
+/**
+ * See `FileDiffHandle.currentLines`: the clicked line, else the change F7 went to, else the
+ * middle. A line shown once for both sides counts as the new side's.
+ */
+function currentLines(current: Inline): Record<Side, number> | undefined {
+  const { view, lines } = current;
+  const stop = currentStop(current.navigation, current.targets, view.scrollDOM);
+  const index =
+    (current.clicked ? cursorLine(view) : undefined) ??
+    (stop ? view.state.doc.lineAt(stop.position).number - 1 : middleLine(view));
+  const line = lines[Math.min(index, lines.length - 1)];
+  if (!line) return undefined;
+  if (line.after !== undefined) return current.linesAt('after', line.after);
+  return current.linesAt('before', line.before ?? 0);
+}
 
 /**
  * See `FileDiffHandle.showLine`. Unchanged lines are shown once, from the new side, so a line of

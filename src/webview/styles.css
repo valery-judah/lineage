@@ -571,12 +571,21 @@ button.hash:hover {
 }
 
 .side-headers > div {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
   height: var(--height-bar);
   padding: 0 var(--space-5);
   overflow: hidden;
   line-height: var(--height-bar);
-  text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* A side's name, cut short with "…" so the button after it stays in view. */
+.side-headers .side-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .side-headers .missing-file {

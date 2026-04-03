@@ -56,6 +56,7 @@ export async function compareWithRevision(
   // A file at a commit never changes, so only the working copy needs refreshing.
   await DiffPanel.show(deps, read(), {
     ...(!file.revision && { source: { uri: document.uri, read } }),
+    files: { root: file.root, workingPath: file.workingPath },
     ...placement,
   });
 }

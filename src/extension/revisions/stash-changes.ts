@@ -129,6 +129,6 @@ async function showStashFile(
         text: after ?? '',
       },
     },
-    { ...placement },
+    { ...placement, files: { root } },
   );
 }

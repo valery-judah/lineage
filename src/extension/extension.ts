@@ -73,6 +73,7 @@ import {
   StashesView,
 } from './views/stashes-view';
 import { type WorktreesNode, WorktreesView } from './views/worktrees-view';
+import { DiffPanel } from './webviews/diff-panel';
 import { storePaneSizesIn } from './webviews/pane-sizes';
 import { OpenWindows } from './worktrees/open-windows';
 
@@ -180,6 +181,9 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     registerCommand('lineage.openPreviousRevision', () => openPreviousRevision(revisions)),
     registerCommand('lineage.openNextRevision', () => openNextRevision(revisions)),
     registerCommand('lineage.openWorkingFile', () => openWorkingFile(revisions)),
+    registerCommand('lineage.diff.openWorkingFile', async () =>
+      DiffPanel.requestOpenInEditor('workingTree'),
+    ),
     registerCommand(OPEN_CHANGES_COMMAND, (args) =>
       showCommitChanges(revisions, args as OpenChangesArgs),
     ),

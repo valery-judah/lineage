@@ -587,17 +587,21 @@ export async function showWorktreeFileChange(
   const basePath = file.previousPath ?? file.path;
   if (!existsSync(workingUri.fsPath)) {
     const before = await fileAtRevision(deps.git, folder, 'HEAD', basePath);
-    await DiffPanel.show(deps, {
-      path: file.path,
-      languageId: languageIdForPath(file.path),
-      before: {
-        version: await headVersion(deps.git, folder),
-        ...(basePath !== file.path && { path: basePath }),
-        ...(before === undefined && { missing: true }),
-        text: before ?? '',
+    await DiffPanel.show(
+      deps,
+      {
+        path: file.path,
+        languageId: languageIdForPath(file.path),
+        before: {
+          version: await headVersion(deps.git, folder),
+          ...(basePath !== file.path && { path: basePath }),
+          ...(before === undefined && { missing: true }),
+          text: before ?? '',
+        },
+        after: { version: { kind: 'workingTree' }, missing: true, text: '' },
       },
-      after: { version: { kind: 'workingTree' }, missing: true, text: '' },
-    });
+      { files: { root: folder } },
+    );
     return;
   }
   const document = await vscode.workspace.openTextDocument(workingUri);

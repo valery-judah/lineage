@@ -71,6 +71,18 @@ export function scrollToLines(view: EditorView, from: number, to: number): void 
     (bottom - top + 2 * margin <= room ? (top + bottom - room) / 2 : top - margin);
 }
 
+/** The change navigation last went to, while `scroller` hasn't scrolled since. */
+export function currentStop(
+  state: NavigationState,
+  targets: readonly Target[],
+  scroller: HTMLElement,
+): Target | undefined {
+  const last = state.lastStop;
+  // scrollTop is NaN for a moment after the jump, until CodeMirror has scrolled.
+  if (!last || Math.abs(scroller.scrollTop - last.scrollTop) >= 2) return undefined;
+  return stopsOf(targets)[last.index];
+}
+
 /**
  * Scrolls `scroller` so the next (1), previous (-1), first, or last change is in the middle.
  * Returns false when there's no change in that direction.

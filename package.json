@@ -646,10 +646,26 @@
         "command": "lineage.graph.deleteRef",
         "title": "Delete…",
         "category": "Lineage"
+      },
+      {
+        "command": "lineage.diff.openWorkingFile",
+        "title": "Open File in Working Tree",
+        "category": "Lineage"
+      }
+    ],
+    "keybindings": [
+      {
+        "command": "lineage.diff.openWorkingFile",
+        "key": "f4",
+        "when": "activeWebviewPanelId == 'lineage.diff' && !sideBarFocus && !panelFocus && !auxiliaryBarFocus"
       }
     ],
     "menus": {
       "commandPalette": [
+        {
+          "command": "lineage.diff.openWorkingFile",
+          "when": "activeWebviewPanelId == 'lineage.diff'"
+        },
         {
           "command": "lineage.blame.openChanges",
           "when": "false"

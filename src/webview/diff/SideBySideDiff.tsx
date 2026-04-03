@@ -7,6 +7,7 @@ import { Sash } from '../shared/Sash';
 import { syncSideways } from '../shared/scroll-sideways';
 import { vscodeTheme } from '../shared/theme';
 import { ConnectorStrip, forwardWheel, syncByLines } from './connectors';
+import { cursorLine, middleLine } from './current-line';
 import { changeDecorations, flashExtension, flashRange, insertionDecorations } from './decorations';
 import type { DiffViewProps, FileDiffHandle } from './FileDiff';
 import { expandFoldIn, type Fold, foldExtension } from './folds';
@@ -30,6 +31,7 @@ import {
   kindSpans,
   type LineKind,
   lineKinds,
+  linesAt,
   moveLines,
   realLineCount,
   rowSelection,
@@ -39,6 +41,7 @@ import {
 import {
   centerPosition,
   centerStop,
+  currentStop,
   goToChange,
   type NavigationState,
   scrollToLines,
@@ -72,6 +75,12 @@ interface Panes {
   aligned: boolean;
   /** The new side's line next to a line of the old side, or where its code would be. */
   newSideLine(line: number): number;
+  /** The line of each side at a line of one side (see `linesAt`). */
+  linesAt(side: Side, line: number): Record<Side, number>;
+  /** The side the user last clicked in, after the last F7: its cursor shows where the user is. */
+  clicked?: Side;
+  /** The new side has no lines, such as for a deleted file: the old side scrolls on its own. */
+  newSideEmpty: boolean;
 }
 
 /**
@@ -110,9 +119,13 @@ export const SideBySideDiff = forwardRef<FileDiffHandle, DiffViewProps>(function
         const current = panes.current;
         if (!current) return false;
         const scroller = current.views.after.scrollDOM;
-        return goToChange(current.navigation, current.targets, scroller, direction);
+        const moved = goToChange(current.navigation, current.targets, scroller, direction);
+        // Where the user is now: the change, not the line clicked before.
+        if (moved) current.clicked = undefined;
+        return moved;
       },
       changePositions: () => (panes.current ? stopPositions(panes.current.targets) : []),
+      currentLines: () => (panes.current ? currentLines(panes.current) : undefined),
       showLine: (side, line) => {
         if (panes.current) showLine(panes.current, side, line, boxScroller(panes.current, boxed));
       },
@@ -212,8 +225,21 @@ export const SideBySideDiff = forwardRef<FileDiffHandle, DiffViewProps>(function
       newSideLine: (line) =>
         counterpartLine(alignment, 'before', line, lineCounts) ??
         insertionLine(alignment, 'before', line, lineCounts.after),
+      linesAt: (side, line) => linesAt(alignment, side, line, lineCounts),
+      newSideEmpty: lineCounts.after === 0,
     };
     panes.current = created;
+    const clickedIn: Record<Side, () => void> = {
+      before: () => {
+        created.clicked = 'before';
+      },
+      after: () => {
+        created.clicked = 'after';
+      },
+    };
+    for (const side of SIDES) {
+      views[side].contentDOM.addEventListener('mousedown', clickedIn[side]);
+    }
     applyRuns(created, data, runsRef.current);
 
     strip = new ConnectorStrip(stripElement, views, blocks, aligned);
@@ -248,7 +274,10 @@ export const SideBySideDiff = forwardRef<FileDiffHandle, DiffViewProps>(function
       lastScroll.current = { path: data.path, top: views.after.scrollDOM.scrollTop };
       stopSync?.();
       stopSideways();
-      for (const side of SIDES) views[side].scrollDOM.removeEventListener('scroll', drawOnScroll);
+      for (const side of SIDES) {
+        views[side].scrollDOM.removeEventListener('scroll', drawOnScroll);
+        views[side].contentDOM.removeEventListener('mousedown', clickedIn[side]);
+      }
       strip?.destroy();
       stopWheel?.();
       for (const side of SIDES) views[side].destroy();
@@ -314,6 +343,24 @@ function showFollowed(panes: Panes, followed: FollowedLines): boolean {
     return true;
   }
   return false;
+}
+
+/**
+ * See `FileDiffHandle.currentLines`: the clicked line, else the change F7 went to, else the
+ * middle. Without padding, only the new side scrolls, unless it's empty.
+ */
+function currentLines(panes: Panes): Record<Side, number> {
+  const { clicked, views } = panes;
+  const cursor = clicked ? cursorLine(views[clicked]) : undefined;
+  if (clicked && cursor !== undefined) return panes.linesAt(clicked, cursor);
+  const side: Side = panes.newSideEmpty ? 'before' : 'after';
+  // F7 records the new side's scroll position, as goToChange above.
+  const stop = currentStop(panes.navigation, panes.targets, views.after.scrollDOM);
+  if (stop) {
+    const stopSide: Side = stop.view === views.before ? 'before' : 'after';
+    return panes.linesAt(stopSide, stop.view.state.doc.lineAt(stop.position).number - 1);
+  }
+  return panes.linesAt(side, middleLine(views[side]));
 }
 
 /** See `FileDiffHandle.showLine`. */

@@ -85,7 +85,20 @@ export interface DiffViewData extends DiffInput {
   fileList?: FileListPosition;
   /** Where the viewer starts when it shows a new file: at its first change (the default) or its last. */
   start?: 'first' | 'last';
+  /** The versions the viewer can open in the editor; missing when it can open none. */
+  editorTargets?: EditorTargets;
 }
+
+/** Which versions the diff viewer can open in an editor tab, at the line it shows. */
+export interface EditorTargets {
+  /** The file on disk, which may be neither side, such as for a commit's change. */
+  workingTree: boolean;
+  before: boolean;
+  after: boolean;
+}
+
+/** A version the diff viewer opens in the editor: the file on disk, or one of the two sides. */
+export type EditorTarget = keyof EditorTargets;
 
 /** Where a diff is in a list of files, so the viewer can move to the files before and after it. */
 export interface FileListPosition {
@@ -590,6 +603,11 @@ export type ExtensionToWebview =
   /** Graph: select a commit and scroll to it, such as after a command made it the new HEAD. */
   | { type: 'graphSelect'; sha: string }
   | { type: 'showHistoryChart'; data: HistoryChartData }
+  /**
+   * Diff viewer: open a version in the editor at the line the viewer shows (F4). The viewer
+   * answers with openInEditor, which carries the line.
+   */
+  | { type: 'requestOpenInEditor'; target: EditorTarget }
   /** null: the active theme couldn't be read; use a built-in light or dark theme. */
   | { type: 'theme'; theme: SyntaxTheme | null };
 
@@ -605,6 +623,11 @@ export type WebviewToExtension =
   | { type: 'navigate'; direction: 'older' | 'newer' }
   /** Diff viewer: show the next (1) or previous (-1) file of the list, at its first or last change. */
   | { type: 'openListFile'; direction: 1 | -1; start: 'first' | 'last' }
+  /**
+   * Diff viewer: open a version of the file in the editor. `lines` is where the viewer is: the
+   * line (0-based) of each side at the cursor, or in the middle of the view.
+   */
+  | { type: 'openInEditor'; target: EditorTarget; lines: { before: number; after: number } }
   /** Changes page: open one file's change in the diff viewer. */
   | { type: 'openFile'; index: number }
   | { type: 'copySha' }

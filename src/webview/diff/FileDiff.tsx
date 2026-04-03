@@ -15,6 +15,12 @@ export interface FileDiffHandle {
   /** Screen positions (y) of the changes, top to bottom. */
   changePositions(): number[];
   /**
+   * The line (0-based) of each side where the user is: at the cursor, when the user clicked in
+   * the diff and the cursor is on screen, else in the middle of the view. Undefined before the
+   * diff is shown. For diffs that fill their container.
+   */
+  currentLines(): Record<Side, number> | undefined;
+  /**
    * Scrolls line `line` (0-based) of one side to the middle and highlights it for a moment.
    * Hidden unchanged code around the line is shown first.
    */

@@ -195,7 +195,7 @@ export async function showComparison(
           text: after ?? '',
         },
       },
-      placement,
+      { ...placement, files: { root } },
     );
   };
   const versions = { before: baseVersion, after: targetVersion };
