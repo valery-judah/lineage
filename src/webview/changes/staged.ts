@@ -1,8 +1,9 @@
 // The tag that says how much of a file's uncommitted change is staged.
 import type { StagedCount } from '../../protocol/messages';
+import { plural } from '../../protocol/text';
 
 function blocks(count: number): string {
-  return count === 1 ? '1 changed block' : `${count} changed blocks`;
+  return plural(count, 'changed block');
 }
 
 /** "2 of 5 staged", "staged", or "partly staged", with a tooltip; undefined when nothing is. */

@@ -1,6 +1,6 @@
 import type { CommitFile, StagedCount } from '../../protocol/messages';
 import { parentName, versionLabel } from '../../protocol/text';
-import { LineCounts, StatusLetter } from '../shared/files';
+import { LineCounts, PathLabel, StatusLetter } from '../shared/files';
 import { stagedTag } from './staged';
 
 /**
@@ -15,8 +15,8 @@ const RESOLVED_TITLE =
   'The merge differs from every parent in this file: a conflict it resolved, or an edit made during the merge.';
 
 /**
- * Status letter, file name, folder (and the old path of a renamed file), what it's compared with
- * and whether a merge resolved it, and line counts.
+ * Status letter, file name and folder (and where a renamed file came from), what it's compared
+ * with and whether a merge resolved it, and line counts.
  */
 export function FileLabel({
   file,
@@ -27,18 +27,10 @@ export function FileLabel({
   staged?: StagedCount | null | undefined;
 }) {
   const tag = stagedTag(staged);
-  const slash = file.path.lastIndexOf('/');
-  const name = file.path.slice(slash + 1);
-  const directory = slash > 0 ? file.path.slice(0, slash) : '';
-  const renamed = file.previousPath && file.previousPath !== file.path;
   return (
     <>
       <StatusLetter status={file.status} />
-      <span className="file-name">{name}</span>
-      <span className="muted file-dir" title={file.path}>
-        {renamed ? `${file.previousPath} → ` : ''}
-        {directory}
-      </span>
+      <PathLabel path={file.path} previousPath={file.previousPath} />
       {file.parentIndex !== undefined && (
         <span
           className="file-tag"

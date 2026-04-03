@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises';
 import * as path from 'node:path';
 import * as vscode from 'vscode';
 import type { CommitList, StagedCount, Version } from '../../protocol/messages';
-import { changesTitle, refLabel, versionName } from '../../protocol/text';
+import { changesTitle, versionName } from '../../protocol/text';
 import { dateFormat, dateSource } from '../blame/settings';
 import {
   branchStatus,
@@ -25,7 +25,7 @@ import { showCommitDetails, textFiles } from './commit-changes';
 import { compareWithRevision } from './compare';
 import { currentRepositoryRoot, type RevisionDeps } from './context';
 import { pickRef, pickRefOrCompareWithCurrent, WORKING_TREE } from './pick';
-import { refVersion } from './versions';
+import { headVersion, refVersion } from './versions';
 
 /** Commits shown in each commit list; the rest are counted. */
 const COMMIT_LIST_LIMIT = 200;
@@ -71,13 +71,13 @@ export async function compareWithCurrentBranch(deps: RevisionDeps): Promise<void
 }
 
 /** The commits for a commit list, with their dates written as the settings say. */
-function commitList(ref: string, otherRef: string, onlyIn: OnlyIn): CommitList {
+function commitList(version: Version, otherVersion: Version, onlyIn: OnlyIn): CommitList {
   const now = Date.now();
   const locale = vscode.env.language;
   const source = dateSource();
   return {
-    ref: refLabel(ref),
-    otherRef: refLabel(otherRef),
+    version,
+    otherVersion,
     total: onlyIn.total,
     commits: onlyIn.commits.map((commit) => {
       const time = shownTime(commit, source);
@@ -96,17 +96,17 @@ function commitList(ref: string, otherRef: string, onlyIn: OnlyIn): CommitList {
  * The commits only in `base` and only in `target` (HEAD for the working tree). Undefined when
  * both have the same commits, or git can't tell.
  */
-async function commitLists(
+async function commitsOnlyIn(
   git: GitRunner,
   root: string,
   base: string,
   target: string,
-): Promise<[CommitList, CommitList] | undefined> {
+): Promise<[OnlyIn, OnlyIn] | undefined> {
   const other = target === WORKING_TREE ? 'HEAD' : target;
   try {
     const { onlyInA, onlyInB } = await compareCommits(git, root, base, other, COMMIT_LIST_LIMIT);
     if (onlyInA.total === 0 && onlyInB.total === 0) return undefined;
-    return [commitList(base, other, onlyInA), commitList(other, base, onlyInB)];
+    return [onlyInA, onlyInB];
   } catch (error) {
     log(
       `Commit lists for ${base} and ${other}: ${error instanceof Error ? error.message : String(error)}`,
@@ -126,16 +126,25 @@ export async function showComparison(
   // git compares with the working tree.
   const args = ['diff', '-M', '-z', base, ...(target === WORKING_TREE ? [] : [target])];
   const withWorkingTree = target === WORKING_TREE;
-  const [nameStatus, numstat, lists, counts, baseVersion, targetVersion] = await Promise.all([
-    deps.git.run([...args, '--name-status'], { cwd: root }),
-    deps.git.run([...args, '--numstat'], { cwd: root }),
-    commitLists(deps.git, root, base, target),
-    withWorkingTree ? readStagedCounts(deps.git, root) : undefined,
-    refVersion(deps.git, root, base),
-    withWorkingTree
-      ? ({ kind: 'workingTree' } satisfies Version)
-      : refVersion(deps.git, root, target),
-  ]);
+  const [nameStatus, numstat, onlyIn, counts, baseVersion, targetVersion, head] = await Promise.all(
+    [
+      deps.git.run([...args, '--name-status'], { cwd: root }),
+      deps.git.run([...args, '--numstat'], { cwd: root }),
+      commitsOnlyIn(deps.git, root, base, target),
+      withWorkingTree ? readStagedCounts(deps.git, root) : undefined,
+      refVersion(deps.git, root, base),
+      withWorkingTree
+        ? ({ kind: 'workingTree' } satisfies Version)
+        : refVersion(deps.git, root, target),
+      withWorkingTree ? headVersion(deps.git, root) : undefined,
+    ],
+  );
+  // The commits of the working tree are HEAD's.
+  const listVersion = head ?? targetVersion;
+  const lists: [CommitList, CommitList] | undefined = onlyIn && [
+    commitList(baseVersion, listVersion, onlyIn[0]),
+    commitList(listVersion, baseVersion, onlyIn[1]),
+  ];
   const files = parseChangedFiles(nameStatus, numstat);
   const stagedOf = (byPath: Map<string, StagedCount>) =>
     files.map((file) => byPath.get(file.path) ?? null);

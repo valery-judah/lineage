@@ -15,8 +15,8 @@ export type {
  */
 export type Version =
   | CommitVersion
-  /** A branch, a remote branch, or a tag. */
-  | { kind: 'branch' | 'remote' | 'tag'; name: string }
+  /** A branch, a remote branch, or a tag; `current` for the branch checked out. */
+  | { kind: 'branch' | 'remote' | 'tag'; name: string; current?: boolean }
   /** The commit checked out, by Git's name for it, with its branch unless HEAD is detached. */
   | { kind: 'head'; branch?: string }
   /** The index: what the next commit takes. */
@@ -227,6 +227,14 @@ export interface MergeInfo {
 }
 
 /** A commit's message and people, at the top of its changes page. */
+/** A branch, remote branch, or tag that contains a commit. */
+export interface ContainingRef {
+  kind: 'branch' | 'remote' | 'tag';
+  name: string;
+  /** The branch checked out. */
+  current?: boolean;
+}
+
 export interface CommitInfo {
   sha: string;
   parents: string[];
@@ -244,6 +252,8 @@ export interface CommitInfo {
   message: string;
   /** Issue IDs in the message and their web pages. */
   messageLinks?: TextLink[];
+  /** The local branches, remote branches, and tags that contain the commit, current branch first. */
+  refs?: ContainingRef[];
 }
 
 /** A linked part of a text: characters `start` to `end` (exclusive) open `url`. */
@@ -288,10 +298,10 @@ export interface StagedCount {
 
 /** Commits one version has and another doesn't, on a comparison page. */
 export interface CommitList {
-  /** The version the commits are in, such as "old/experiment". */
-  ref: string;
+  /** The version the commits are in, such as the branch old/experiment. */
+  version: Version;
   /** The version they aren't in. */
-  otherRef: string;
+  otherVersion: Version;
   /** Newest first, up to a limit. */
   commits: CommitListItem[];
   /** All of them; more than `commits.length` when the list is cut short. */

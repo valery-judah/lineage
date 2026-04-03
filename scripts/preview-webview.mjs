@@ -559,6 +559,12 @@ function sampleCommit() {
       const start = message.indexOf(id);
       return { start, end: start + id.length, url };
     }),
+    refs: [
+      { kind: 'branch', name: 'main', current: true },
+      { kind: 'branch', name: 'feature/search' },
+      { kind: 'remote', name: 'origin/main' },
+      { kind: 'tag', name: 'v1.1.0' },
+    ],
   };
 }
 
@@ -587,7 +593,12 @@ function historyCommitList(ref, otherRef) {
         date: date.toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' }),
       };
     });
-  return { ref, otherRef, commits, total: commits.length };
+  return {
+    version: { kind: 'branch', name: ref, ...(ref === 'main' && { current: true }) },
+    otherVersion: { kind: 'branch', name: otherRef, ...(otherRef === 'main' && { current: true }) },
+    commits,
+    total: commits.length,
+  };
 }
 
 /**
@@ -646,7 +657,7 @@ async function changesPage(themeId, { withCommit, withLists, withMerge, withStag
           before: { kind: 'commit', sha: parent.sha, subject: parent.summary },
           after: { kind: 'commit', sha: page.commit.sha },
         }
-      : { before: { kind: 'head' }, after: { kind: 'workingTree' } },
+      : { before: headOf(testRepo), after: { kind: 'workingTree' } },
     files,
     ...page,
     ...(lists && { commitLists: lists }),

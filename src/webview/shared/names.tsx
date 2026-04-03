@@ -122,14 +122,15 @@ function Separator() {
 /**
  * A version as a page names it: a branch or tag as a pill; a commit as its hash, subject, and the
  * author and age when the extension sent them; HEAD (with its branch), Staged, Working Tree, and a
- * stash as gray pills. Each parent of a merge and the missing versions are words.
+ * stash as gray pills. Each parent of a merge and the missing versions are words. With `brief`,
+ * a commit is only its hash, and Working Tree leaves out "unsaved".
  */
-export function VersionLabel({ version }: { version: Version }) {
+export function VersionLabel({ version, brief }: { version: Version; brief?: boolean }) {
   switch (version.kind) {
     case 'branch':
     case 'remote':
     case 'tag':
-      return <RefPill kind={version.kind} name={version.name} />;
+      return <RefPill kind={version.kind} name={version.name} current={version.current === true} />;
     case 'head':
       return (
         <span className="version">
@@ -150,7 +151,7 @@ export function VersionLabel({ version }: { version: Version }) {
       return (
         <span className="version">
           <RefPill kind="workingTree" name={versionName(version)} />
-          {version.unsaved && (
+          {version.unsaved && !brief && (
             <>
               <Separator />
               <span className="muted">unsaved</span>
@@ -159,6 +160,14 @@ export function VersionLabel({ version }: { version: Version }) {
         </span>
       );
     case 'commit': {
+      if (brief) {
+        return (
+          <span className="version">
+            <Icon name="git-commit" />
+            <Hash sha={version.sha} />
+          </span>
+        );
+      }
       const when = [version.author, version.ago].filter(Boolean).join(', ');
       return (
         <span className="version">

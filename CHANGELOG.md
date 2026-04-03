@@ -26,6 +26,10 @@ All notable changes to Lineage are listed here.
 - A file's line counts on commit and comparison pages say what they count on hover: "12 lines added, 3 deleted".
 - The diff viewer names each side as the other pages do: branches and tags in colored pills, HEAD with the branch it's on, and a commit's hash in gray. The side labels are larger, and the toolbar shows the file's name, then its folder in gray.
 - Loading and empty texts in Lineage's pages are centered.
+- Commit pages show the branches and tags that contain the commit, as pills. The parents' hashes are links to their pages, also on stash pages. **Copy SHA** and **Open on Remote** became icon buttons; the copy button's tooltip says **Copy Hash**.
+- Comparison pages show branches and tags as pills in the toolbar and above the commit lists, with the current branch filled. A merge commit's **Compare with** buttons are pills.
+- A renamed file in commit and comparison pages shows "renamed from utils.py" after its folder, and the line counts stay at the right end of the file list. Files in a commit page are separated by one line, where there were two.
+- A file whose diff can't be computed shows the error in a red box.
 
 ### Fixed
 

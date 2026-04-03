@@ -1,5 +1,6 @@
 // Commits of a branch, the branch's status against its upstream, and one commit's details.
 // No VS Code imports, so it can be tested on its own.
+import type { ContainingRef } from '../../protocol/messages';
 import { unquotePath } from './blame';
 import type { GitRunner } from './runner';
 
@@ -233,6 +234,46 @@ export async function commitDetails(
     committerTime: Number(committerTime) * 1000,
     files,
   };
+}
+
+/** The local branches, remote branches, and tags that contain the commit, current branch first. */
+export async function refsContaining(
+  git: GitRunner,
+  root: string,
+  sha: string,
+): Promise<ContainingRef[]> {
+  const [output, head] = await Promise.all([
+    git
+      .run(
+        [
+          'for-each-ref',
+          '--contains',
+          sha,
+          '--format=%(refname)',
+          'refs/heads',
+          'refs/remotes',
+          'refs/tags',
+        ],
+        { cwd: root },
+      )
+      .catch(() => ''),
+    git.run(['symbolic-ref', '--quiet', '--short', 'HEAD'], { cwd: root }).then(
+      (name) => name.trim(),
+      () => '',
+    ),
+  ]);
+  const refs: ContainingRef[] = [];
+  for (const line of output.split('\n')) {
+    if (line.startsWith('refs/heads/')) {
+      const name = line.slice('refs/heads/'.length);
+      refs.push({ kind: 'branch', name, ...(name === head && { current: true }) });
+    } else if (line.startsWith('refs/remotes/') && !line.endsWith('/HEAD')) {
+      refs.push({ kind: 'remote', name: line.slice('refs/remotes/'.length) });
+    } else if (line.startsWith('refs/tags/')) {
+      refs.push({ kind: 'tag', name: line.slice('refs/tags/'.length) });
+    }
+  }
+  return refs.sort((a, b) => Number(b.current ?? false) - Number(a.current ?? false));
 }
 
 /** The first line of each commit's message, by SHA. */

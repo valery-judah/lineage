@@ -38,7 +38,11 @@ afterAll(() => rmSync(dir, { recursive: true, force: true }));
 
 describe('refVersion', () => {
   it('tells branches, remote branches, tags, HEAD, and commits apart', async () => {
-    expect(await refVersion(git, dir, 'main')).toEqual({ kind: 'branch', name: 'main' });
+    expect(await refVersion(git, dir, 'main')).toEqual({
+      kind: 'branch',
+      name: 'main',
+      current: true,
+    });
     expect(await refVersion(git, dir, 'origin/main')).toEqual({
       kind: 'remote',
       name: 'origin/main',
