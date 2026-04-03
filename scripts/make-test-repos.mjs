@@ -9,8 +9,8 @@
 //   structure-diff   every case in test/fixtures/diff: "before" on main, "after" as uncommitted
 //                    changes and as a commit on the `after` branch
 //   history          blame, file history with a rename, a formatting commit in .git-blame-ignore-revs,
-//                    tags, a stale branch, ahead/behind a remote, stashes, a worktree, and
-//                    staged/unstaged/untracked changes
+//                    tags, a stale branch, ahead/behind a remote, stashes (one with an untracked
+//                    file), a worktree, and staged/unstaged/untracked changes
 //   graph            develop/feature/release/hotfix branches with merges, a rebase, a revert,
 //                    a cherry-pick, and a merge with a resolved conflict
 //   file-chart       one file changed about 50 times by four people over two years, renamed once,
@@ -465,7 +465,18 @@ def _is_word_boundary(text, start, end):
   );
   repo.commit('Add docstrings');
 
-  // Two stashes.
+  // Three stashes. The oldest also has a file Git didn't track yet.
+  repo.as('alice', '2026-11-28T18:00:00');
+  await repo.edit(
+    'pyproject.toml',
+    'version = "1.1.0"\n',
+    'version = "1.1.0"\n\n[tool.pytest.ini_options]\ntestpaths = ["tests"]\n',
+  );
+  await repo.write(
+    'tests/test_strings.py',
+    'from textkit.strings import words\n\n\ndef test_words():\n    assert words("Hello,  World") == ["hello,", "world"]\n',
+  );
+  repo.git('stash', 'push', '-q', '--include-untracked', '-m', 'WIP: tests for words');
   repo.as('alice', '2026-11-29T10:00:00');
   await repo.edit(
     `${pkg}/strings.py`,

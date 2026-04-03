@@ -68,13 +68,13 @@ export function ConflictsApp() {
   return (
     <div className="conflicts-page">
       <header className="conflicts-header">
-        <h1>{operation ? operation.title : 'Nothing to merge'}</h1>
+        <h1>{operation?.title ?? data.title ?? 'Nothing to merge'}</h1>
         <p className="muted">
-          {!operation
-            ? `No merge, rebase, cherry-pick, or revert is in progress in ${data.repository}.`
-            : files.length === 0
+          {files.length > 0
+            ? `${plural(files.length, 'file')} with conflicts. Open a file to merge it block by block, or take one side’s version of the whole file.`
+            : operation
               ? `Every conflict is resolved. ${CONTINUE_LABELS[operation.kind]} to finish.`
-              : `${plural(files.length, 'file')} with conflicts. Open a file to merge it block by block, or take one side’s version of the whole file.`}
+              : `No merge, rebase, cherry-pick, or revert is in progress in ${data.repository}.`}
         </p>
       </header>
       {files.length > 0 && ours && theirs && (
@@ -148,7 +148,7 @@ export function ConflictsApp() {
           </tbody>
         </table>
       )}
-      {operation && (
+      {(operation || files.length > 0) && (
         <footer className="conflicts-footer">
           {files.length > 0 && (
             <button
@@ -162,7 +162,7 @@ export function ConflictsApp() {
             </button>
           )}
           <span className="grow" />
-          {(operation.kind === 'rebase' || operation.kind === 'cherry-pick') && (
+          {(operation?.kind === 'rebase' || operation?.kind === 'cherry-pick') && (
             <button
               type="button"
               className="page-button"
@@ -172,22 +172,26 @@ export function ConflictsApp() {
               Skip This Commit
             </button>
           )}
-          <button
-            type="button"
-            className="page-button"
-            onClick={() => postMessage({ type: 'abortOperation' })}
-          >
-            {ABORT_LABELS[operation.kind]}
-          </button>
-          <button
-            type="button"
-            className="page-button primary"
-            disabled={files.length > 0}
-            title={files.length > 0 ? 'Resolve every file first' : undefined}
-            onClick={() => postMessage({ type: 'continueOperation' })}
-          >
-            {CONTINUE_LABELS[operation.kind]}
-          </button>
+          {operation && (
+            <>
+              <button
+                type="button"
+                className="page-button"
+                onClick={() => postMessage({ type: 'abortOperation' })}
+              >
+                {ABORT_LABELS[operation.kind]}
+              </button>
+              <button
+                type="button"
+                className="page-button primary"
+                disabled={files.length > 0}
+                title={files.length > 0 ? 'Resolve every file first' : undefined}
+                onClick={() => postMessage({ type: 'continueOperation' })}
+              >
+                {CONTINUE_LABELS[operation.kind]}
+              </button>
+            </>
+          )}
         </footer>
       )}
     </div>

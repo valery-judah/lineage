@@ -149,7 +149,10 @@ export interface SyntaxTheme {
 
 /** A file changed by a commit, in the commit details panel. */
 export interface CommitFile {
-  /** A = added, M = modified, D = deleted, R = renamed, C = copied, T = type changed. */
+  /**
+   * A = added, M = modified, D = deleted, R = renamed, C = copied, T = type changed, U = untracked
+   * (a stash's untracked files).
+   */
   status: string;
   path: string;
   previousPath?: string;
@@ -307,6 +310,11 @@ export interface ConflictsViewData {
   repository: string;
   /** Undefined when nothing is in progress. */
   operation?: OperationInfo;
+  /**
+   * The title when files have conflicts but nothing is in progress, such as after a stash didn't
+   * apply cleanly.
+   */
+  title?: string;
   ours?: MergeSideInfo;
   theirs?: MergeSideInfo;
   files: ConflictFileInfo[];

@@ -810,6 +810,10 @@ body {
   color: var(--vscode-gitDecoration-renamedResourceForeground, #73c991);
 }
 
+.status-U {
+  color: var(--vscode-gitDecoration-untrackedResourceForeground, #73c991);
+}
+
 .file-dir {
   flex: 1;
   overflow: hidden;
