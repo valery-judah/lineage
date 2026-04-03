@@ -30,7 +30,9 @@ export function lineAtHeight(view: EditorView, height: number): number {
 
 /**
  * Keeps the two sides at matching places while either scrolls (see `syncPanesByLines`), through
- * `points`: where the sides line up (see `syncPoints`). Returns a function that stops it.
+ * `points`: where the sides line up (see `syncPoints`). When lines change height, such as when
+ * long lines wrap at a new width, the side the user scrolled last stays where it is and the other
+ * side moves; until the user scrolls, the new side stays. Returns a function that stops it.
  */
 export function syncByLines(
   views: Record<Side, EditorView>,
@@ -40,6 +42,7 @@ export function syncByLines(
     [views.before, views.after],
     (pane, line) => (pane === 0 ? mapLine(points, 'before', line) : line),
     (pane, line) => (pane === 0 ? mapLine(points, 'after', line) : line),
+    1,
   );
 }
 
@@ -48,44 +51,84 @@ export function syncByLines(
  * share of each viewport as the scroll position is of the scroll range: the top at the top, the
  * bottom at the bottom, and the middle in between, so the panes reach their ends together.
  * Positions are matched through one of the panes: `toShared` turns a position in lines in pane
- * `pane` into a position in that one, and `fromShared` turns it back. Returns a function that
- * stops it.
+ * `pane` into a position in that one, and `fromShared` turns it back. With `leader`, the panes
+ * are also matched when their lines change height without scrolling: the others move to match
+ * the pane that scrolled last, at first pane `leader`. Returns a function that stops it.
  */
 export function syncPanesByLines(
   views: readonly EditorView[],
   toShared: (pane: number, line: number) => number,
   fromShared: (pane: number, line: number) => number,
+  leader?: number,
 ): () => void {
   /** Where this code scrolled each pane last, so the scroll event that follows is ignored. */
   const setTo = views.map(() => Number.NaN);
-  const follow = (from: number) => () => {
+  /** One check per pane after it's drawn (see `match`): a newer request replaces an older one. */
+  const checks = views.map(() => ({}));
+  let stopped = false;
+  /** The scroll position of pane `to` that matches pane `from`'s. */
+  const matchingTop = (from: number, to: number): number => {
     const source = views[from] as EditorView;
+    const target = views[to] as EditorView;
     const scroller = source.scrollDOM;
-    if (Math.abs(scroller.scrollTop - (setTo[from] as number)) < 1) {
-      setTo[from] = Number.NaN;
-      return;
-    }
     const range = scroller.scrollHeight - scroller.clientHeight;
     const share = range > 0 ? Math.min(1, Math.max(0, scroller.scrollTop / range)) : 0;
     const place = scroller.scrollTop + scroller.clientHeight * share - source.documentPadding.top;
     const shared = toShared(from, lineAtHeight(source, place));
+    return (
+      heightAtLine(target, fromShared(to, shared)) +
+      target.documentPadding.top -
+      target.scrollDOM.clientHeight * share
+    );
+  };
+  /** Scrolls pane `to`; false when it's there already. */
+  const scrollPane = (to: number, top: number): boolean => {
+    const target = (views[to] as EditorView).scrollDOM;
+    const before = target.scrollTop;
+    if (stopped || Math.abs(before - top) < 1) return false;
+    target.scrollTop = top;
+    if (target.scrollTop !== before) setTo[to] = target.scrollTop;
+    return true;
+  };
+  /** Moves the other panes to match pane `from`. */
+  const match = (from: number) => {
     for (const [to, target] of views.entries()) {
-      if (to === from) continue;
-      const top =
-        heightAtLine(target, fromShared(to, shared)) +
-        target.documentPadding.top -
-        target.scrollDOM.clientHeight * share;
-      const before = target.scrollDOM.scrollTop;
-      if (Math.abs(before - top) < 1) continue;
-      target.scrollDOM.scrollTop = top;
-      if (target.scrollDOM.scrollTop !== before) setTo[to] = target.scrollDOM.scrollTop;
+      if (to === from || !scrollPane(to, matchingTop(from, to))) continue;
+      // The lines that came into view have the heights CodeMirror estimated, and wrapped lines
+      // are seldom as tall as estimated. Once it has drawn and measured them, match again.
+      target.requestMeasure({
+        key: checks[to],
+        read: () => matchingTop(from, to),
+        write: (top) => scrollPane(to, top),
+      });
     }
   };
+  /** The pane the user scrolled last, which the others follow when heights change. */
+  let last = leader;
+  const follow = (from: number) => () => {
+    const scroller = (views[from] as EditorView).scrollDOM;
+    if (Math.abs(scroller.scrollTop - (setTo[from] as number)) < 1) {
+      setTo[from] = Number.NaN;
+      return;
+    }
+    last = from;
+    match(from);
+  };
+  // A pane's content changes size when its lines change height.
+  const resized =
+    leader === undefined
+      ? undefined
+      : new ResizeObserver(() => {
+          if (last !== undefined) match(last);
+        });
+  for (const view of views) resized?.observe(view.contentDOM);
   const listeners = views.map((_view, index) => follow(index));
   views.forEach((view, index) => {
     view.scrollDOM.addEventListener('scroll', listeners[index] as () => void);
   });
   return () => {
+    stopped = true;
+    resized?.disconnect();
     views.forEach((view, index) => {
       view.scrollDOM.removeEventListener('scroll', listeners[index] as () => void);
     });

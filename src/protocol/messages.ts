@@ -195,6 +195,11 @@ export interface DiffViewSettings {
    */
   alignChanges: boolean;
   /**
+   * Long lines wrap to the width of the pane. While they wrap, side by side diffs aren't padded,
+   * whatever `alignChanges` says: padding is counted in lines, and a wrapped line is taller.
+   */
+  wordWrap: boolean;
+  /**
    * Commit and comparison pages: list the functions, classes, and methods with changes under each
    * file in the file list.
    */

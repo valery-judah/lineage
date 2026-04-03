@@ -2077,7 +2077,12 @@
         "lineage.diff.alignChanges": {
           "type": "boolean",
           "default": false,
-          "markdownDescription": "In the side by side diff of one file, on commit and comparison pages, and in the merge tool, pad the panes with blank lines so changed blocks sit side by side. When off, as in PyCharm, the panes aren’t padded: they scroll together, and shapes between them join each block’s lines."
+          "markdownDescription": "In the side by side diff of one file, on commit and comparison pages, and in the merge tool, pad the panes with blank lines so changed blocks sit side by side. When off, as in PyCharm, the panes aren’t padded: they scroll together, and shapes between them join each block’s lines. The diff viewer and the pages don’t pad while `#lineage.diff.wordWrap#` is on."
+        },
+        "lineage.diff.wordWrap": {
+          "type": "boolean",
+          "default": false,
+          "markdownDescription": "Wrap long lines to the width of the pane in the diff viewer and on commit and comparison pages, so no line needs scrolling sideways. A wrapped line’s next rows start below its text, after its indentation. Switch with **Word wrap** in the gear menu or `Alt+Z` in the viewer. While lines wrap, side by side diffs aren’t padded, even with `#lineage.diff.alignChanges#` on."
         },
         "lineage.diff.showOutline": {
           "type": "boolean",

@@ -18,6 +18,7 @@ export const DEFAULT_DIFF_SETTINGS: DiffViewSettings = {
   ignoreLineEndings: true,
   continueToNextFile: true,
   alignChanges: false,
+  wordWrap: false,
   showOutline: true,
 };
 
@@ -45,6 +46,11 @@ export function useDiffSettings(): [
 export function isLayoutKey(event: KeyboardEvent): boolean {
   // The code, not the key: on macOS, Option+I types a character.
   return event.code === 'KeyI' && event.altKey && !event.ctrlKey && !event.metaKey;
+}
+
+/** True for the key that turns word wrap on and off: Alt+Z, as in VS Code. */
+export function isWrapKey(event: KeyboardEvent): boolean {
+  return event.code === 'KeyZ' && event.altKey && !event.ctrlKey && !event.metaKey;
 }
 
 export function otherLayout(settings: DiffViewSettings): DiffViewSettings['layout'] {
@@ -151,9 +157,20 @@ export function DiffSettingsMenu({ settings, onChange }: ControlProps) {
         onChange={(checked) => onChange({ showFormatting: checked })}
       />
       <MenuCheck
+        label="Word wrap"
+        title="Wrap long lines to the width of the pane (Alt+Z)"
+        checked={settings.wordWrap}
+        onChange={(checked) => onChange({ wordWrap: checked })}
+      />
+      <MenuCheck
         label="Align changes"
-        title="Pad the two sides with blank lines so changed blocks sit side by side, instead of joining them with shapes"
-        checked={settings.alignChanges}
+        title={
+          settings.wordWrap
+            ? 'Off while lines wrap: wrapped lines would put the two sides out of step'
+            : 'Pad the two sides with blank lines so changed blocks sit side by side, instead of joining them with shapes'
+        }
+        checked={settings.alignChanges && !settings.wordWrap}
+        disabled={settings.wordWrap}
         onChange={(checked) => onChange({ alignChanges: checked })}
       />
       <MenuTitle>Navigation</MenuTitle>

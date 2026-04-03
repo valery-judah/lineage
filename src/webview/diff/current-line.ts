@@ -1,6 +1,6 @@
-// Where the user is in one of a diff's editors: the line with the cursor, or the line in the
-// middle of the view.
-import type { EditorView } from '@codemirror/view';
+// Where the user is in one of a diff's editors: the line with the cursor, the line in the middle
+// of the view, or the line at its top.
+import { EditorView } from '@codemirror/view';
 
 /** The line (0-based) of the editor's document with the cursor, when the cursor is on screen. */
 export function cursorLine(view: EditorView): number | undefined {
@@ -26,4 +26,27 @@ export function middleLine(view: EditorView): number {
   const bottom = Math.min(top + scroller.clientHeight, end);
   const block = view.lineBlockAtHeight(Math.max(0, (Math.max(0, top) + bottom) / 2));
   return view.state.doc.lineAt(block.from).number - 1;
+}
+
+/** The line (0-based) at the top of an editor that scrolls in its own box (see `topPlace`). */
+export interface TopPlace {
+  line: number;
+  /** How far the line is scrolled past the top, in pixels; less than 0 above the first line. */
+  offset: number;
+}
+
+/** Where the editor's view starts, to scroll back there after its lines change height. */
+export function topPlace(view: EditorView): TopPlace {
+  const height = view.scrollDOM.scrollTop - view.documentPadding.top;
+  const block = view.lineBlockAtHeight(Math.max(0, height));
+  return { line: view.state.doc.lineAt(block.from).number - 1, offset: height - block.top };
+}
+
+/** Scrolls the editor so its view starts at `place` again (see `topPlace`). */
+export function scrollToPlace(view: EditorView, place: TopPlace): void {
+  const { doc } = view.state;
+  const position = doc.line(Math.min(place.line + 1, doc.lines)).from;
+  view.dispatch({
+    effects: EditorView.scrollIntoView(position, { y: 'start', yMargin: -place.offset }),
+  });
 }

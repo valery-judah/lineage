@@ -24,6 +24,7 @@ import {
   CollapseToggle,
   DiffSettingsMenu,
   isLayoutKey,
+  isWrapKey,
   LayoutToggle,
   otherLayout,
   useDiffSettings,
@@ -130,6 +131,9 @@ export function DiffApp() {
       } else if (isLayoutKey(event)) {
         event.preventDefault();
         changeSettings({ layout: otherLayout(settingsRef.current) });
+      } else if (isWrapKey(event)) {
+        event.preventDefault();
+        changeSettings({ wordWrap: !settingsRef.current.wordWrap });
       }
     };
     window.addEventListener('keydown', onKey);
