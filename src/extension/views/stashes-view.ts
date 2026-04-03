@@ -3,7 +3,7 @@
 // branch from it; the title bar stashes the current changes.
 import * as path from 'node:path';
 import * as vscode from 'vscode';
-import { absoluteDate, relativeTime, shownTime } from '../blame/format';
+import { joinFacts, shortSha } from '../../protocol/text';
 import { dateFormat, dateSource } from '../blame/settings';
 import { isOn } from '../features';
 import { gitErrorText } from '../git/runner';
@@ -28,8 +28,10 @@ import { isSupportedGitVersion, parseGitVersion } from '../git/version';
 import type { Repository } from '../git/vscode-git';
 import { validBranchName } from '../graph/graph-commands';
 import { showConflicts } from '../merge/merge-tool';
-import { type RevisionDeps, shortSha } from '../revisions/context';
+import type { RevisionDeps } from '../revisions/context';
 import { openStashFile, showStashDetails, stashName } from '../revisions/stash-changes';
+import { absoluteDate, relativeTime, shownTime } from '../text/dates';
+import { detachedDescription } from '../text/refs';
 import { listedFileItem } from './items';
 
 export type StashesNode =
@@ -361,9 +363,9 @@ function stashItem(node: StashesNode & { kind: 'stash' }): vscode.TreeItem {
   const locale = vscode.env.language;
   const time = shownTime(stash, dateSource());
   item.id = `stash:${stash.sha}`;
-  const madeOn = stash.branch ?? (stash.detached ? 'detached HEAD' : undefined);
+  const madeOn = stash.branch ?? (stash.detached ? detachedDescription(stash.base) : undefined);
   const ago = relativeTime(time, Date.now(), locale);
-  item.description = madeOn ? `${madeOn} · ${ago}` : ago;
+  item.description = joinFacts(madeOn, ago);
   item.iconPath = new vscode.ThemeIcon('git-stash');
 
   const tooltip = new vscode.MarkdownString('', true);
@@ -376,9 +378,10 @@ function stashItem(node: StashesNode & { kind: 'stash' }): vscode.TreeItem {
     tooltip.appendMarkdown('on $(git-branch) ');
     tooltip.appendText(stash.branch);
     tooltip.appendMarkdown(' ');
+  } else if (stash.detached) {
+    tooltip.appendMarkdown('with HEAD detached ');
   }
   tooltip.appendMarkdown(`at $(git-commit) \`${shortSha(stash.base)}\``);
-  if (stash.detached) tooltip.appendMarkdown(', a detached HEAD');
   if (stash.untracked) tooltip.appendMarkdown(' · with untracked files');
   item.tooltip = tooltip;
 

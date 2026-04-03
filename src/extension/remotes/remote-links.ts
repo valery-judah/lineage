@@ -1,6 +1,7 @@
 // "Open on remote" and "Copy link" commands for files and lines, commits, branches, comparisons,
 // and the repository itself.
 import * as vscode from 'vscode';
+import { shortSha } from '../../protocol/text';
 import type { BlameService } from '../blame/blame-service';
 import { branchStatus } from '../git/commits';
 import { listRefs } from '../git/log';
@@ -9,6 +10,7 @@ import type { GitRunner } from '../git/runner';
 import type { GitApi } from '../git/vscode-git';
 import { log } from '../log';
 import { activeFileContext, currentRepositoryRoot } from '../revisions/context';
+import { detachedSentence } from '../text/refs';
 import {
   buildUrl,
   type LinkTarget,
@@ -87,13 +89,13 @@ async function pushedCommit(
     if (base) {
       return {
         sha: base,
-        note: `Your latest commits aren't on ${remote.name} yet, so the link points to ${base.slice(0, 7)}, the newest commit it has. Lines may differ.`,
+        note: `Your latest commits aren't on ${remote.name} yet, so the link points to ${shortSha(base)}, the newest commit it has. Lines may differ.`,
       };
     }
   }
   return {
     sha,
-    note: `${sha.slice(0, 7)} isn't on ${remote.name} yet: the link works after you push it.`,
+    note: `${shortSha(sha)} isn't on ${remote.name} yet: the link works after you push it.`,
   };
 }
 
@@ -184,20 +186,23 @@ export async function commitLink(
   const pushed = await isOnRemote(deps.git, commit.root, commit.sha, remote.name);
   const note = pushed
     ? undefined
-    : `${commit.sha.slice(0, 7)} isn't on ${remote.name} yet: the link works after you push it.`;
+    : `${shortSha(commit.sha)} isn't on ${remote.name} yet: the link works after you push it.`;
   const url = buildUrl(remote.repository, { kind: 'commit', sha: commit.sha });
-  await deliver(url, action, `commit ${commit.sha.slice(0, 7)}`, remote, note);
+  await deliver(url, action, `commit ${shortSha(commit.sha)}`, remote, note);
 }
 
 export async function branchLink(deps: RemoteLinkDeps, action: LinkAction): Promise<void> {
   const root = currentRepositoryRoot(deps.gitApi);
   const remote = root && (await resolveRemote(deps.git, root));
-  if (!remote) return;
+  if (!root || !remote) return;
   if (!remote.remoteBranch) {
+    const head = remote.branch
+      ? ''
+      : await deps.git.run(['rev-parse', 'HEAD'], { cwd: root }).catch(() => '');
     void vscode.window.showInformationMessage(
       remote.branch
         ? `${remote.branch} isn't on ${remote.name}: publish it first.`
-        : 'HEAD is not on a branch.',
+        : detachedSentence(head.trim() || undefined),
     );
     return;
   }

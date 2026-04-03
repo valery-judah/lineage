@@ -1,11 +1,12 @@
 // Tree items shared by the Lineage views.
-import * as path from 'node:path';
 import * as vscode from 'vscode';
-import { absoluteDate, relativeTime, separateCommitNote, shownTime } from '../blame/format';
+import { joinFacts, shortSha, splitPath } from '../../protocol/text';
 import { dateFormat, dateSource } from '../blame/settings';
 import type { ChangedFile, Commit } from '../git/commits';
 import type { Autolink } from '../remotes/autolinks';
 import { appendLinkedText } from '../remotes/issue-links';
+import { absoluteDate, relativeTime, shownTime } from '../text/dates';
+import { separateCommitNote } from '../text/people';
 import { commitDescription } from './describe';
 
 /** Arguments of the commands that open a commit or one file's change in it. */
@@ -69,7 +70,7 @@ export function commitItem(
   }
   tooltip.appendMarkdown('\n\n');
   appendLinkedText(tooltip, commit.summary, options.autolinks ?? []);
-  tooltip.appendMarkdown(`\n\n$(git-commit) \`${commit.sha.slice(0, 7)}\``);
+  tooltip.appendMarkdown(`\n\n$(git-commit) \`${shortSha(commit.sha)}\``);
   for (const tag of tags) {
     tooltip.appendMarkdown(' · $(tag) ');
     tooltip.appendText(tag);
@@ -126,9 +127,8 @@ export function listedFileItem(
     vscode.TreeItemCollapsibleState.None,
   );
   item.id = id;
-  const directory = path.posix.dirname(file.path);
   const counts = file.added === undefined ? 'binary' : `+${file.added} −${file.deleted ?? 0}`;
-  item.description = `${directory === '.' ? '' : `${directory} · `}${counts}`;
+  item.description = joinFacts(splitPath(file.path).folder, counts);
   item.tooltip = `${STATUS_NAMES[status] ?? status}: ${
     file.previousPath && file.previousPath !== file.path ? `${file.previousPath} → ` : ''
   }${file.path}`;

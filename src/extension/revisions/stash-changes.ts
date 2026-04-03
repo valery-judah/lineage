@@ -1,12 +1,13 @@
 // A stash's changes: all its files on the commit page, or one file in the diff viewer, with the
 // stash's other files before and after it.
+import { shortSha } from '../../protocol/text';
 import { fileAtRevision } from '../git/log';
 import { type Stash, type StashFile, stashFiles } from '../git/stashes';
 import { languageIdForPath } from '../languages';
 import { ChangesPanel, commitInfo } from '../webviews/changes-panel';
 import { DiffPanel, type ListPlacement, openFromList } from '../webviews/diff-panel';
 import { textFiles } from './commit-changes';
-import { type RevisionDeps, shortSha } from './context';
+import type { RevisionDeps } from './context';
 
 /** "stash@{0}", from where the stash was in the list when it was read. */
 export function stashName(stash: Stash): string {

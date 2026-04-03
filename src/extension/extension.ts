@@ -1,6 +1,7 @@
 import * as os from 'node:os';
 import * as path from 'node:path';
 import * as vscode from 'vscode';
+import { shortSha } from '../protocol/text';
 import { AuthorCodeLens, SHOW_FILE_BLAME_COMMAND } from './blame/author-lens';
 import { BlameService } from './blame/blame-service';
 import { CurrentLineBlame } from './blame/current-line';
@@ -313,7 +314,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
       const sha = typeof arg === 'string' ? arg : commitRefOf(arg)?.sha;
       if (!sha) return;
       await vscode.env.clipboard.writeText(sha);
-      vscode.window.setStatusBarMessage(`Copied ${sha.slice(0, 7)}`, 2000);
+      vscode.window.setStatusBarMessage(`Copied ${shortSha(sha)}`, 2000);
     }),
     registerCommand('lineage.toggleCurrentLineBlame', async () => {
       const config = vscode.workspace.getConfiguration('lineage.blame');

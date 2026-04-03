@@ -1,9 +1,9 @@
 // Quick picks for choosing a commit from a file's history, or a branch or tag.
 import * as vscode from 'vscode';
-import { absoluteDate, relativeTime, shownTime } from '../blame/format';
+import { shortSha } from '../../protocol/text';
 import { dateFormat, dateSource } from '../blame/settings';
 import type { FileRevision, GitRef } from '../git/log';
-import { shortSha } from './context';
+import { absoluteDate, relativeTime, shownTime } from '../text/dates';
 
 export async function pickRevision(
   history: FileRevision[],

@@ -3,7 +3,8 @@ import { isOn } from '../features';
 import type { BlameCommit } from '../git/blame';
 import type { Autolink } from '../remotes/autolinks';
 import { appendLinkedText } from '../remotes/issue-links';
-import { type BlameTokens, separateCommitNote } from './format';
+import { separateCommitNote } from '../text/people';
+import type { BlameTokens } from './format';
 import { dateFormat, dateSource } from './settings';
 
 /** Arguments of the "open changes" command, passed through command links. */

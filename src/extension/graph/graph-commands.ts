@@ -2,12 +2,14 @@
 // tag, cherry-pick, revert, reset, compare) and on a branch or tag (switch, merge, rebase,
 // compare, delete). Operations that stop on conflicts offer the conflicts page.
 import * as vscode from 'vscode';
+import { refLabel, shortSha } from '../../protocol/text';
 import { gitErrorText } from '../git/runner';
 import { readConflictedFiles } from '../merge/conflict-state';
 import { showConflicts } from '../merge/merge-tool';
 import { showComparison } from '../revisions/compare-refs';
 import type { RevisionDeps } from '../revisions/context';
 import { WORKING_TREE } from '../revisions/pick';
+import { detachedSentence } from '../text/refs';
 
 /** What a right-click in the graph is on, from the row's or label's data-vscode-context. */
 export interface GraphMenuContext {
@@ -20,10 +22,6 @@ export interface GraphMenuContext {
 
 function contextOf(arg: unknown): GraphMenuContext {
   return arg && typeof arg === 'object' ? (arg as GraphMenuContext) : {};
-}
-
-function short(sha: string): string {
-  return sha.slice(0, 7);
 }
 
 /**
@@ -80,17 +78,26 @@ export function validBranchName(deps: RevisionDeps, root: string) {
 
 export async function switchToCommit(deps: RevisionDeps, arg: unknown): Promise<void> {
   const { root, sha } = contextOf(arg);
-  if (!root || !sha) return;
+  if (root && sha) await switchDetached(deps, root, sha, `commit ${shortSha(sha)}`);
+}
+
+/** Asks, then checks out a commit or a tag without a branch: a detached HEAD. */
+async function switchDetached(
+  deps: RevisionDeps,
+  root: string,
+  target: string,
+  name: string,
+): Promise<void> {
   const choice = await vscode.window.showWarningMessage(
-    `Switch to commit ${short(sha)}?`,
+    `Switch to ${name}?`,
     {
       modal: true,
       detail:
-        'HEAD will point at the commit instead of a branch (a "detached HEAD"). Commits made there belong to no branch until you create one.',
+        'HEAD will point at the commit instead of a branch (a “detached HEAD”). Commits made there belong to no branch until you create one.',
     },
     'Switch',
   );
-  if (choice) await runChanging(deps, root, ['switch', '--detach', sha], `switch to ${short(sha)}`);
+  if (choice) await runChanging(deps, root, ['switch', '--detach', target], `switch to ${name}`);
 }
 
 export async function createBranchAt(deps: RevisionDeps, arg: unknown): Promise<void> {
@@ -98,7 +105,7 @@ export async function createBranchAt(deps: RevisionDeps, arg: unknown): Promise<
   const target = sha ?? ref;
   if (!root || !target) return;
   const name = await vscode.window.showInputBox({
-    title: `New branch at ${sha ? short(sha) : ref}`,
+    title: `New branch at ${sha ? shortSha(sha) : ref}`,
     prompt: 'The new branch is checked out.',
     validateInput: validBranchName(deps, root),
   });
@@ -110,7 +117,7 @@ export async function createTagAt(deps: RevisionDeps, arg: unknown): Promise<voi
   const { root, sha } = contextOf(arg);
   if (!root || !sha) return;
   const name = await vscode.window.showInputBox({
-    title: `New tag at ${short(sha)}`,
+    title: `New tag at ${shortSha(sha)}`,
     validateInput: async (value) => {
       if (!value.trim()) return 'Enter a name.';
       try {
@@ -129,14 +136,19 @@ export async function cherryPickCommit(deps: RevisionDeps, arg: unknown): Promis
   const { root, sha } = contextOf(arg);
   if (!root || !sha) return;
   const mainline = (await isMerge(deps, root, sha)) ? ['-m', '1'] : [];
-  await runChanging(deps, root, ['cherry-pick', ...mainline, sha], `cherry-pick ${short(sha)}`);
+  await runChanging(deps, root, ['cherry-pick', ...mainline, sha], `cherry-pick ${shortSha(sha)}`);
 }
 
 export async function revertCommit(deps: RevisionDeps, arg: unknown): Promise<void> {
   const { root, sha } = contextOf(arg);
   if (!root || !sha) return;
   const mainline = (await isMerge(deps, root, sha)) ? ['-m', '1'] : [];
-  await runChanging(deps, root, ['revert', '--no-edit', ...mainline, sha], `revert ${short(sha)}`);
+  await runChanging(
+    deps,
+    root,
+    ['revert', '--no-edit', ...mainline, sha],
+    `revert ${shortSha(sha)}`,
+  );
 }
 
 export async function resetToCommit(deps: RevisionDeps, arg: unknown): Promise<void> {
@@ -167,13 +179,13 @@ export async function resetToCommit(deps: RevisionDeps, arg: unknown): Promise<v
     },
   ];
   const picked = await vscode.window.showQuickPick(modes, {
-    title: `Reset ${branch} to ${short(sha)}`,
+    title: `Reset ${branch} to ${shortSha(sha)}`,
     placeHolder: 'What happens to the changes after this commit?',
   });
   if (!picked) return;
   if (picked.mode === '--hard') {
     const confirm = await vscode.window.showWarningMessage(
-      `Reset ${branch} to ${short(sha)} and discard every uncommitted change?`,
+      `Reset ${branch} to ${shortSha(sha)} and discard every uncommitted change?`,
       { modal: true, detail: 'Uncommitted changes can’t be brought back.' },
       'Reset',
     );
@@ -213,7 +225,7 @@ export async function switchToRef(deps: RevisionDeps, arg: unknown): Promise<voi
     await runChanging(deps, root, args, `switch to ${local}`);
     return;
   }
-  await switchToCommit(deps, { root, sha: ref });
+  await switchDetached(deps, root, ref, refKind === 'tag' ? `the tag ${ref}` : refLabel(ref));
 }
 
 export async function mergeRefIntoCurrent(deps: RevisionDeps, arg: unknown): Promise<void> {
@@ -228,7 +240,10 @@ export async function rebaseCurrentOntoRef(deps: RevisionDeps, arg: unknown): Pr
   if (!root || !ref) return;
   const branch = await currentBranch(deps, root);
   if (!branch) {
-    void vscode.window.showInformationMessage('Switch to a branch first: HEAD is detached.');
+    const head = await deps.git.run(['rev-parse', 'HEAD'], { cwd: root }).catch(() => '');
+    void vscode.window.showInformationMessage(
+      `Switch to a branch first: ${detachedSentence(head.trim() || undefined)}`,
+    );
     return;
   }
   const choice = await vscode.window.showWarningMessage(

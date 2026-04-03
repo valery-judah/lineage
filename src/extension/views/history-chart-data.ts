@@ -1,9 +1,9 @@
 // The File History Chart's commits, read from Git. No VS Code imports, so the viewer preview and
 // the tests can use it.
 import type { HistoryChartCommit } from '../../protocol/messages';
-import { absoluteDate, type DateSource, shownTime } from '../blame/format';
 import { type FileRevision, fileHistory, fileLineCounts, type LineCounts } from '../git/log';
 import type { GitRunner } from '../git/runner';
+import { absoluteDate, type DateSource, shownTime } from '../text/dates';
 
 /** How the chart's dates are picked and written: the lineage.dates settings. */
 export interface ChartDateOptions {

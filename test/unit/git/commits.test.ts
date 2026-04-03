@@ -129,6 +129,19 @@ describe('branchStatus and revList', () => {
       behind: 0,
     });
   });
+
+  it('names an upstream branch that is gone', async () => {
+    run(other, '2025-01-05T10:00:00Z', 'switch', '-q', '-c', 'gone');
+    run(other, '2025-01-05T10:00:00Z', 'config', 'branch.gone.remote', 'origin');
+    run(other, '2025-01-05T10:00:00Z', 'config', 'branch.gone.merge', 'refs/heads/gone');
+    expect(await branchStatus(git, other)).toEqual({
+      branch: 'gone',
+      head: expect.any(String),
+      goneUpstream: 'origin/gone',
+      ahead: 0,
+      behind: 0,
+    });
+  });
 });
 
 describe('compareCommits', () => {

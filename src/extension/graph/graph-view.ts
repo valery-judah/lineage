@@ -11,13 +11,14 @@ import type {
   GraphViewData,
   WebviewToExtension,
 } from '../../protocol/messages';
-import { absoluteDate, separateCommitNote, shownTime } from '../blame/format';
 import { dateFormat, dateSource } from '../blame/settings';
 import { type Commit, commitDetails } from '../git/commits';
 import { log } from '../log';
 import { autolinksFor, messageLinks } from '../remotes/issue-links';
 import { showCommitDetails, showFileInCommits } from '../revisions/commit-changes';
 import type { RevisionDeps } from '../revisions/context';
+import { absoluteDate, shownTime } from '../text/dates';
+import { separateCommitNote } from '../text/people';
 import { getWebviewHtml, webviewResourceRoots } from '../webviews/html';
 import { onPaneSizesChange, readPaneSizes, savePaneSizes } from '../webviews/pane-sizes';
 import {

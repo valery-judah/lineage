@@ -27,7 +27,7 @@ VS Code doesn't report clicks on labels, so Lineage treats a click that puts the
 ## Lineage sidebar
 
 - **Changes**: the files with staged and unstaged changes, in two groups, as PyCharm's Commit window shows them with its staging area on. See [Staging](#staging).
-- **Commits**: the current branch with its upstream status (`↑2 ↓1 · origin/main`), incoming commits, and the branch's commits (unpushed ones marked), 50 at a time. Tagged commits show a tag icon and their tags first, and an author with "*" means someone else made the commit (a cherry-pick or an applied patch; the tooltip says who). Expand a commit to list its changed files with their status in that commit; click a file to open its change.
+- **Commits**: the current branch with its upstream status (`↑2 ↓1 · origin/main`, "not published", or "is gone" when its upstream branch was deleted on the remote), incoming commits, and the branch's commits (unpushed ones marked), 50 at a time. Tagged commits show a tag icon and their tags first, and an author with "*" means someone else made the commit (a cherry-pick or an applied patch; the tooltip says who). Expand a commit to list its changed files with their status in that commit; click a file to open its change.
 - **Branches**: the local branches with how far each is from its upstream branch. See [Branches](#branches).
 - **Worktrees**: the repository's worktrees, with each one's branch, changes, and the windows that have it open. See [Worktrees](#worktrees).
 - **Stashes**: the repository's stashes, with the branch each one was made on and its age. See [Stashes](#stashes).
@@ -108,7 +108,7 @@ Discarding edits the file in the editor, so Undo brings the lines back. Picking 
 
 ## Stashes
 
-The **Stashes** view in the Lineage sidebar lists the repository's stashes, newest first, with the branch each one was made on and how long ago. It starts collapsed; click its title to open it. A stash made without a message shows Git's own, such as "WIP on main: b84f157 Add docstrings".
+The **Stashes** view in the Lineage sidebar lists the repository's stashes, newest first, with the branch each one was made on (or `detached at 8c4fc0a` for a stash made on a detached HEAD) and how long ago. It starts collapsed; click its title to open it. A stash made without a message shows Git's own, such as "WIP on main: b84f157 Add docstrings".
 
 - Click a stash to open its page: the commit page, with the stash's message and the diff of every file it changed, compared with the commit it was made on. Untracked files it took are listed last, with the status U.
 - Expand a stash to list its files. Click a file to open its change in the diff viewer, where ← and → move through the stash's other files.

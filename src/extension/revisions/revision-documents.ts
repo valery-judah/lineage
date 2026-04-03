@@ -1,5 +1,6 @@
 // Read-only documents with a file's text at a commit, under the "lineage-rev" URI scheme.
 import * as vscode from 'vscode';
+import { shortSha } from '../../protocol/text';
 import type { GitRunner } from '../git/runner';
 
 export const REVISION_SCHEME = 'lineage-rev';
@@ -24,7 +25,7 @@ export function revisionUri(ref: RevisionRef): vscode.Uri {
   return vscode.Uri.from({
     scheme: REVISION_SCHEME,
     path: `/${ref.path}`,
-    query: JSON.stringify({ ...ref, label: ref.sha.slice(0, 7) }),
+    query: JSON.stringify({ ...ref, label: shortSha(ref.sha) }),
   });
 }
 

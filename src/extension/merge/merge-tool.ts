@@ -12,11 +12,13 @@ import type {
   SyntaxTheme,
   WebviewToExtension,
 } from '../../protocol/messages';
+import { plural } from '../../protocol/text';
 import type { EngineClient } from '../engine-client';
 import type { GitRunner } from '../git/runner';
 import type { GitApi } from '../git/vscode-git';
 import { languageIdForPath } from '../languages';
 import { log } from '../log';
+import { operationTitle } from '../text/operations';
 import { loadActiveTheme, onThemeChange } from '../theme/active-theme';
 import {
   onDiffSettingsChange,
@@ -30,7 +32,6 @@ import {
   type ConflictedFile,
   continueOperation,
   looseConflicts,
-  type OperationState,
   readConflictedFiles,
   readConflictVersions,
   readOperation,
@@ -57,13 +58,6 @@ const REFRESH_DELAY_MS = 300;
 
 /** Conflicts in files larger than this (all versions together) aren't counted on the page. */
 const MAX_COUNTED_CHARS = 2_000_000;
-
-const OPERATION_NAMES: Record<OperationState['kind'], string> = {
-  merge: 'merge',
-  rebase: 'rebase',
-  'cherry-pick': 'cherry-pick',
-  revert: 'revert',
-};
 
 function errorText(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
@@ -356,15 +350,13 @@ export class ConflictsPanel extends Page {
       await continueOperation(this.deps.git, this.root, operation.kind);
     } catch (error) {
       void vscode.window.showErrorMessage(
-        `Couldn't continue the ${OPERATION_NAMES[operation.kind]}: ${errorText(error)}`,
+        `Couldn't continue the ${operation.kind}: ${errorText(error)}`,
       );
     }
     await this.refresh();
     const next = await readOperation(this.deps.git, this.root);
     if (!next) {
-      void vscode.window.showInformationMessage(
-        `The ${OPERATION_NAMES[operation.kind]} is finished.`,
-      );
+      void vscode.window.showInformationMessage(`The ${operation.kind} is finished.`);
     }
   }
 
@@ -378,7 +370,7 @@ export class ConflictsPanel extends Page {
       `Skip ${operation.theirs.name}?`,
       {
         modal: true,
-        detail: `${operation.theirs.detail}. Its changes are left out, along with the conflicts you resolved in it, and the ${OPERATION_NAMES[operation.kind]} goes on with the next commit.`,
+        detail: `${operation.theirs.detail}. Its changes are left out, along with the conflicts you resolved in it, and the ${operation.kind} goes on with the next commit.`,
       },
       'Skip Commit',
     );
@@ -398,14 +390,14 @@ export class ConflictsPanel extends Page {
       await this.refresh();
       return;
     }
-    const name = OPERATION_NAMES[operation.kind];
+    const name = operation.kind;
     const choice = await vscode.window.showWarningMessage(
       `Abort the ${name}?`,
       {
         modal: true,
         detail: `${operation.title}. Aborting puts the branch back as it was before the ${name} started; the conflicts you resolved are lost.`,
       },
-      `Abort ${name[0]?.toUpperCase()}${name.slice(1)}`,
+      `Abort ${operationTitle(operation.kind)}`,
     );
     if (!choice) return;
     await abortOperation(this.deps.git, this.root, operation.kind);
@@ -529,8 +521,8 @@ export class MergePanel extends Page {
   private async apply(text: string, conflicts: number, changes: number): Promise<void> {
     if (conflicts > 0 || changes > 0) {
       const open = [
-        conflicts > 0 && (conflicts === 1 ? '1 conflict' : `${conflicts} conflicts`),
-        changes > 0 && (changes === 1 ? '1 change' : `${changes} changes`),
+        conflicts > 0 && plural(conflicts, 'conflict'),
+        changes > 0 && plural(changes, 'change'),
       ]
         .filter(Boolean)
         .join(' and ');

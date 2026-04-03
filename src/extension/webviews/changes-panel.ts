@@ -13,13 +13,15 @@ import type {
   SyntaxTheme,
   WebviewToExtension,
 } from '../../protocol/messages';
-import { absoluteDate, relativeTime, separateCommitNote, shownTime } from '../blame/format';
+import { shortSha } from '../../protocol/text';
 import { dateFormat, dateSource } from '../blame/settings';
 import type { CommitDetails } from '../git/commits';
 import { languageIdForPath } from '../languages';
 import { log } from '../log';
 import type { Autolink } from '../remotes/autolinks';
 import { messageLinks } from '../remotes/issue-links';
+import { absoluteDate, relativeTime, shownTime } from '../text/dates';
+import { separateCommitNote } from '../text/people';
 import { loadActiveTheme, onThemeChange } from '../theme/active-theme';
 import { computeDiff, type DiffPanelDeps } from './diff-panel';
 import {
@@ -169,7 +171,7 @@ export class ChangesPanel {
     } else if (message.type === 'copySha' && source?.data.commit) {
       const sha = source.data.commit.sha;
       await vscode.env.clipboard.writeText(sha);
-      vscode.window.setStatusBarMessage(`Copied ${sha.slice(0, 7)}`, 2000);
+      vscode.window.setStatusBarMessage(`Copied ${shortSha(sha)}`, 2000);
     } else if (message.type === 'openOnRemote') {
       await source?.openOnRemote?.();
     } else if (message.type === 'mergeView') {

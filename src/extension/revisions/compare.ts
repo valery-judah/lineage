@@ -2,6 +2,7 @@
 // tag, or a commit from its history.
 import * as vscode from 'vscode';
 import type { DiffInput } from '../../protocol/messages';
+import { shortSha } from '../../protocol/text';
 import { fileAtRevision, listRefs } from '../git/log';
 import { DiffPanel, type ListPlacement } from '../webviews/diff-panel';
 import { showRevisionChanges } from './commit-changes';
@@ -11,7 +12,6 @@ import {
   historyOf,
   previousRevision,
   type RevisionDeps,
-  shortSha,
 } from './context';
 import { pickRef, pickRevision } from './pick';
 

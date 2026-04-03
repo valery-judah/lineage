@@ -2,6 +2,7 @@
 // incoming commits. Expanding a commit lists its changed files.
 import * as path from 'node:path';
 import * as vscode from 'vscode';
+import { plural } from '../../protocol/text';
 import { isOn } from '../features';
 import {
   type BranchStatus,
@@ -17,6 +18,8 @@ import type { GitRunner } from '../git/runner';
 import type { GitApi, Repository } from '../git/vscode-git';
 import { readConflictedFiles, readOperation } from '../merge/conflict-state';
 import { autolinksFor } from '../remotes/issue-links';
+import { detachedLabel, detachedSentence } from '../text/refs';
+import { trackingDescription, trackingSentence } from '../text/tracking';
 import { changedFileItem, commitItem } from './items';
 
 const PAGE_SIZE = 50;
@@ -257,9 +260,7 @@ function operationItem(node: { root: string; title: string; conflicts: number })
   const item = new vscode.TreeItem(node.title, vscode.TreeItemCollapsibleState.None);
   item.id = 'operation';
   const resolved = node.conflicts === 0;
-  item.description = resolved
-    ? 'conflicts resolved'
-    : `${node.conflicts} conflicted file${node.conflicts === 1 ? '' : 's'}`;
+  item.description = resolved ? 'conflicts resolved' : plural(node.conflicts, 'conflicted file');
   item.iconPath = new vscode.ThemeIcon(
     'git-merge',
     new vscode.ThemeColor(resolved ? 'charts.green' : 'charts.orange'),
@@ -276,29 +277,18 @@ function operationItem(node: { root: string; title: string; conflicts: number })
 }
 
 function statusItem(status: BranchStatus): vscode.TreeItem {
-  const label = status.branch ?? `Detached at ${status.head?.slice(0, 7)}`;
+  const label = status.branch ?? detachedLabel(status.head ?? '');
   const item = new vscode.TreeItem(label, vscode.TreeItemCollapsibleState.None);
   item.id = 'status';
   item.iconPath = new vscode.ThemeIcon(status.branch ? 'git-branch' : 'debug-disconnect');
-  if (!status.upstream) {
-    item.description = status.branch ? 'not published' : '';
-    item.tooltip = status.branch
-      ? 'This branch has no upstream branch.'
-      : 'HEAD is not on a branch.';
+  if (!status.branch) {
+    item.tooltip = detachedSentence(status.head);
     return item;
   }
-  const counts = [
-    status.ahead > 0 && `↑${status.ahead}`,
-    status.behind > 0 && `↓${status.behind}`,
-  ].filter(Boolean);
-  item.description = `${counts.length ? `${counts.join(' ')} · ` : ''}${status.upstream}`;
-  item.tooltip = [
-    `Tracking ${status.upstream}.`,
-    status.ahead > 0 ? `${status.ahead} commit(s) to push.` : '',
-    status.behind > 0 ? `${status.behind} commit(s) to pull.` : '',
-    status.ahead === 0 && status.behind === 0 ? 'Up to date.' : '',
-  ]
-    .filter(Boolean)
-    .join(' ');
+  const tracking = status.goneUpstream
+    ? { ...status, upstream: status.goneUpstream, upstreamGone: true }
+    : status;
+  item.description = trackingDescription(tracking);
+  item.tooltip = trackingSentence(tracking);
   return item;
 }

@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises';
 import * as path from 'node:path';
 import * as vscode from 'vscode';
 import type { CommitList, StagedCount } from '../../protocol/messages';
-import { absoluteDate, relativeTime, shownTime } from '../blame/format';
+import { refLabel } from '../../protocol/text';
 import { dateFormat, dateSource } from '../blame/settings';
 import {
   branchStatus,
@@ -18,6 +18,7 @@ import type { GitRunner } from '../git/runner';
 import { languageIdForPath } from '../languages';
 import { log } from '../log';
 import { readStagedCounts } from '../staging/staged-files';
+import { absoluteDate, relativeTime, shownTime } from '../text/dates';
 import { ChangesPanel } from '../webviews/changes-panel';
 import { DiffPanel, type ListPlacement, openFromList } from '../webviews/diff-panel';
 import { showCommitDetails, textFiles } from './commit-changes';
@@ -74,8 +75,8 @@ function commitList(ref: string, otherRef: string, onlyIn: OnlyIn): CommitList {
   const locale = vscode.env.language;
   const source = dateSource();
   return {
-    ref,
-    otherRef,
+    ref: refLabel(ref),
+    otherRef: refLabel(otherRef),
     total: onlyIn.total,
     commits: onlyIn.commits.map((commit) => {
       const time = shownTime(commit, source);
@@ -120,7 +121,8 @@ export async function showComparison(
   base: string,
   target: string,
 ): Promise<void> {
-  const targetLabel = target === WORKING_TREE ? 'Working Tree' : target;
+  const baseLabel = refLabel(base);
+  const targetLabel = target === WORKING_TREE ? 'Working Tree' : refLabel(target);
 
   // Two versions compared directly (two dots), like `git diff base target`. Without a target,
   // git compares with the working tree.
@@ -137,7 +139,8 @@ export async function showComparison(
     files.map((file) => byPath.get(file.path) ?? null);
   const repository = withWorkingTree ? deps.gitApi.getRepository(vscode.Uri.file(root)) : null;
   if (files.length === 0 && !lists) {
-    void vscode.window.showInformationMessage(`No differences between ${base} and ${targetLabel}.`);
+    const other = target === WORKING_TREE ? 'the working tree' : targetLabel;
+    void vscode.window.showInformationMessage(`No differences between ${baseLabel} and ${other}.`);
     return;
   }
 
@@ -155,7 +158,7 @@ export async function showComparison(
       const workingUri = vscode.Uri.file(path.join(root, file.path));
       const document = await vscode.workspace.openTextDocument(workingUri);
       const context = { root, workingPath: file.path, workingUri, document };
-      await compareWithRevision(deps, context, base, basePath, base, placement);
+      await compareWithRevision(deps, context, base, basePath, baseLabel, placement);
       return;
     }
     const [before, after] = await Promise.all([
@@ -168,7 +171,7 @@ export async function showComparison(
         path: file.path,
         languageId: languageIdForPath(file.path),
         before: {
-          label: before === undefined ? `${base} (file not there)` : base,
+          label: before === undefined ? `${baseLabel} (file not there)` : baseLabel,
           text: before ?? '',
         },
         after: {
@@ -179,7 +182,7 @@ export async function showComparison(
       placement,
     );
   };
-  const title = `${base} → ${targetLabel}`;
+  const title = `${baseLabel} → ${targetLabel}`;
   const listed = textFiles(files);
   const openListed = openFromList(
     title,
@@ -190,7 +193,7 @@ export async function showComparison(
   ChangesPanel.show(deps, {
     data: {
       title,
-      labels: { before: base, after: targetLabel },
+      labels: { before: baseLabel, after: targetLabel },
       files,
       ...(lists && { commitLists: lists }),
       ...(counts && { staged: stagedOf(counts) }),
