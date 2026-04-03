@@ -120,9 +120,12 @@ export interface DiffViewSettings {
 }
 
 export interface HistoryPosition {
-  /** What the commits changed: the file (the default), or the lines a line history follows. */
-  of?: 'file' | 'lines';
-  /** 1 = the newest commit that changed the file (or the lines). */
+  /**
+   * What the commits changed: the file (the default), the lines a line history follows, or the
+   * function a function history follows.
+   */
+  of?: 'file' | 'lines' | 'function';
+  /** 1 = the newest commit that changed the file (or the lines, or the function). */
   index: number;
   count: number;
   sha: string;

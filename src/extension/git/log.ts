@@ -60,14 +60,26 @@ function parseCommitFields(header: string): CommitFields | undefined {
   };
 }
 
-/** Commits that changed the file, newest first, following renames. */
+/**
+ * Commits that changed the file, newest first, following renames. `revision` is where the history
+ * starts (HEAD by default); `path` is the file's path there.
+ */
 export async function fileHistory(
   git: GitRunner,
   root: string,
   path: string,
+  revision?: string,
 ): Promise<FileRevision[]> {
   const output = await git.run(
-    ['log', '--follow', '--name-status', `--format=${COMMIT_FORMAT}`, '--', path],
+    [
+      'log',
+      '--follow',
+      '--name-status',
+      `--format=${COMMIT_FORMAT}`,
+      ...(revision ? [revision] : []),
+      '--',
+      path,
+    ],
     { cwd: root },
   );
   return parseFileLog(output);
