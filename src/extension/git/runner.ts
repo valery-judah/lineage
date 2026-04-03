@@ -11,6 +11,12 @@ export class GitError extends Error {
   }
 }
 
+/** Git's own message for a failed command, or the error's message. */
+export function gitErrorText(error: unknown): string {
+  if (error instanceof GitError) return error.stderr.trim() || error.message;
+  return error instanceof Error ? error.message : String(error);
+}
+
 export interface RunOptions {
   /** Working directory. Usually the repository root. */
   cwd?: string;

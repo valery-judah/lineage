@@ -28,6 +28,7 @@ VS Code doesn't report clicks on labels, so Lineage treats a click that puts the
 
 - **Changes**: the files with staged and unstaged changes, in two groups, as PyCharm's Commit window shows them with its staging area on. See [Staging](#staging).
 - **Commits**: the current branch with its upstream status (`↑2 ↓1 · origin/main`), incoming commits, and the branch's commits (unpushed ones marked), 50 at a time. Tagged commits show a tag icon and their tags first, and an author with "*" means someone else made the commit (a cherry-pick or an applied patch; the tooltip says who). Expand a commit to list its changed files with their status in that commit; click a file to open its change.
+- **Branches**: the local branches with how far each is from its upstream branch. See [Branches](#branches).
 - **File History**: the commits that changed the active file, following renames; the version on screen is marked. Click a commit to open its change (with Older / Newer); the inline button opens the file at that commit.
 - **Line History**: the commits that changed the lines selected in the active editor. See [Line history](#line-history).
 
@@ -38,6 +39,19 @@ The **Line History** view lists the commits that changed the selected lines, new
 Click a commit to open its change in the diff viewer at the followed lines. A bar next to the line numbers marks those lines on each side, and they stay visible when unchanged code is collapsed. **Older** and **Newer** step through the commits that changed the lines. The inline button opens the file as it was at that commit, with the lines selected, so the view then follows them from that commit back.
 
 When the selected lines have changes that aren't committed, the view lists **Uncommitted changes** first, which compares the working copy with HEAD. The history follows the committed version of the lines: a changed line follows the line it replaced, and a new line has no history. In a file at a commit (from the File History view or the ← button), the history starts at that commit.
+
+## Branches
+
+The **Branches** view in the Lineage sidebar lists the local branches: the current one first, with a check mark, then the others by their last commit, newest first. It starts collapsed; click its title to open it. Each branch shows how far it is from its upstream branch, such as `↑2 ↓1 · origin/main` (2 commits to push, 1 to pull), "not published" when it has no upstream branch, or "is gone" when its upstream branch was deleted on the remote. Then come the worktree that has the branch checked out, if it's another one, and the age of its last commit. The tooltip adds the last commit and the worktree's folder.
+
+- Expand a branch to list its commits, 50 at a time, as the Commits view lists the current branch's: commits that aren't pushed yet are marked, and **Incoming** lists the commits on the upstream branch that the branch doesn't have. Expand a commit to list its files.
+- **Check Out** (the first inline button) checks out the branch. Git checks out a branch in only one worktree at a time, so for a branch checked out in another worktree, Lineage offers to open that worktree in a new window. When your changes are in the way, Git's message names the files.
+- **Compare with Current Branch** (the second inline button) opens the comparison page: the commits only on each branch, and the files that differ.
+- The right-click menu also has **New Branch Here…**, **Merge into Current Branch**, **Rebase Current Branch onto This…**, **Compare with Working Tree**, **Show in Commit Graph**, **Rename…**, and **Delete Branch**. A merge or rebase that stops on conflicts offers the conflicts page.
+- **Delete Branch** deletes a branch right away when its commits are on its upstream branch, or on HEAD when it has none, as `git branch -d` does. Otherwise it says how many of its commits aren't there, and asks first. After deleting, the message has **Restore**, which makes the branch again at the same commit, with its upstream branch and other settings.
+- **New Branch…** in the view's title bar makes a branch where the current branch is, and checks it out.
+
+The view follows the repository of the active editor's file, and reads the branches again when they change, also after `git branch` or `git fetch` in a terminal. `lineage.views.branches.enabled` turns it off.
 
 ## Commit page
 
@@ -71,6 +85,7 @@ Discarding edits the file in the editor, so Undo brings the lines back. Picking 
 | `lineage.revisions.enabled`         | The ← and → buttons                  |
 | `lineage.views.changes.enabled`     | Changes view                         |
 | `lineage.views.commits.enabled`     | Commits view                         |
+| `lineage.views.branches.enabled`    | Branches view                        |
 | `lineage.views.fileHistory.enabled` | File History view                    |
 | `lineage.views.lineHistory.enabled` | Line History view                    |
 | `lineage.remotes.enabled`           | Links to remote services             |

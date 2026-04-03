@@ -17,6 +17,7 @@ The [user guide](docs/user-guide.md) describes each feature in full.
 ### History
 
 - **Commits view** (in the Lineage sidebar): the current branch with its upstream status (`↑2 ↓1 · origin/main`), incoming commits, and the branch's commits, 50 at a time, with unpushed ones marked. Expand a commit to list its changed files; click a file to open its change.
+- **Branches view**: the local branches, the current one first, with how far each is from its upstream branch (`↑2 ↓1 · origin/main`). Expand a branch to list its commits. Check out, compare, merge, rebase, rename, and delete branches; **Restore** brings a deleted branch back.
 - **File History view**: the commits that changed the active file, following renames. Click a commit to open its change, or use the inline button to open the file at that commit.
 - **Line History view**: the commits that changed the selected lines, following them back through older versions of the file. Click a commit to open its change at those lines, with Older / Newer through the same commits.
 - **File History Chart** (in the bottom panel): the active file's commits on a time axis, one row per author, with dots sized by the lines each commit changed and bars for the lines added and deleted. Scroll to zoom, drag to move along the time axis, and click a commit to open its change.
