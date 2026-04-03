@@ -56,7 +56,8 @@ export const EDITOR_SETTING_GROUPS: readonly EditorSettingGroup[] = [
       {
         setting: 'lineage.blame.gutter.style',
         label: 'Initials only',
-        detail: 'Label each group of lines with just the author’s initials, three characters wide',
+        detail:
+          'Just the author’s initials, three characters wide. When off, the author and the date',
         checked: 'compact',
         cleared: 'full',
       },
