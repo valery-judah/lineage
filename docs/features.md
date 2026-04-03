@@ -233,7 +233,7 @@ Items found while comparing with PyCharm (see [pycharm-review.md](pycharm-review
 
 - **What:** above each function, method, and class: the author who owns most of its lines, "+N" when others changed it too, and "*" when it has unsaved or uncommitted edits. Clicking it turns on file blame.
 - **Where:** TypeScript, JavaScript, Python, and Scala files, using the syntax trees the engine already builds; other languages use VS Code's document symbols.
-- **Settings:** `lineage.codeLens.authors.enabled` (on), and a switch in "Turn Features On or Off".
+- **Settings:** `lineage.codeLens.authors.enabled` (off), and a switch in "Turn Features On or Off" and Lineage Settings.
 - **Details:** reuses the cached blame of the file, so it costs one blame per file. Hidden for files over `lineage.blame.maxLines`.
 - **Done when:** `strings.py` in the `history` repo shows the same authors as `git blame` for each function, and edits mark the function with "*".
 - **Notes:** blank lines don't count, and uncommitted lines only add the "*"; on a tie, the author of the more recent change is named. Functions inside functions get no CodeLens. Files that were never committed show none.

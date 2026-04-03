@@ -1827,7 +1827,7 @@
         },
         "lineage.codeLens.authors.enabled": {
           "type": "boolean",
-          "default": true,
+          "default": false,
           "markdownDescription": "Above each function, method, and class, show who last changed most of its lines, `+N` when others changed it too, and `· edited` when it has uncommitted or unsaved edits. Clicking it shows file blame. Uses the blame of the whole file, so it’s hidden for files longer than `#lineage.blame.maxLines#`. VS Code’s `#editor.codeLens#` setting also hides it."
         },
         "lineage.blame.useIgnoreRevsFile": {

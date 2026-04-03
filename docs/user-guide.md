@@ -14,7 +14,7 @@ Settings are under `lineage.blame.*` (text templates, on/off switches, size limi
 
 ## Authors above functions
 
-Above each function, method, and class, a CodeLens names who last changed most of its lines, such as `Alice Ng +2 · edited`: `+2` means two other people changed it too, and `edited` that it has uncommitted or unsaved edits. Hovering it lists everyone with their line counts; clicking it shows file blame. Blank lines don't count. TypeScript, JavaScript, Python, and Scala use Lineage's own parser; other languages use the outline their language extension provides. `lineage.codeLens.authors.enabled` turns it off.
+Above each function, method, and class, a CodeLens names who last changed most of its lines, such as `Alice Ng +2 · edited`: `+2` means two other people changed it too, and `edited` that it has uncommitted or unsaved edits. Hovering it lists everyone with their line counts; clicking it shows file blame. Blank lines don't count. TypeScript, JavaScript, Python, and Scala use Lineage's own parser; other languages use the outline their language extension provides. It's off by default: check **Authors above functions** in Lineage Settings (in the gear menu of the editor title), or turn on `lineage.codeLens.authors.enabled`.
 
 ## File blame
 
