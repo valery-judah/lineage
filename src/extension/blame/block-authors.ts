@@ -63,7 +63,7 @@ export function blockAuthors(
 }
 
 /**
- * The CodeLens text: "Alice Ng", "+2" when two others changed it too, "*" when it has
+ * The CodeLens text: "Alice Ng", "+2" when two others changed it too, "· edited" when it has
  * uncommitted edits. "You" for the user's own lines. Undefined for a block with no lines.
  */
 export function blockAuthorsTitle(block: BlockAuthors): string | undefined {
@@ -71,7 +71,7 @@ export function blockAuthorsTitle(block: BlockAuthors): string | undefined {
   if (!main && block.uncommitted === 0) return undefined;
   const name = !main || main.you ? 'You' : main.name;
   const more = others.length > 0 ? ` +${others.length}` : '';
-  const edited = block.uncommitted > 0 ? ' *' : '';
+  const edited = block.uncommitted > 0 ? ' · edited' : '';
   return `${name}${more}${edited}`;
 }
 

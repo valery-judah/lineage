@@ -25,6 +25,7 @@ import {
   sameText,
 } from './function-history';
 import { type LineCommitNode, openFileWithLines, revisionItem } from './line-history-view';
+import { rowTooltip } from './tooltip';
 import { type TrackedFile, trackedFileOf } from './tracked-file';
 
 /** The function the view follows. */
@@ -122,7 +123,10 @@ export class FunctionHistoryView
     if (node.kind === 'commit') return revisionItem(this.deps, node, 'functionHistory');
     const item = new vscode.TreeItem('Uncommitted changes');
     item.id = 'functionHistory:uncommitted';
-    item.tooltip = 'Compare the working copy with HEAD';
+    item.tooltip = rowTooltip({
+      title: { icon: 'circle-outline', name: 'Uncommitted changes' },
+      facts: ['Click to compare the file in the working tree with HEAD.'],
+    });
     item.iconPath = new vscode.ThemeIcon('circle-outline');
     item.command = {
       command: 'lineage.functionHistory.openChanges',

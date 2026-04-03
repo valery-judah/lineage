@@ -33,6 +33,7 @@ import { openStashFile, showStashDetails, stashName } from '../revisions/stash-c
 import { absoluteDate, relativeTime, shownTime } from '../text/dates';
 import { detachedDescription } from '../text/refs';
 import { listedFileItem } from './items';
+import { rowTooltip } from './tooltip';
 
 export type StashesNode =
   | { kind: 'stash'; root: string; stash: Stash }
@@ -368,22 +369,15 @@ function stashItem(node: StashesNode & { kind: 'stash' }): vscode.TreeItem {
   item.description = joinFacts(madeOn, ago);
   item.iconPath = new vscode.ThemeIcon('git-stash');
 
-  const tooltip = new vscode.MarkdownString('', true);
-  tooltip.appendMarkdown(`$(git-stash) **${stashName(stash)}**, `);
-  tooltip.appendText(absoluteDate(time, locale, dateFormat()));
-  tooltip.appendMarkdown('\n\n');
-  tooltip.appendText(stash.message);
-  tooltip.appendMarkdown('\n\nMade ');
-  if (stash.branch) {
-    tooltip.appendMarkdown('on $(git-branch) ');
-    tooltip.appendText(stash.branch);
-    tooltip.appendMarkdown(' ');
-  } else if (stash.detached) {
-    tooltip.appendMarkdown('with HEAD detached ');
-  }
-  tooltip.appendMarkdown(`at $(git-commit) \`${shortSha(stash.base)}\``);
-  if (stash.untracked) tooltip.appendMarkdown(' · with untracked files');
-  item.tooltip = tooltip;
+  item.tooltip = rowTooltip({
+    title: {
+      icon: 'git-stash',
+      name: stashName(stash),
+      after: ` · ${joinFacts(madeOn, `${ago} (${absoluteDate(time, locale, dateFormat())})`)}`,
+    },
+    message: stash.message,
+    facts: [`Made on top of ${shortSha(stash.base)}.`, stash.untracked && 'With untracked files.'],
+  });
 
   item.contextValue = 'stash';
   item.command = { command: OPEN_STASH_COMMAND, title: 'Show Stash', arguments: [node] };

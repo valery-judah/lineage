@@ -155,13 +155,14 @@ export function operationStep(operation: OperationInfo): string | undefined {
     : undefined;
 }
 
-/** "Merging feature/discounts into main", "Rebasing feature/priority onto main (commit 1 of 3)". */
+/**
+ * "Merging feature/discounts into main", "Rebasing feature/priority onto main". A rebase's step
+ * comes apart, from operationStep.
+ */
 export function operationHeading(operation: OperationInfo): string {
-  const text = operationParts(operation)
+  return operationParts(operation)
     .map((part) => (typeof part === 'string' ? part : headingName(part)))
     .join('');
-  const step = operationStep(operation);
-  return step ? `${text} (${step})` : text;
 }
 
 /**

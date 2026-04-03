@@ -138,12 +138,13 @@ export function isConflict(xy: string): boolean {
 }
 
 /**
- * One letter for the file's change, as the other views show it: R or C for a renamed or copied
- * file, U for an untracked one, else the unstaged change, or the staged one when there's none.
+ * One letter for the file's change, as the other views show it: ! for a conflict, R or C for a
+ * renamed or copied file, U for an untracked one, else the unstaged change, or the staged one
+ * when there's none.
  */
 export function statusLetter(xy: string): string {
   if (xy === '??') return 'U';
-  if (isConflict(xy)) return 'M';
+  if (isConflict(xy)) return '!';
   const rename = /[RC]/.exec(xy);
   if (rename) return rename[0];
   const [staged = ' ', unstaged = ' '] = xy;

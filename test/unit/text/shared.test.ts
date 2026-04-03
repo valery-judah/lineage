@@ -164,7 +164,7 @@ describe('conflict headings', () => {
         other: main,
         progress: { done: 1, total: 3 },
       }),
-    ).toBe('Rebasing feature/priority onto main (commit 1 of 3)');
+    ).toBe('Rebasing feature/priority onto main');
   });
 
   it('names a revert’s side by the commit it undoes', () => {
