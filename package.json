@@ -106,6 +106,11 @@
         "icon": "$(person-filled)"
       },
       {
+        "command": "lineage.showFileBlame",
+        "title": "Show File Blame",
+        "category": "Lineage"
+      },
+      {
         "command": "lineage.compareWithPrevious",
         "title": "Compare with Previous Revision",
         "category": "Lineage",
@@ -554,6 +559,10 @@
         "category": "Lineage"
       },
       {
+        "command": "lineage.showSettings",
+        "title": "Lineage Settings…"
+      },
+      {
         "command": "lineage.showConflicts",
         "title": "Show Merge Conflicts",
         "category": "Lineage",
@@ -671,6 +680,13 @@
         "when": "activeWebviewPanelId == 'lineage.diff'"
       }
     ],
+    "submenus": [
+      {
+        "id": "lineage.editorMenu",
+        "label": "Lineage",
+        "icon": "$(settings-gear)"
+      }
+    ],
     "menus": {
       "commandPalette": [
         {
@@ -691,6 +707,10 @@
         },
         {
           "command": "lineage.hideFileBlame",
+          "when": "false"
+        },
+        {
+          "command": "lineage.showFileBlame",
           "when": "false"
         },
         {
@@ -1081,17 +1101,17 @@
       "editor/title": [
         {
           "command": "lineage.toggleFileBlame",
-          "when": "config.lineage.blame.gutter.enabled && (resourceScheme == file && !lineage.fileBlameShown && !isInDiffEditor)",
+          "when": "config.lineage.blame.gutter.enabled && config.lineage.blame.gutter.showButton && (resourceScheme == file && !lineage.fileBlameShown && !isInDiffEditor)",
           "group": "navigation@100"
         },
         {
           "command": "lineage.hideFileBlame",
-          "when": "config.lineage.blame.gutter.enabled && (resourceScheme == file && lineage.fileBlameShown && !isInDiffEditor)",
+          "when": "config.lineage.blame.gutter.enabled && config.lineage.blame.gutter.showButton && (resourceScheme == file && lineage.fileBlameShown && !isInDiffEditor)",
           "group": "navigation@100"
         },
         {
           "command": "lineage.openPreviousRevision",
-          "when": "config.lineage.revisions.enabled && (resourceScheme == file || resourceScheme == lineage-rev) && !isInDiffEditor",
+          "when": "config.lineage.revisions.enabled && (resourceScheme == lineage-rev || config.lineage.revisions.showButton && resourceScheme == file) && !isInDiffEditor",
           "group": "navigation@90"
         },
         {
@@ -1123,6 +1143,36 @@
           "command": "lineage.openMergeTool",
           "when": "config.lineage.merge.enabled && resourcePath in lineage.conflictedFiles && !isInDiffEditor",
           "group": "navigation@80"
+        },
+        {
+          "submenu": "lineage.editorMenu",
+          "when": "(resourceScheme == file || resourceScheme == lineage-rev) && !isInDiffEditor",
+          "group": "navigation@110"
+        }
+      ],
+      "lineage.editorMenu": [
+        {
+          "command": "lineage.showFileBlame",
+          "when": "config.lineage.blame.gutter.enabled && resourceScheme == file && !lineage.fileBlameShown",
+          "group": "1_blame@1"
+        },
+        {
+          "command": "lineage.hideFileBlame",
+          "when": "config.lineage.blame.gutter.enabled && resourceScheme == file && lineage.fileBlameShown",
+          "group": "1_blame@1"
+        },
+        {
+          "command": "lineage.openPreviousRevision",
+          "when": "config.lineage.revisions.enabled && resourceScheme == file",
+          "group": "2_history@1"
+        },
+        {
+          "command": "lineage.showSettings",
+          "group": "9_settings@1"
+        },
+        {
+          "command": "lineage.chooseFeatures",
+          "group": "9_settings@2"
         }
       ],
       "view/title": [
@@ -1734,7 +1784,12 @@
         "lineage.blame.gutter.enabled": {
           "type": "boolean",
           "default": true,
-          "markdownDescription": "Show the **File Blame** button in the editor title and its command. Turning it off also hides file blame where it’s shown."
+          "markdownDescription": "File blame: **Show File Blame** in the editor title’s Lineage menu (the gear), its button, and its commands. Turning it off also hides file blame where it’s shown."
+        },
+        "lineage.blame.gutter.showButton": {
+          "type": "boolean",
+          "default": false,
+          "markdownDescription": "Show a button for file blame (a person) in the editor title, next to the Lineage menu (the gear). File blame is in that menu either way."
         },
         "lineage.blame.gutter.style": {
           "type": "string",
@@ -1807,7 +1862,12 @@
         "lineage.revisions.enabled": {
           "type": "boolean",
           "default": true,
-          "markdownDescription": "Show the buttons in the editor title for stepping through a file’s history (← and →, the working tree, and the change of a revision), and their commands."
+          "markdownDescription": "Stepping through a file’s history: **Open Previous Revision** in the editor title’s Lineage menu (the gear), the buttons on a file at a commit (← and →, the working tree, and the change of the revision), and their commands."
+        },
+        "lineage.revisions.showButton": {
+          "type": "boolean",
+          "default": false,
+          "markdownDescription": "Show the ← button (**Open Previous Revision**) in the editor title of files in the working tree, next to the Lineage menu (the gear). It’s in that menu either way. Files at a commit always show their ← and → buttons."
         },
         "lineage.views.changes.enabled": {
           "type": "boolean",

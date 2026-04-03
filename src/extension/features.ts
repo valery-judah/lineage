@@ -1,7 +1,9 @@
 // Switches that turn Lineage's features on and off, and a picker for all of them. Menus, views,
 // and the Command Palette follow the switches through `config.lineage.*` conditions in
-// package.json; the code checks them where it shows something itself.
+// package.json; the code checks them where it shows something itself. Also the checklist of the
+// settings for what the editor shows, in the editor title's Lineage menu (the gear).
 import * as vscode from 'vscode';
+import { EDITOR_SETTING_GROUPS, type EditorSetting, isChecked } from './editor-settings';
 
 export interface FeatureSwitch {
   /** Full setting name, such as "lineage.remotes.enabled". */
@@ -29,7 +31,7 @@ export const FEATURE_SWITCHES: readonly FeatureSwitch[] = [
   {
     setting: 'lineage.blame.gutter.enabled',
     label: 'File blame',
-    detail: 'The button in the editor title that shows who changed every line',
+    detail: 'Who changed every line, from the gear menu in the editor title',
   },
   {
     setting: 'lineage.codeLens.authors.enabled',
@@ -38,8 +40,8 @@ export const FEATURE_SWITCHES: readonly FeatureSwitch[] = [
   },
   {
     setting: 'lineage.revisions.enabled',
-    label: 'Revision buttons',
-    detail: 'The ← and → buttons in the editor title that step through a file’s history',
+    label: 'Revisions',
+    detail: 'Open Previous Revision in the gear menu, and ← and → to step through a file’s history',
   },
   {
     setting: 'lineage.views.changes.enabled',
@@ -155,5 +157,66 @@ export async function chooseFeatures(): Promise<void> {
   const on = new Set(picked.map((item) => item.feature.setting));
   for (const { setting } of FEATURE_SWITCHES) {
     if (isOn(setting) !== on.has(setting)) await updateSetting(setting, on.has(setting));
+  }
+}
+
+type EditorSettingItem = vscode.QuickPickItem & { entry?: EditorSetting };
+
+/**
+ * Lineage Settings, in the editor title's Lineage menu (the gear): a checklist of the settings
+ * that change what the editor shows. Its buttons open all of Lineage's settings in the Settings
+ * editor, and the features checklist. Both keep the boxes changed before them.
+ */
+export async function showEditorSettings(extensionId: string): Promise<void> {
+  const config = vscode.workspace.getConfiguration();
+  const items: EditorSettingItem[] = EDITOR_SETTING_GROUPS.flatMap((group) => [
+    { label: group.label, kind: vscode.QuickPickItemKind.Separator },
+    ...group.settings.map((entry) => ({
+      label: entry.label,
+      detail: entry.detail,
+      description: entry.setting,
+      entry,
+    })),
+  ]);
+  const allSettings: vscode.QuickInputButton = {
+    iconPath: new vscode.ThemeIcon('settings-gear'),
+    tooltip: 'Open All Lineage Settings',
+  };
+  const features: vscode.QuickInputButton = {
+    iconPath: new vscode.ThemeIcon('checklist'),
+    tooltip: 'Turn Features On or Off…',
+  };
+
+  const picker = vscode.window.createQuickPick<EditorSettingItem>();
+  picker.title = 'Lineage Settings';
+  picker.placeholder = 'Checked settings are on; press Enter to apply';
+  picker.canSelectMany = true;
+  picker.matchOnDetail = true;
+  picker.items = items;
+  picker.selectedItems = items.filter(
+    ({ entry }) => entry && isChecked(entry, config.get(entry.setting)),
+  );
+  picker.buttons = [allSettings, features];
+  const choice = await new Promise<'apply' | 'allSettings' | 'features' | undefined>((resolve) => {
+    picker.onDidAccept(() => resolve('apply'));
+    picker.onDidTriggerButton((button) =>
+      resolve(button === allSettings ? 'allSettings' : 'features'),
+    );
+    picker.onDidHide(() => resolve(undefined));
+    picker.show();
+  });
+  const checked = new Set(picker.selectedItems.map((item) => item.entry));
+  picker.dispose();
+  if (!choice) return;
+
+  for (const entry of EDITOR_SETTING_GROUPS.flatMap((group) => group.settings)) {
+    const want = checked.has(entry);
+    if (isChecked(entry, config.get(entry.setting)) === want) continue;
+    await updateSetting(entry.setting, want ? entry.checked : entry.cleared);
+  }
+  if (choice === 'allSettings') {
+    await vscode.commands.executeCommand('workbench.action.openSettings', `@ext:${extensionId}`);
+  } else if (choice === 'features') {
+    await chooseFeatures();
   }
 }

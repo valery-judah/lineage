@@ -9,7 +9,7 @@ import { FileBlameAnnotations } from './blame/file-blame';
 import { COPY_SHA_COMMAND, OPEN_CHANGES_COMMAND, type OpenChangesArgs } from './blame/hover';
 import { affectsDates } from './blame/settings';
 import { EngineClient } from './engine-client';
-import { chooseFeatures } from './features';
+import { chooseFeatures, showEditorSettings } from './features';
 import { GitError, GitRunner, gitErrorText } from './git/runner';
 import {
   formatGitVersion,
@@ -130,8 +130,10 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
       return fileBlame.show(editor ?? vscode.window.activeTextEditor);
     }),
     registerCommand('lineage.toggleFileBlame', toggleFileBlame),
-    // Same action; a second id so the editor title can show a different icon while blame is shown.
+    // Same action; a second id so the editor title's button and menu can show a different icon and
+    // title while blame is shown.
     registerCommand('lineage.hideFileBlame', toggleFileBlame),
+    registerCommand('lineage.showFileBlame', () => fileBlame.show(vscode.window.activeTextEditor)),
     vscode.workspace.registerTextDocumentContentProvider(
       REVISION_SCHEME,
       new RevisionDocumentProvider(git),
@@ -142,6 +144,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     registerCommand('lineage.compareRefs', () => compareRefs(revisions)),
     registerCommand('lineage.compareWithCurrentBranch', () => compareWithCurrentBranch(revisions)),
     registerCommand('lineage.chooseFeatures', () => chooseFeatures()),
+    registerCommand('lineage.showSettings', () => showEditorSettings(context.extension.id)),
     registerCommand('lineage.showUnstagedChanges', (arg) => showUnstagedChanges(revisions, arg)),
     registerCommand('lineage.showStagedChanges', (arg) => showStagedChanges(revisions, arg)),
     watchLanguages(),

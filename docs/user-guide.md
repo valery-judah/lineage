@@ -18,7 +18,7 @@ Above each function, method, and class, a CodeLens names who last changed most o
 
 ## File blame
 
-The person button in the editor title (or **Lineage: Toggle File Blame**) shows who last changed every line, before the code. Each group of lines from one commit is labeled on its first line, and a thin bar between the labels and the code shows each line's age: orange for today, through green, to dim blue for more than two years. Hovering a label shows the commit with the same links, and clicking it opens the commit's page (for uncommitted lines, the diff against HEAD).
+**Show File Blame** in the gear menu of the editor title (or **Lineage: Toggle File Blame**) shows who last changed every line, before the code. Each group of lines from one commit is labeled on its first line, and a thin bar between the labels and the code shows each line's age: orange for today, through green, to dim blue for more than two years. Hovering a label shows the commit with the same links, and clicking it opens the commit's page (for uncommitted lines, the diff against HEAD).
 
 With `lineage.blame.gutter.style` set to `compact`, labels show only the author's initials, such as "AN" for Alice Ng or "You" for your own lines, in a column three characters wide. The age bar and the hover stay the same. The default style, `full`, shows the text of `lineage.blame.gutter.format` in `lineage.blame.gutter.width` characters.
 
@@ -130,9 +130,38 @@ The view follows the repository of the active editor's file, and reads the list 
 
 When Git fails, the message says what failed and gives Git's first error line, such as "Couldn’t delete the branch fix: the branch 'fix' is not fully merged". When Git lists files after that line, the message names the first three. **Show Output** opens the Lineage output channel, which has the command and Git's whole output. The commit graph and the File History Chart have **Show Output** in their error notices too.
 
+## Gear menu and Lineage Settings
+
+The gear button in the editor title opens Lineage's menu for the file:
+
+- **Show File Blame**, or **Hide File Blame** while it's shown. See [File blame](#file-blame).
+- **Open Previous Revision**. See [Revisions](#revisions).
+- **Lineage Settings…**, described below.
+- **Turn Features On or Off…**. See [Turning features off](#turning-features-off).
+
+To also have file blame and **Open Previous Revision** as buttons next to the gear (a person and ←), check **File blame button** and **Previous revision button** in Lineage Settings, or turn on `lineage.blame.gutter.showButton` and `lineage.revisions.showButton`. On a file at a commit, the ← and → buttons always show.
+
+**Lineage Settings…** shows a checklist of the settings for what the editor shows. Check or clear boxes and press Enter to apply them:
+
+| Box                                    | Setting                                                           |
+| -------------------------------------- | ----------------------------------------------------------------- |
+| Current line blame                     | `lineage.blame.currentLine.enabled`                               |
+| Status bar blame                       | `lineage.blame.statusBar.enabled`                                 |
+| Blame hover                            | `lineage.blame.hover.enabled`                                     |
+| Authors above functions                | `lineage.codeLens.authors.enabled`                                |
+| Skip commits in .git-blame-ignore-revs | `lineage.blame.useIgnoreRevsFile`                                 |
+| Initials only                          | `lineage.blame.gutter.style`: `compact` when checked, else `full` |
+| Age colors                             | `lineage.blame.gutter.ageColors`                                  |
+| Open the commit on click               | `lineage.blame.gutter.openCommitOnClick`                          |
+| File blame button                      | `lineage.blame.gutter.showButton`                                 |
+| Previous revision button               | `lineage.revisions.showButton`                                    |
+| Commit dates                           | `lineage.dates.source`: `committed` when checked, else `authored` |
+
+The two buttons at the top of the list open all of Lineage's settings in the Settings editor and the features checklist (see the next section), and keep the boxes you changed. A setting that the workspace sets is changed in the workspace's settings. To hide the gear, right-click it and hide it, as with VS Code's other editor title buttons. Lineage Settings… and Turn Features On or Off… are also in the Command Palette.
+
 ## Turning features off
 
-**Lineage: Turn Features On or Off…** (also in the "…" menu of the Lineage views) shows a checklist of the features. Each one is also a setting:
+**Lineage: Turn Features On or Off…** (also in the gear menu of the editor title and the "…" menu of the Lineage views) shows a checklist of the features. Each one is also a setting:
 
 | Setting                                 | Feature                              |
 | --------------------------------------- | ------------------------------------ |
@@ -141,7 +170,7 @@ When Git fails, the message says what failed and gives Git's first error line, s
 | `lineage.blame.hover.enabled`           | Commit details on hover              |
 | `lineage.blame.gutter.enabled`          | File blame                           |
 | `lineage.codeLens.authors.enabled`      | Authors above functions              |
-| `lineage.revisions.enabled`             | The ← and → buttons                  |
+| `lineage.revisions.enabled`             | Stepping through revisions           |
 | `lineage.views.changes.enabled`         | Changes view                         |
 | `lineage.views.commits.enabled`         | Commits view                         |
 | `lineage.views.branches.enabled`        | Branches view                        |
@@ -244,7 +273,7 @@ Add your own IDs, such as Jira keys, in `lineage.autolinks.rules`: `[{ "prefix":
 
 ## Revisions
 
-The ← button in the editor title (**Lineage: Open Previous Revision**) opens the file as it was at the last commit that changed it, keeping the cursor line; on a file at a commit, ← and → step through its history and another button opens the file in the working tree. Tabs read like `strings.py (b84f157)`.
+**Open Previous Revision** in the gear menu of the editor title (also **Lineage: Open Previous Revision**) opens the file as it was at the last commit that changed it, keeping the cursor line; on a file at a commit, the ← and → buttons step through its history and another button opens the file in the working tree. Tabs read like `strings.py (b84f157)`.
 
 **Lineage: Compare with HEAD / Previous Revision / Branch or Tag… / Commit…** open the diff viewer against those versions; **Lineage: Open Changes of the Line's Commit** opens the commit that last changed the cursor line, and **Lineage: Open File at Commit…** picks any commit from the file's history. When the diff viewer shows one commit's change (also from blame), **Older** and **Newer** step through the commits that changed the file, following renames.
 
