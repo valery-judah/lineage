@@ -336,7 +336,9 @@ const defaults = {
   ignoreLineEndings: true,
   continueToNextFile: true,
   alignChanges: false,
-  wordWrap: false,
+  wordWrap: 'inherit',
+  // VS Code's defaults.
+  editorWordWrap: { on: false, languages: { markdown: true } },
   showOutline: true,
 };
 let settings = { ...defaults, ...JSON.parse(localStorage.getItem('lineage.diff') ?? '{}') };
@@ -344,6 +346,8 @@ let settings = { ...defaults, ...JSON.parse(localStorage.getItem('lineage.diff')
 if (typeof settings.ignoreWhitespace === 'boolean') {
   settings.ignoreWhitespace = settings.ignoreWhitespace ? 'all' : 'none';
 }
+// Before it was a choice, wordWrap was true or false.
+if (typeof settings.wordWrap === 'boolean') settings.wordWrap = settings.wordWrap ? 'on' : 'off';
 // The sizes set by dragging the lines between columns.
 let paneSizes = JSON.parse(localStorage.getItem('lineage.paneSizes') ?? '{}');
 const send = (message) => window.postMessage(message, '*');

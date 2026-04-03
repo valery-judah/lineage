@@ -21,9 +21,11 @@ import {
   isWrapKey,
   LayoutToggle,
   otherLayout,
+  otherWrap,
   useDiffSettings,
 } from '../diff/settings';
 import { ChangeSteps, FileSteps } from '../diff/step-buttons';
+import { wrapsLines } from '../diff/wrap';
 import { LineCounts } from '../shared/files';
 import { Hash, Person, RefPill, VersionLabel, When } from '../shared/names';
 import { Sash, usePaneSizes } from '../shared/Sash';
@@ -189,7 +191,8 @@ export function ChangesApp() {
         changeSettings({ layout: otherLayout(state.current.settings) });
       } else if (isWrapKey(event)) {
         event.preventDefault();
-        changeSettings({ wordWrap: !state.current.settings.wordWrap });
+        const { settings: current, diffs: files, activeFile: active } = state.current;
+        changeSettings(otherWrap(wrapsLines(current, languageOf(files[active]))));
       }
     };
     window.addEventListener('keydown', onKey);
@@ -316,7 +319,11 @@ export function ChangesApp() {
           <span className="grow" />
           <span className="view-controls">
             <LayoutToggle settings={settings} onChange={changeSettings} />
-            <DiffSettingsMenu settings={settings} onChange={changeSettings} />
+            <DiffSettingsMenu
+              settings={settings}
+              onChange={changeSettings}
+              wraps={wrapsLines(settings, languageOf(diffs[activeFile]))}
+            />
           </span>
         </header>
         <div className="changes-scroller" ref={scroller}>
@@ -364,6 +371,11 @@ interface ChangeStop {
   stop: number | undefined;
   /** Screen position. In a diff that scrolls in a box, it can be outside the box. */
   y: number;
+}
+
+/** A file's language, once its diff has arrived. */
+function languageOf(diff: FileDiffState | undefined): string | undefined {
+  return diff?.status === 'ready' ? diff.data.languageId : undefined;
 }
 
 /** Where F7 / Shift+F7 stop, top to bottom. */

@@ -8,6 +8,18 @@ import {
   ViewPlugin,
   type ViewUpdate,
 } from '@codemirror/view';
+import type { DiffViewSettings } from '../../protocol/messages';
+
+/** Whether long lines of a file in this language wrap. */
+export function wrapsLines(
+  settings: Pick<DiffViewSettings, 'wordWrap' | 'editorWordWrap'>,
+  languageId: string | undefined,
+): boolean {
+  if (settings.wordWrap !== 'inherit') return settings.wordWrap === 'on';
+  const { on, languages } = settings.editorWordWrap;
+  const own = languageId !== undefined && Object.hasOwn(languages, languageId);
+  return (own ? languages[languageId] : undefined) ?? on;
+}
 
 /**
  * Columns of a line's indentation, with tabs taken to the next multiple of `tabSize`. 0 for a

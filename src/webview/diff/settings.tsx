@@ -1,7 +1,7 @@
 // The diff viewer's settings and the toolbar that changes them. The extension keeps them in
 // lineage.diff.* so every diff uses the same ones.
 import { useCallback, useEffect, useState } from 'react';
-import type { DiffViewSettings } from '../../protocol/messages';
+import type { DiffSettingsChange, DiffViewSettings } from '../../protocol/messages';
 import { MenuCheck, MenuRadio, MenuTitle, PopupMenu } from '../shared/PopupMenu';
 import { Icon, IconButton, ToolGroup } from '../shared/toolbar';
 import { onMessage, postMessage } from '../shared/vscode-api';
@@ -18,15 +18,14 @@ export const DEFAULT_DIFF_SETTINGS: DiffViewSettings = {
   ignoreLineEndings: true,
   continueToNextFile: true,
   alignChanges: false,
-  wordWrap: false,
+  wordWrap: 'inherit',
+  // VS Code's defaults.
+  editorWordWrap: { on: false, languages: { markdown: true } },
   showOutline: true,
 };
 
 /** The current settings, and a function that changes them (here at once, and in VS Code). */
-export function useDiffSettings(): [
-  DiffViewSettings,
-  (changes: Partial<DiffViewSettings>) => void,
-] {
+export function useDiffSettings(): [DiffViewSettings, (changes: DiffSettingsChange) => void] {
   const [settings, setSettings] = useState(DEFAULT_DIFF_SETTINGS);
   useEffect(
     () =>
@@ -35,7 +34,7 @@ export function useDiffSettings(): [
       }),
     [],
   );
-  const change = useCallback((changes: Partial<DiffViewSettings>) => {
+  const change = useCallback((changes: DiffSettingsChange) => {
     setSettings((previous) => ({ ...previous, ...changes }));
     postMessage({ type: 'changeSettings', settings: changes });
   }, []);
@@ -53,13 +52,18 @@ export function isWrapKey(event: KeyboardEvent): boolean {
   return event.code === 'KeyZ' && event.altKey && !event.ctrlKey && !event.metaKey;
 }
 
+/** For Alt+Z: wrap if the lines on screen don't wrap, and stop if they do. */
+export function otherWrap(wraps: boolean): DiffSettingsChange {
+  return { wordWrap: wraps ? 'off' : 'on' };
+}
+
 export function otherLayout(settings: DiffViewSettings): DiffViewSettings['layout'] {
   return settings.layout === 'inline' ? 'sideBySide' : 'inline';
 }
 
 interface ControlProps {
   settings: DiffViewSettings;
-  onChange: (changes: Partial<DiffViewSettings>) => void;
+  onChange: (changes: DiffSettingsChange) => void;
 }
 
 /** Side by side or inline, at the right of the toolbar (Alt+I switches). */
@@ -112,8 +116,22 @@ const WHITESPACE_CHOICES: {
   },
 ];
 
-/** The gear menu: what the comparison ignores, and what the viewer shows. */
-export function DiffSettingsMenu({ settings, onChange }: ControlProps) {
+const WRAP_CHOICES: { value: DiffViewSettings['wordWrap']; label: string; title: string }[] = [
+  { value: 'off', label: 'Off', title: 'Long lines go past the edge of the pane (Alt+Z switches)' },
+  { value: 'on', label: 'On', title: 'Wrap long lines to the width of the pane (Alt+Z switches)' },
+  {
+    value: 'inherit',
+    label: 'Same as the editor',
+    title:
+      'Follow VS Code’s diffEditor.wordWrap, then editor.wordWrap, including their settings for one language: VS Code wraps Markdown files',
+  },
+];
+
+/**
+ * The gear menu: what the comparison ignores, and what the viewer shows. `wraps` says whether
+ * lines wrap in the diff shown (on a page, the file at the top).
+ */
+export function DiffSettingsMenu({ settings, onChange, wraps }: ControlProps & { wraps: boolean }) {
   return (
     <PopupMenu
       label={<Icon name="settings-gear" />}
@@ -157,22 +175,27 @@ export function DiffSettingsMenu({ settings, onChange }: ControlProps) {
         onChange={(checked) => onChange({ showFormatting: checked })}
       />
       <MenuCheck
-        label="Word wrap"
-        title="Wrap long lines to the width of the pane (Alt+Z)"
-        checked={settings.wordWrap}
-        onChange={(checked) => onChange({ wordWrap: checked })}
-      />
-      <MenuCheck
         label="Align changes"
         title={
-          settings.wordWrap
+          wraps
             ? 'Off while lines wrap: wrapped lines would put the two sides out of step'
             : 'Pad the two sides with blank lines so changed blocks sit side by side, instead of joining them with shapes'
         }
-        checked={settings.alignChanges && !settings.wordWrap}
-        disabled={settings.wordWrap}
+        checked={settings.alignChanges && !wraps}
+        disabled={wraps}
         onChange={(checked) => onChange({ alignChanges: checked })}
       />
+      <MenuTitle>Word Wrap</MenuTitle>
+      {WRAP_CHOICES.map((choice) => (
+        <MenuRadio
+          key={choice.value}
+          name="wordWrap"
+          label={choice.label}
+          title={choice.title}
+          checked={settings.wordWrap === choice.value}
+          onSelect={() => onChange({ wordWrap: choice.value })}
+        />
+      ))}
       <MenuTitle>Navigation</MenuTitle>
       <MenuCheck
         label="F7 goes on to the next file"

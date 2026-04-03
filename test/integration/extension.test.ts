@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import * as vscode from 'vscode';
 import { readGraphSettings, updateGraphSettings } from '../../src/extension/graph/graph-settings';
 import { applyViewerEdits, saveDocument } from '../../src/extension/webviews/diff-edits';
+import { readDiffSettings } from '../../src/extension/webviews/diff-settings';
 
 suite('Extension', () => {
   test('activates and registers its commands', async () => {
@@ -141,6 +142,35 @@ suite('Extension', () => {
       await vscode.workspace
         .getConfiguration()
         .update(setting, undefined, vscode.ConfigurationTarget.Global);
+    }
+  });
+
+  // lineage.diff.wordWrap "inherit" follows VS Code's word wrap, also the settings for one
+  // language, such as VS Code's own for Markdown.
+  test('reads VS Code’s word wrap for each language', async () => {
+    const global = vscode.ConfigurationTarget.Global;
+    const python = vscode.workspace.getConfiguration('editor', { languageId: 'python' });
+    const markdown = vscode.workspace.getConfiguration('diffEditor', { languageId: 'markdown' });
+    const diffEditor = vscode.workspace.getConfiguration('diffEditor');
+    try {
+      let wrap = readDiffSettings().editorWordWrap;
+      assert.strictEqual(wrap.on, false);
+      assert.strictEqual(wrap.languages.markdown, true);
+      assert.strictEqual(wrap.languages.python, undefined);
+
+      await python.update('wordWrap', 'bounded', global, true);
+      assert.strictEqual(readDiffSettings().editorWordWrap.languages.python, true);
+
+      await diffEditor.update('wordWrap', 'on', global);
+      await markdown.update('wordWrap', 'off', global, true);
+      wrap = readDiffSettings().editorWordWrap;
+      assert.strictEqual(wrap.on, true);
+      assert.strictEqual(wrap.languages.markdown, false);
+      assert.strictEqual(wrap.languages.python, undefined);
+    } finally {
+      await python.update('wordWrap', undefined, global, true);
+      await markdown.update('wordWrap', undefined, global, true);
+      await diffEditor.update('wordWrap', undefined, global);
     }
   });
 });

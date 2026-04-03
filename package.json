@@ -2077,12 +2077,22 @@
         "lineage.diff.alignChanges": {
           "type": "boolean",
           "default": false,
-          "markdownDescription": "In the side by side diff of one file, on commit and comparison pages, and in the merge tool, pad the panes with blank lines so changed blocks sit side by side. When off, as in PyCharm, the panes aren’t padded: they scroll together, and shapes between them join each block’s lines. The diff viewer and the pages don’t pad while `#lineage.diff.wordWrap#` is on."
+          "markdownDescription": "In the side by side diff of one file, on commit and comparison pages, and in the merge tool, pad the panes with blank lines so changed blocks sit side by side. When off, as in PyCharm, the panes aren’t padded: they scroll together, and shapes between them join each block’s lines. The diff viewer and the pages don’t pad while lines wrap (`#lineage.diff.wordWrap#`)."
         },
         "lineage.diff.wordWrap": {
-          "type": "boolean",
-          "default": false,
-          "markdownDescription": "Wrap long lines to the width of the pane in the diff viewer and on commit and comparison pages, so no line needs scrolling sideways. A wrapped line’s next rows start below its text, after its indentation. Switch with **Word wrap** in the gear menu or `Alt+Z` in the viewer. While lines wrap, side by side diffs aren’t padded, even with `#lineage.diff.alignChanges#` on."
+          "type": "string",
+          "enum": [
+            "off",
+            "on",
+            "inherit"
+          ],
+          "markdownEnumDescriptions": [
+            "Long lines go past the edge of the pane.",
+            "Long lines wrap to the width of the pane.",
+            "Lines wrap when they would in VS Code’s diff editor: `#diffEditor.wordWrap#`, or `#editor.wordWrap#` when that is `inherit`, including their settings for one language. VS Code wraps Markdown files by default."
+          ],
+          "default": "inherit",
+          "markdownDescription": "Wrap long lines to the width of the pane in the diff viewer and on commit and comparison pages, so no line needs scrolling sideways. A wrapped line’s next rows start below its text, after its indentation. Choose in the gear menu under **Word Wrap**; `Alt+Z` in the viewer switches between `on` and `off`. While lines wrap, side by side diffs aren’t padded, even with `#lineage.diff.alignChanges#` on."
         },
         "lineage.diff.showOutline": {
           "type": "boolean",

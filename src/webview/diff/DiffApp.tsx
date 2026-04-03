@@ -27,11 +27,13 @@ import {
   isWrapKey,
   LayoutToggle,
   otherLayout,
+  otherWrap,
   useDiffSettings,
 } from './settings';
 import type { StagingControls } from './staging-ui';
 import { ChangeSteps, FileSteps } from './step-buttons';
 import { lineEndingNote, modeLabel, modeTooltip, summarize } from './summary';
+import { wrapsLines } from './wrap';
 
 /** The diff viewer for one file. */
 export function DiffApp() {
@@ -133,7 +135,7 @@ export function DiffApp() {
         changeSettings({ layout: otherLayout(settingsRef.current) });
       } else if (isWrapKey(event)) {
         event.preventDefault();
-        changeSettings({ wordWrap: !settingsRef.current.wordWrap });
+        changeSettings(otherWrap(wrapsLines(settingsRef.current, dataRef.current?.languageId)));
       }
     };
     window.addEventListener('keydown', onKey);
@@ -202,7 +204,11 @@ export function DiffApp() {
         {data.staging && <StagingButtons staging={data.staging} picked={picked} />}
         <span className="view-controls">
           <LayoutToggle settings={settings} onChange={changeSettings} />
-          <DiffSettingsMenu settings={settings} onChange={changeSettings} />
+          <DiffSettingsMenu
+            settings={settings}
+            onChange={changeSettings}
+            wraps={wrapsLines(settings, data.languageId)}
+          />
         </span>
         {note && (
           <span className="step-note" role="status">
