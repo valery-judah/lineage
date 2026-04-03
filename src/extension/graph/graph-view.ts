@@ -11,23 +11,18 @@ import type {
   GraphViewData,
   WebviewToExtension,
 } from '../../protocol/messages';
+import { COPY_SHA_COMMAND } from '../blame/hover';
 import { dateFormat, dateSource } from '../blame/settings';
-import { type Commit, commitDetails } from '../git/commits';
+import { type Commit, commitDetails, refsContaining } from '../git/commits';
 import { log } from '../log';
 import { autolinksFor, messageLinks } from '../remotes/issue-links';
 import { showCommitDetails, showFileInCommits } from '../revisions/commit-changes';
 import type { RevisionDeps } from '../revisions/context';
-import { absoluteDate, shownTime } from '../text/dates';
+import { absoluteDate, relativeTime, shownTime } from '../text/dates';
 import { separateCommitNote } from '../text/people';
 import { getWebviewHtml, webviewResourceRoots } from '../webviews/html';
 import { onPaneSizesChange, readPaneSizes, savePaneSizes } from '../webviews/pane-sizes';
-import {
-  branchesContaining,
-  filtersHideCommits,
-  headCommits,
-  readGraphCommits,
-  readGraphRefs,
-} from './graph-git';
+import { filtersHideCommits, headCommits, readGraphCommits, readGraphRefs } from './graph-git';
 
 export const GRAPH_VIEW_ID = 'lineage.graph';
 
@@ -245,6 +240,8 @@ export class GraphView implements vscode.WebviewViewProvider, vscode.Disposable 
       await this.showDetails(message.sha);
     } else if (message.type === 'graphOpenCommit' && root) {
       await showCommitDetails(this.deps, root, message.sha);
+    } else if (message.type === 'graphCopySha') {
+      await vscode.commands.executeCommand(COPY_SHA_COMMAND, message.sha);
     } else if (message.type === 'graphOpenFile' && root) {
       const details = await commitDetails(this.deps.git, root, message.sha);
       const file = details.files[message.index];
@@ -269,7 +266,7 @@ export class GraphView implements vscode.WebviewViewProvider, vscode.Disposable 
     }
     const [details, branches] = await Promise.all([
       commitDetails(this.deps.git, root, sha),
-      branchesContaining(this.deps.git, root, sha),
+      refsContaining(this.deps.git, root, sha, { tags: false }),
     ]);
     if (this.selected !== sha) return;
     const locale = vscode.env.language;
@@ -281,6 +278,7 @@ export class GraphView implements vscode.WebviewViewProvider, vscode.Disposable 
       withEmail: true,
     });
     const links = messageLinks(details.message, autolinksFor(this.deps.gitApi, root));
+    const time = shownTime(details, source);
     const result: GraphCommitDetails = {
       sha: details.sha,
       parents: details.parents,
@@ -288,7 +286,8 @@ export class GraphView implements vscode.WebviewViewProvider, vscode.Disposable 
       ...(links.length > 0 && { messageLinks: links }),
       author: details.author,
       authorEmail: details.authorEmail,
-      date: absoluteDate(shownTime(details, source), locale, dateFormat()),
+      date: absoluteDate(time, locale, dateFormat()),
+      ago: relativeTime(time, Date.now(), locale),
       ...(note && { separateCommit: note }),
       branches,
       files: details.files,

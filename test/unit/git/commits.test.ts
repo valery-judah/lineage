@@ -209,6 +209,10 @@ describe('refsContaining', () => {
       expect(await refsContaining(git, root, shas.delete as string)).toEqual([
         { kind: 'branch', name: 'main', current: true },
       ]);
+      expect(await refsContaining(git, root, shas.first as string, { tags: false })).toEqual([
+        { kind: 'branch', name: 'main', current: true },
+        { kind: 'remote', name: 'origin/main' },
+      ]);
     } finally {
       run(root, '2025-01-05T10:00:00Z', 'tag', '-d', 'v1.0.0');
     }

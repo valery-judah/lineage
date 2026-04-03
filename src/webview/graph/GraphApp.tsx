@@ -6,13 +6,14 @@ import type {
   GraphViewData,
 } from '../../protocol/messages';
 import { type GraphPanel, graphPanelWidth } from '../../protocol/pane-sizes';
+import { Notice } from '../shared/Notice';
 import { MenuCheck, MenuTitle, PopupMenu } from '../shared/PopupMenu';
 import { Sash, usePaneSizes } from '../shared/Sash';
 import { Icon, IconButton } from '../shared/toolbar';
 import { onMessage, postMessage } from '../shared/vscode-api';
 import { BranchesPanel } from './BranchesPanel';
 import { GraphDetails } from './GraphDetails';
-import { CommitRow, LANE_WIDTH, laneColor, ROW_HEIGHT } from './GraphRow';
+import { CommitRow, LANE_WIDTH, ROW_HEIGHT } from './GraphRow';
 import { layoutLanes } from './lanes';
 import { type GraphOptions, loadOptions, saveOptions } from './options';
 
@@ -198,10 +199,6 @@ export function GraphApp() {
     Math.ceil((scrollTop + viewHeight) / ROW_HEIGHT) + OVERSCAN,
   );
   const userEmail = data.userEmail?.toLowerCase();
-  const selectedIndex = selected ? indexBySha.get(selected) : undefined;
-  const selectedColor = laneColor(
-    (selectedIndex !== undefined ? rows?.[selectedIndex]?.color : undefined) ?? 0,
-  );
   // The message keeps 160px; the other columns give way first when the view is narrow.
   const columns = [
     'minmax(160px, 1fr)',
@@ -259,7 +256,7 @@ export function GraphApp() {
               className="graph-input"
               type="search"
               placeholder="Text or hash"
-              title="Words in the commit message, or the start of a commit's SHA"
+              title="Words in the commit message, or the start of a commit’s hash"
               value={text}
               onChange={(event) => setText(event.target.value)}
             />
@@ -344,7 +341,9 @@ export function GraphApp() {
           <ViewMenu options={options} onChange={setOptions} />
         </header>
         {data.error ? (
-          <p className="status">Couldn’t read the commits: {data.error}</p>
+          <div className="graph-error">
+            <Notice kind="error">Couldn’t read the commits: {data.error}</Notice>
+          </div>
         ) : data.commits.length === 0 ? (
           <p className="status">No commits match the filters.</p>
         ) : (
@@ -393,7 +392,6 @@ export function GraphApp() {
           details={details?.sha === selected ? details : undefined}
           refs={(selected && refsBySha.get(selected)) || []}
           root={data.root}
-          color={selectedColor}
         />
       )}
     </div>

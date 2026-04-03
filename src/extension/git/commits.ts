@@ -236,11 +236,15 @@ export async function commitDetails(
   };
 }
 
-/** The local branches, remote branches, and tags that contain the commit, current branch first. */
+/**
+ * The local branches, remote branches, and tags that contain the commit, current branch first.
+ * With `tags: false`, only the branches.
+ */
 export async function refsContaining(
   git: GitRunner,
   root: string,
   sha: string,
+  { tags = true }: { tags?: boolean } = {},
 ): Promise<ContainingRef[]> {
   const [output, head] = await Promise.all([
     git
@@ -252,7 +256,7 @@ export async function refsContaining(
           '--format=%(refname)',
           'refs/heads',
           'refs/remotes',
-          'refs/tags',
+          ...(tags ? ['refs/tags'] : []),
         ],
         { cwd: root },
       )

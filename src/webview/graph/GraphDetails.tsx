@@ -1,9 +1,11 @@
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import type { GraphCommitDetails, GraphRef } from '../../protocol/messages';
 import { graphDetailsSplit } from '../../protocol/pane-sizes';
+import { plural } from '../../protocol/text';
 import { linkedPieces, messageRanges, type TextRange } from '../changes/message';
 import { LinkButton } from '../shared/buttons';
-import { StatusLetter, statusWord } from '../shared/files';
+import { PathLabel, StatusLetter, statusWord } from '../shared/files';
+import { Hash, Person, RefPill, When } from '../shared/names';
 import { Sash } from '../shared/Sash';
 import { postMessage } from '../shared/vscode-api';
 import { RefLabels } from './GraphRow';
@@ -31,19 +33,18 @@ interface Props {
   details: GraphCommitDetails | undefined;
   refs: readonly GraphRef[];
   root: string;
-  color: string;
 }
 
 /**
  * The selected commit: its changed files, then its message and details, with a line between them
  * to drag.
  */
-export function GraphDetails({ details, refs, root, color }: Props) {
+export function GraphDetails({ details, refs, root }: Props) {
   const [allBranches, setAllBranches] = useState(false);
   if (!details) {
     return (
       <aside className="graph-details empty">
-        <p className="muted">Select a commit to see its changes.</p>
+        <p className="status">Select a commit to see its changes.</p>
       </aside>
     );
   }
@@ -54,24 +55,21 @@ export function GraphDetails({ details, refs, root, color }: Props) {
     <aside className="graph-details">
       <section className="graph-files" aria-label="Changed files">
         <div className="graph-section-title">
-          {details.files.length === 1 ? '1 file' : `${details.files.length} files`}
+          {plural(details.files.length, 'file')}
           {merge && <span className="muted"> · compared with the first parent</span>}
         </div>
         {details.files.map((file, index) => {
-          const slash = file.path.lastIndexOf('/');
+          const title = `${statusWord(file.status)}: ${file.previousPath ? `${file.previousPath} → ` : ''}${file.path}. Click to open the change.`;
           return (
             <button
               key={file.path}
               type="button"
               className="graph-file"
-              title={`${statusWord(file.status)}: ${file.previousPath ? `${file.previousPath} → ` : ''}${file.path}. Click to open the change.`}
+              title={title}
               onClick={() => postMessage({ type: 'graphOpenFile', sha: details.sha, index })}
             >
               <StatusLetter status={file.status} />
-              <span className="graph-file-name">{file.path.slice(slash + 1)}</span>
-              {slash > 0 && (
-                <span className="muted graph-file-dir">{file.path.slice(0, slash)}</span>
-              )}
+              <PathLabel path={file.path} previousPath={file.previousPath} title={title} />
             </button>
           );
         })}
@@ -96,24 +94,37 @@ export function GraphDetails({ details, refs, root, color }: Props) {
           </p>
         )}
         <p className="graph-commit-meta">
-          <code>{details.sha.slice(0, 8)}</code> {details.author}{' '}
-          <span className="muted">&lt;{details.authorEmail}&gt;</span> on {details.date}
+          <Hash
+            sha={details.sha}
+            onCopy={() => postMessage({ type: 'graphCopySha', sha: details.sha })}
+          />
+          <span className="muted"> · </span>
+          <Person name={details.author} email={details.authorEmail} />
+          <span className="muted"> · </span>
+          <When ago={details.ago} date={details.date} exact />
         </p>
         {details.separateCommit && (
           <p className="muted graph-commit-meta">{details.separateCommit}</p>
         )}
         {refs.length > 0 && (
           <p className="graph-commit-meta">
-            <RefLabels refs={refs} root={root} color={color} tagNames />
+            <RefLabels refs={refs} root={root} tagNames />
           </p>
         )}
         <p className="graph-commit-meta">
           {details.branches.length === 0
             ? 'In no branch'
-            : `In ${details.branches.length === 1 ? '1 branch' : `${details.branches.length} branches`}: ${branches.join(', ')}`}
+            : `In ${plural(details.branches.length, 'branch', 'branches')}:`}
+          {branches.map((branch) => (
+            <Fragment key={`${branch.kind}:${branch.name}`}>
+              {' '}
+              <RefPill kind={branch.kind} name={branch.name} current={branch.current === true} />
+            </Fragment>
+          ))}
           {!allBranches && details.branches.length > BRANCHES_SHOWN && (
             <>
-              … <LinkButton onClick={() => setAllBranches(true)}>Show all</LinkButton>
+              {' '}
+              <LinkButton onClick={() => setAllBranches(true)}>Show all</LinkButton>
             </>
           )}
         </p>

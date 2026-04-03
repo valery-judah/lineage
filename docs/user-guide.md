@@ -163,18 +163,18 @@ When the comparison is with the working tree, each file with staged changes says
 
 ## Commit Graph
 
-The Lineage tab in the panel (**Lineage: Show Commit Graph**, or the graph button in the Commits view) shows every branch's commits with the lines between them, newest first, as PyCharm's Git log shows them. Each line has its own color; the current commit has a ring, merge commits are dimmed, the current branch's commits have a background, and your own commits are bold. Branch, remote branch, and tag labels sit next to the message.
+The Lineage tab in the panel (**Lineage: Show Commit Graph**, or the graph button in the Commits view) shows every branch's commits with the lines between them, newest first, as PyCharm's Git log shows them. Each line has its own color; the current commit has a ring, merge commits are dimmed, the current branch's commits have a background, and your own commits are bold. Branch, remote branch, and tag labels sit next to the message as pills in the colors the other pages use, with the current branch filled. In a narrow view, the labels are cut first, so the message keeps its room.
 
 - **Left**: the branches and tags in folders (`feature/…`), with a search box; clicking one shows only its commits.
 - **Above the list**: **Text or hash** (with buttons for regular expressions and for matching case), **Branch**, **User**, **Date**, and **Paths** filters. While a text, user, or path filter leaves commits out, the lines are hidden, since they wouldn't be true.
-- **Right**: the selected commit's changed files (click one to open its change) and its message, people, labels, and the branches that contain it.
+- **Right**: the selected commit's changed files (click one to open its change), then its message, hash (with a button to copy it), people, date, labels, and the branches that contain it.
 - **View options** (the eye button) turns the side panels, tag names, labels on the left, the Author, Date, and Hash columns, and each highlight on or off.
 
 Drag the line next to a side panel to make it wider or narrower, or the line between the changed files and the message to share the height differently; double-click a line to go back to the default size. Lineage remembers the sizes between sessions.
 
 Double-click or Enter opens the commit's page; ↑ and ↓ move the selection; 500 more commits load when you scroll to the end.
 
-Right-click a commit to open it, compare it with HEAD or the working tree, switch to it, create a branch or tag there, cherry-pick or revert it, reset the current branch to it (soft, mixed, hard, or keep), copy its SHA, or open it on the remote. Right-click a branch label or a branch in the panel to check it out, branch from it, merge it into the current branch, rebase the current branch onto it, compare it with the current branch, or delete it. A cherry-pick, revert, merge, or rebase that stops on conflicts offers the conflicts page.
+Right-click a commit to open it, compare it with HEAD or the working tree, switch to it, create a branch or tag there, cherry-pick or revert it, reset the current branch to it (soft, mixed, hard, or keep), copy its hash, or open it on the remote. Right-click a branch label or a branch in the panel to check it out, branch from it, merge it into the current branch, rebase the current branch onto it, compare it with the current branch, or delete it. A cherry-pick, revert, merge, or rebase that stops on conflicts offers the conflicts page.
 
 **Show in Commit Graph** in the right-click menu of the Commits, File History, Line History, and Function History views selects a commit there. `lineage.graph.enabled` turns the graph off.
 
@@ -189,7 +189,7 @@ The File History Chart tab in the panel (**Lineage: Show File History Chart**, o
 
 Scrolling over the chart zooms the time axis around the pointer, and scrolling sideways or dragging moves along it. **Show All**, double-click, or **0** shows the whole history again. With the chart focused, ← and → select the previous and next commit, Home and End the first and last, Enter opens the selected commit's change, and + and − zoom.
 
-Right-click a commit to open its page, show it in the Commit Graph, or copy its SHA. Dates follow `lineage.dates.source`. `lineage.fileHistoryChart.enabled` turns the chart off.
+Right-click a commit to open its page, show it in the Commit Graph, or copy its hash. Dates follow `lineage.dates.source`. `lineage.fileHistoryChart.enabled` turns the chart off.
 
 ## Merge conflicts
 
