@@ -36,11 +36,17 @@ export function firstGitError(stderr: string): string {
   const first = (lines[index] ?? stderr).replace(/^(error|fatal|warning):\s*/, '').trim();
   if (!first.endsWith(':')) return first;
   // "…would be overwritten by checkout:" is followed by the files, each on a line of its own.
-  const files: string[] = [];
-  for (const line of lines.slice(index + 1)) {
-    if (!/^\s/.test(line) || !line.trim()) break;
-    files.push(line.trim());
-  }
+  // Git can print the same line again for another group of files, such as the staged ones,
+  // so the files after every copy of the line count.
+  const found = new Set<string>();
+  lines.forEach((line, start) => {
+    if (start < index || line !== lines[index]) return;
+    for (const fileLine of lines.slice(start + 1)) {
+      if (!/^\s/.test(fileLine) || !fileLine.trim()) break;
+      found.add(fileLine.trim());
+    }
+  });
+  const files = [...found];
   if (files.length === 0) return first.slice(0, -1);
   const more = files.length - LISTED_FILES;
   const shown = files.slice(0, LISTED_FILES).join(', ');
