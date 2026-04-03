@@ -44,7 +44,7 @@ export function compileAutolinks(entries: readonly unknown[]): {
   for (const [index, entry] of entries.entries()) {
     const where = `lineage.autolinks.rules[${index}]`;
     if (typeof entry !== 'object' || entry === null) {
-      errors.push(`${where} isn't an object.`);
+      errors.push(`${where} isn’t an object.`);
       continue;
     }
     const { prefix, pattern, url, ignoreCase } = entry as Partial<AutolinkSetting>;

@@ -2,7 +2,7 @@
 // No VS Code imports, so it can be tested on its own.
 
 import type { BlameCommit, BlameLine } from '../git/blame';
-import { type DateSource, shownTime } from './format';
+import { type DateSource, shownTime } from '../text/dates';
 
 /** Consecutive lines last changed by the same commit. Line numbers are 0-based, inclusive. */
 export interface BlameGroup {

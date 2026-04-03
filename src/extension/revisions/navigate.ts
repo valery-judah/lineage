@@ -71,6 +71,6 @@ export async function openFileAtRevision(deps: RevisionDeps): Promise<void> {
   if (!file) return;
   const history = await historyOf(deps.git, file);
   if (!history) return;
-  const revision = await pickRevision(history, 'Open file at commit');
+  const revision = await pickRevision(history, 'Open File at Commit');
   if (revision) await openRevision(file, revision);
 }

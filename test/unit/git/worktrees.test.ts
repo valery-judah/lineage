@@ -199,8 +199,8 @@ describe('worktreeFiles', () => {
   it('reads conflicts and their letters', () => {
     const files = parseStatus('UU both.txt\0AA added.txt\0 M plain.txt\0');
     expect(files.map((file) => [file.path, isConflict(file.xy), statusLetter(file.xy)])).toEqual([
-      ['both.txt', true, 'M'],
-      ['added.txt', true, 'M'],
+      ['both.txt', true, '!'],
+      ['added.txt', true, '!'],
       ['plain.txt', false, 'M'],
     ]);
   });

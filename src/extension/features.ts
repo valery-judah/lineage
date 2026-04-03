@@ -146,8 +146,8 @@ export async function chooseFeatures(): Promise<void> {
     feature,
   }));
   const picked = await vscode.window.showQuickPick(items, {
-    title: 'Lineage features',
-    placeHolder: 'Checked features are on. Press Enter to apply.',
+    title: 'Lineage Features',
+    placeHolder: 'Checked features are on; press Enter to apply',
     canPickMany: true,
     matchOnDetail: true,
   });

@@ -1,4 +1,4 @@
-import { StrictMode } from 'react';
+import { lazy, StrictMode, Suspense } from 'react';
 import { createRoot } from 'react-dom/client';
 import { ChangesApp } from './changes/ChangesApp';
 import { DiffApp } from './diff/DiffApp';
@@ -8,6 +8,12 @@ import { ConflictsApp } from './merge/ConflictsApp';
 import { MergeApp } from './merge/MergeApp';
 import '@vscode/codicons/dist/codicon.css';
 import './styles.css';
+
+// The page of shared parts is only for the preview, so it's in a file of its own that VS Code
+// never loads.
+const PartsApp = lazy(() =>
+  import('./parts/PartsApp').then((module) => ({ default: module.PartsApp })),
+);
 
 const root = document.getElementById('root');
 if (!root) throw new Error('Missing #root element');
@@ -29,6 +35,10 @@ createRoot(root).render(
       <GraphApp />
     ) : view === 'historyChart' ? (
       <HistoryChartApp />
+    ) : view === 'parts' ? (
+      <Suspense>
+        <PartsApp />
+      </Suspense>
     ) : (
       <p className="status">Unknown view: {view}</p>
     )}

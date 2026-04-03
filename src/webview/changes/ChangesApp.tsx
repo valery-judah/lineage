@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
 import type {
   ChangesViewData,
   CommitInfo,
+  ContainingRef,
   DiffViewSettings,
   FileDiffState,
   MergeInfo,
@@ -10,6 +11,7 @@ import type {
   SyntaxTheme,
 } from '../../protocol/messages';
 import { fileListWidth } from '../../protocol/pane-sizes';
+import { changesTitle, plural, versionName } from '../../protocol/text';
 import { OutlineList } from '../diff/OutlineList';
 import { visibleOutline } from '../diff/outline-items';
 import {
@@ -21,6 +23,8 @@ import {
   useDiffSettings,
 } from '../diff/settings';
 import { ChangeSteps, FileSteps } from '../diff/step-buttons';
+import { LineCounts } from '../shared/files';
+import { Hash, Person, RefPill, VersionLabel, When } from '../shared/names';
 import { Sash, usePaneSizes } from '../shared/Sash';
 import { IconButton, ToolGroup, ToolSeparator } from '../shared/toolbar';
 import { onMessage, postMessage } from '../shared/vscode-api';
@@ -216,7 +220,7 @@ export function ChangesApp() {
   const deleted = page.files.reduce((sum, file) => sum + (file.deleted ?? 0), 0);
   // A merge's resolved files are listed once per parent: count each file once, and leave out
   // line totals, which would add up changes against different parents.
-  const perParent = page.files.some((file) => file.against !== undefined);
+  const perParent = page.files.some((file) => file.parentIndex !== undefined);
   const fileCount = perParent
     ? new Set(page.files.map((file) => file.path)).size
     : page.files.length;
@@ -227,11 +231,11 @@ export function ChangesApp() {
       <aside className="file-list">
         <div className="file-list-heading toolbar">
           <span>
-            {fileCount} {fileCount === 1 ? 'file' : 'files'}
+            {plural(fileCount, 'file')}
             {!perParent && (
               <>
-                <span className="added"> +{added}</span>
-                <span className="deleted"> −{deleted}</span>
+                {' '}
+                <LineCounts added={added} deleted={deleted} />
               </>
             )}
           </span>
@@ -299,10 +303,7 @@ export function ChangesApp() {
             <ToolSeparator />
             <CollapseToggle settings={settings} onChange={changeSettings} />
           </ToolGroup>
-          <span className="path">{page.title}</span>
-          <span className="muted">
-            {page.labels.before} → {page.labels.after}
-          </span>
+          <PageTitle page={page} />
           {ready < page.files.length && (
             <span className="muted">
               Comparing {ready + 1} of {page.files.length}…
@@ -324,8 +325,9 @@ export function ChangesApp() {
           )}
           {page.commitLists && <CommitLists lists={page.commitLists} />}
           {page.files.length === 0 && (
-            <p className="status muted">
-              No files differ between {page.labels.before} and {page.labels.after}.
+            <p className="status">
+              No files differ between <VersionLabel version={page.versions.before} brief /> and{' '}
+              <VersionLabel version={page.versions.after} brief />.
             </p>
           )}
           {page.files.map((file, index) => (
@@ -475,6 +477,55 @@ function showBox(root: HTMLElement, block: FileBlockHandle): void {
   });
 }
 
+/**
+ * The toolbar's title: "Commit 142711e" with its parent → itself, a stash's pill, or the two
+ * versions compared.
+ */
+function PageTitle({ page }: { page: ChangesViewData }) {
+  const { before, after } = page.versions;
+  if (!page.commit) {
+    return (
+      <span className="page-title">
+        <VersionLabel version={before} brief /> → <VersionLabel version={after} brief />
+      </span>
+    );
+  }
+  if (after.kind === 'stash') return <VersionLabel version={after} />;
+  return (
+    <>
+      <span className="page-title">{changesTitle(page)}</span>
+      <span className="muted">
+        {versionName(before)} → {versionName(after)}
+      </span>
+    </>
+  );
+}
+
+/** How many of the branches and tags that contain a commit its page shows. */
+const SHOWN_REFS = 10;
+
+/** The branches and tags that contain the commit, as pills; past ten, how many more. */
+function CommitRefs({ refs }: { refs: readonly ContainingRef[] }) {
+  const others = refs.slice(SHOWN_REFS);
+  return (
+    <div className="commit-meta commit-refs">
+      {refs.slice(0, SHOWN_REFS).map((ref) => (
+        <RefPill
+          key={`${ref.kind}:${ref.name}`}
+          kind={ref.kind}
+          name={ref.name}
+          current={ref.current === true}
+        />
+      ))}
+      {others.length > 0 && (
+        <span className="muted" title={others.map((ref) => ref.name).join('\n')}>
+          and {others.length} more
+        </span>
+      )}
+    </div>
+  );
+}
+
 /** Part of the commit message, with issue IDs as links to their web pages. */
 function LinkedMessage({ commit, range }: { commit: CommitInfo; range: TextRange }) {
   let at = range.start;
@@ -507,39 +558,36 @@ function CommitHeader({
         <LinkedMessage commit={commit} range={summary} />
       </h1>
       <div className="commit-meta">
-        <span className="person">{commit.author}</span>{' '}
-        <span className="muted">&lt;{commit.authorEmail}&gt;</span>
+        <Person name={commit.author} email={commit.authorEmail} />
         <span className="muted"> · </span>
-        <span title={commit.date}>{commit.ago}</span>
-        <span className="muted"> ({commit.date})</span>
+        <When ago={commit.ago} date={commit.date} exact />
       </div>
       {commit.separateCommit && <div className="commit-meta muted">{commit.separateCommit}</div>}
       <div className="commit-meta">
-        <code className="sha">{commit.sha}</code>{' '}
-        <button
-          type="button"
-          className="copy-button"
-          onClick={() => postMessage({ type: 'copySha' })}
-        >
-          Copy SHA
-        </button>
+        <Hash sha={commit.sha} full onCopy={() => postMessage({ type: 'copySha' })} />
         {openOnRemote && (
-          <button
-            type="button"
-            className="copy-button"
+          <IconButton
+            icon="globe"
+            title="Open on Remote"
             onClick={() => postMessage({ type: 'openOnRemote' })}
-          >
-            Open on Remote
-          </button>
+          />
         )}
         {commit.parents.length > 0 && (
-          <span className="muted">
-            {' '}
-            · {commit.parents.length > 1 ? 'Parents' : 'Parent'}{' '}
-            {commit.parents.map((parent) => parent.slice(0, 7)).join(', ')}
-          </span>
+          <>
+            <span className="muted"> · {commit.parents.length > 1 ? 'Parents' : 'Parent'} </span>
+            {commit.parents.map((parent, index) => (
+              <Fragment key={parent}>
+                {index > 0 && <span className="muted">, </span>}
+                <Hash
+                  sha={parent}
+                  onOpen={() => postMessage({ type: 'openCommit', sha: parent })}
+                />
+              </Fragment>
+            ))}
+          </>
         )}
       </div>
+      {commit.refs && <CommitRefs refs={commit.refs} />}
       {merge && <MergeChooser merge={merge} />}
       {body.end > body.start && (
         <pre className="commit-body">

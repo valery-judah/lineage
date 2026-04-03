@@ -1,5 +1,6 @@
 // Commits of a branch, the branch's status against its upstream, and one commit's details.
 // No VS Code imports, so it can be tested on its own.
+import type { ContainingRef } from '../../protocol/messages';
 import { unquotePath } from './blame';
 import type { GitRunner } from './runner';
 
@@ -86,8 +87,10 @@ export interface BranchStatus {
   branch?: string;
   /** Undefined in a repository without commits. */
   head?: string;
-  /** Such as "origin/main"; undefined when the branch has none. */
+  /** Such as "origin/main"; undefined when the branch has none, or when it's gone. */
   upstream?: string;
+  /** The upstream branch that is set but missing: deleted on the remote, or not fetched. */
+  goneUpstream?: string;
   /** Commits on the branch that the upstream doesn't have. */
   ahead: number;
   /** Commits on the upstream that the branch doesn't have. */
@@ -114,6 +117,14 @@ export async function branchStatus(git: GitRunner, root: string): Promise<Branch
     const [ahead = '0', behind = '0'] = (counts ?? '').split(/\s+/);
     status.ahead = Number(ahead) || 0;
     status.behind = Number(behind) || 0;
+  } else if (status.branch) {
+    // Git can't resolve @{upstream} when the upstream branch is gone, but still names it.
+    const gone = await optional([
+      'for-each-ref',
+      '--format=%(upstream:short)',
+      `refs/heads/${status.branch}`,
+    ]);
+    if (gone) status.goneUpstream = gone;
   }
   return status;
 }
@@ -223,6 +234,50 @@ export async function commitDetails(
     committerTime: Number(committerTime) * 1000,
     files,
   };
+}
+
+/**
+ * The local branches, remote branches, and tags that contain the commit, current branch first.
+ * With `tags: false`, only the branches.
+ */
+export async function refsContaining(
+  git: GitRunner,
+  root: string,
+  sha: string,
+  { tags = true }: { tags?: boolean } = {},
+): Promise<ContainingRef[]> {
+  const [output, head] = await Promise.all([
+    git
+      .run(
+        [
+          'for-each-ref',
+          '--contains',
+          sha,
+          '--format=%(refname)',
+          'refs/heads',
+          'refs/remotes',
+          ...(tags ? ['refs/tags'] : []),
+        ],
+        { cwd: root },
+      )
+      .catch(() => ''),
+    git.run(['symbolic-ref', '--quiet', '--short', 'HEAD'], { cwd: root }).then(
+      (name) => name.trim(),
+      () => '',
+    ),
+  ]);
+  const refs: ContainingRef[] = [];
+  for (const line of output.split('\n')) {
+    if (line.startsWith('refs/heads/')) {
+      const name = line.slice('refs/heads/'.length);
+      refs.push({ kind: 'branch', name, ...(name === head && { current: true }) });
+    } else if (line.startsWith('refs/remotes/') && !line.endsWith('/HEAD')) {
+      refs.push({ kind: 'remote', name: line.slice('refs/remotes/'.length) });
+    } else if (line.startsWith('refs/tags/')) {
+      refs.push({ kind: 'tag', name: line.slice('refs/tags/'.length) });
+    }
+  }
+  return refs.sort((a, b) => Number(b.current ?? false) - Number(a.current ?? false));
 }
 
 /** The first line of each commit's message, by SHA. */

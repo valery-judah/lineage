@@ -138,12 +138,13 @@ export function isConflict(xy: string): boolean {
 }
 
 /**
- * One letter for the file's change, as the other views show it: R or C for a renamed or copied
- * file, U for an untracked one, else the unstaged change, or the staged one when there's none.
+ * One letter for the file's change, as the other views show it: ! for a conflict, R or C for a
+ * renamed or copied file, U for an untracked one, else the unstaged change, or the staged one
+ * when there's none.
  */
 export function statusLetter(xy: string): string {
   if (xy === '??') return 'U';
-  if (isConflict(xy)) return 'M';
+  if (isConflict(xy)) return '!';
   const rename = /[RC]/.exec(xy);
   if (rename) return rename[0];
   const [staged = ' ', unstaged = ' '] = xy;
@@ -272,7 +273,8 @@ export async function moveChanges(
     await git.run(['stash', 'apply', '--index', sha], { cwd: to });
   } catch (error) {
     throw new Error(
-      `Couldn’t apply the changes in ${to}: ${gitErrorText(error)} They’re in the stash “${message}”.`,
+      `Couldn’t apply the changes in ${to}, so they’re still in the stash “${message}”: ${gitErrorText(error)}`,
+      { cause: error },
     );
   }
   // Drop it by its place in the list, looked up again: the list may have changed meanwhile.

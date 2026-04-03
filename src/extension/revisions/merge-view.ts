@@ -2,14 +2,7 @@
 // each compared with every parent. No VS Code imports, so it can be tested on its own.
 import type { CommitFile, MergeView } from '../../protocol/messages';
 import type { ChangedFile } from '../git/commits';
-
-const ORDINALS = ['first', 'second', 'third', 'fourth', 'fifth'];
-
-/** "first parent", "second parent", …, "parent 6". */
-export function parentName(index: number): string {
-  const ordinal = ORDINALS[index];
-  return ordinal ? `${ordinal} parent` : `parent ${index + 1}`;
-}
+import { commitVersion } from './versions';
 
 /** The view, or the first parent when the view names a parent the merge doesn't have. */
 export function validView(view: MergeView, parentCount: number): MergeView {
@@ -23,38 +16,31 @@ export interface MergeEntry {
   parentIndex: number;
 }
 
-/** The page's "before" and "after" labels: "39e989e^2" and "39e989e". */
-export function mergeLabels(sha: string, view: MergeView): { before: string; after: string } {
-  const short = sha.slice(0, 7);
-  return { before: view === 'resolutions' ? 'each parent' : `${short}^${view + 1}`, after: short };
-}
-
 /**
  * The files of the page. `filesByParent[i]` lists the files that differ between parent i and the
  * merge; only the shown parent's list is needed, except for 'resolutions'. `resolved` lists the
- * files the merge resolved, as `git show --cc` does.
+ * files the merge resolved, as `git show --cc` does. `summaries` has the parents' subjects.
  */
 export function mergeEntries(
-  sha: string,
   parents: readonly string[],
   view: MergeView,
   filesByParent: readonly (readonly ChangedFile[] | undefined)[],
   resolved: readonly string[],
+  summaries: ReadonlyMap<string, string> = new Map(),
 ): MergeEntry[] {
-  const short = sha.slice(0, 7);
   if (view === 'resolutions') {
     const entries: MergeEntry[] = [];
     for (const path of resolved) {
       for (const [parentIndex, files] of filesByParent.entries()) {
         const file = files?.find((candidate) => candidate.path === path);
         if (!file) continue;
+        const parent = parents[parentIndex] ?? '';
         entries.push({
           file: {
             ...file,
             resolved: true,
-            against: parentName(parentIndex),
-            againstDetail: `Compared with the ${parentName(parentIndex)}, ${(parents[parentIndex] ?? '').slice(0, 7)}`,
-            beforeLabel: `${short}^${parentIndex + 1}`,
+            parentIndex,
+            before: commitVersion(parent, { subject: summaries.get(parent) }),
           },
           parentIndex,
         });

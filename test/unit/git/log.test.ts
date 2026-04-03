@@ -109,6 +109,12 @@ describe('listRefs', () => {
       ['tag', 'v1.0'],
     ]);
   });
+
+  it('marks the branch that’s checked out', async () => {
+    const refs = await listRefs(git, root);
+    const head = run('2025-01-01T00:00:00Z', 'rev-parse', '--abbrev-ref', 'HEAD').trim();
+    expect(refs.filter((r) => r.current).map((r) => r.name)).toEqual([head]);
+  });
 });
 
 describe('parsers', () => {
@@ -149,6 +155,17 @@ describe('parsers', () => {
       'branch:main',
       'remote:origin/main',
       'tag:v1',
+    ]);
+  });
+
+  it('parseRefs reads which branch is checked out', () => {
+    const output = [
+      'refs/heads/main\x1f200\x1flocal\x1f*',
+      'refs/heads/side\x1f100\x1fside\x1f ',
+    ].join('\n');
+    expect(parseRefs(output).map((r) => [r.name, r.current ?? false])).toEqual([
+      ['main', true],
+      ['side', false],
     ]);
   });
 });

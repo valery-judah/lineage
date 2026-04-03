@@ -4,7 +4,7 @@ How each feature works, in full. The [README](../README.md) has the short versio
 
 ## Blame
 
-The line with the cursor shows who last changed it and when, at the end of the line and in the status bar. Hovering either shows the full commit message, with links to open that commit's changes to the file and to copy the commit SHA. Unsaved and uncommitted edits show as "You · Uncommitted changes", and commits listed in `.git-blame-ignore-revs` are skipped.
+The line with the cursor shows who last changed it and when, at the end of the line and in the status bar. Hovering either shows the full commit message, with links to open that commit's changes to the file and to copy the commit's hash. Unsaved and uncommitted edits show as "You · Uncommitted changes", and commits listed in `.git-blame-ignore-revs` are skipped.
 
 Lineage blames the file as it is in HEAD, then compares that with the editor's text: lines that match keep their commit, and the others are uncommitted. When added lines could go in more than one place, such as a blank line added next to another blank line, blame marks the same lines as VS Code's change bars in the gutter.
 
@@ -14,7 +14,7 @@ Settings are under `lineage.blame.*` (text templates, on/off switches, size limi
 
 ## Authors above functions
 
-Above each function, method, and class, a CodeLens names who last changed most of its lines, such as `Alice Ng +2 *`: `+2` means two other people changed it too, and `*` that it has uncommitted or unsaved edits. Hovering it lists everyone with their line counts; clicking it shows file blame. Blank lines don't count. TypeScript, JavaScript, Python, and Scala use Lineage's own parser; other languages use the outline their language extension provides. `lineage.codeLens.authors.enabled` turns it off.
+Above each function, method, and class, a CodeLens names who last changed most of its lines, such as `Alice Ng +2 · edited`: `+2` means two other people changed it too, and `edited` that it has uncommitted or unsaved edits. Hovering it lists everyone with their line counts; clicking it shows file blame. Blank lines don't count. TypeScript, JavaScript, Python, and Scala use Lineage's own parser; other languages use the outline their language extension provides. `lineage.codeLens.authors.enabled` turns it off.
 
 ## File blame
 
@@ -27,7 +27,7 @@ VS Code doesn't report clicks on labels, so Lineage treats a click that puts the
 ## Lineage sidebar
 
 - **Changes**: the files with staged and unstaged changes, in two groups, as PyCharm's Commit window shows them with its staging area on. See [Staging](#staging).
-- **Commits**: the current branch with its upstream status (`↑2 ↓1 · origin/main`), incoming commits, and the branch's commits (unpushed ones marked), 50 at a time. Tagged commits show a tag icon and their tags first, and an author with "*" means someone else made the commit (a cherry-pick or an applied patch; the tooltip says who). Expand a commit to list its changed files with their status in that commit; click a file to open its change.
+- **Commits**: the current branch with its upstream status (`↑2 ↓1 · origin/main`, "not published", or "is gone" when its upstream branch was deleted on the remote), incoming commits, and the branch's commits (unpushed ones marked), 50 at a time. Tagged commits show a tag icon and their tags first, and an author with "*" means someone else made the commit (a cherry-pick or an applied patch; the tooltip says who). Expand a commit to list its changed files with their status in that commit; click a file to open its change.
 - **Branches**: the local branches with how far each is from its upstream branch. See [Branches](#branches).
 - **Worktrees**: the repository's worktrees, with each one's branch, changes, and the windows that have it open. See [Worktrees](#worktrees).
 - **Stashes**: the repository's stashes, with the branch each one was made on and its age. See [Stashes](#stashes).
@@ -35,13 +35,15 @@ VS Code doesn't report clicks on labels, so Lineage treats a click that puts the
 - **Line History**: the commits that changed the lines selected in the active editor. See [Line history](#line-history).
 - **Function History**: the commits that changed the function, method, or class at the cursor. See [Function history](#function-history).
 
+The views' tooltips have one layout: what the row is, then its commit (hash, author, age, and date), then the commit message, then other facts. The tooltip of a commit, a branch, or a worktree ends with **Open Changes**, which opens the commit's page, and **Copy Hash**. A file row shows the file's status letter in the colors of Source Control, with "!" for a conflict, then its folder; its tooltip gives the whole path and the status. With no folder or no Git repository open, the Changes, Commits, Branches, Worktrees, and Stashes views say so and offer **Open Folder**.
+
 ## Line history
 
 The **Line History** view lists the commits that changed the selected lines, newest first, as `git log -L` finds them: Git follows the lines back through older versions of the file, across renames, and into both sides of merges. With nothing selected, it shows the history of the cursor's line. The view follows the selection as it changes, and its title shows the file and lines, such as `report.py:25–43`. **Lineage: Show Line History** (also in the editor's right-click menu) opens the view.
 
 Click a commit to open its change in the diff viewer at the followed lines. A bar next to the line numbers marks those lines on each side, and they stay visible when unchanged code is collapsed. **Older** and **Newer** step through the commits that changed the lines. The inline button opens the file as it was at that commit, with the lines selected, so the view then follows them from that commit back.
 
-When the selected lines have changes that aren't committed, the view lists **Uncommitted changes** first, which compares the working copy with HEAD. The history follows the committed version of the lines: a changed line follows the line it replaced, and a new line has no history. In a file at a commit (from the File History view or the ← button), the history starts at that commit.
+When the selected lines have changes that aren't committed, the view lists **Uncommitted changes** first, which compares the working tree with HEAD. The history follows the committed version of the lines: a changed line follows the line it replaced, and a new line has no history. In a file at a commit (from the File History view or the ← button), the history starts at that commit.
 
 ## Function history
 
@@ -69,7 +71,7 @@ A worktree is another folder of the same repository, with another branch checked
 
 The **Worktrees** view in the Lineage sidebar lists the repository's worktrees: the ones this window has open first, then the main worktree, then the others by their branch's last commit, newest first. It starts collapsed. Each worktree shows its branch (or `detached at 8c4fc0a`), the number of files with uncommitted changes, how far the branch is from its upstream branch (`↑2 ↓1`), a merge, rebase, cherry-pick, revert, or bisect in progress, "locked", and where it's open: "this window", "open in another window", or "open in 2 other windows". The icon shows the same: a check mark for this window, two windows for another window, a lock, or a warning when the folder is missing. The tooltip adds the folder, the last commit, and the names of the windows that have the worktree open, with their unsaved files.
 
-- Expand a worktree to list its changed files, marked "staged", "partly staged", or "conflict". Click a file to compare it with the worktree's HEAD. The inline button opens the file.
+- Expand a worktree to list its changed files, marked "staged", "partly staged", or "conflict". A conflicted file has the letter "!". Click a file to compare it with the worktree's HEAD. The inline button opens the file.
 - **Open in New Window** (the inline button) opens the worktree in a new VS Code window. If a window has it open already, VS Code brings that window to the front. The right-click menu also has **Open in This Window**, **Add to Workspace**, **Open in Integrated Terminal**, **Reveal in Finder** (**Reveal in File Explorer** on Windows, **Open Containing Folder** on Linux), **Compare with Current Branch**, **Lock…**, **Unlock**, and **Delete Worktree…**.
 - **New Worktree…** (the **+** button in the view's title bar) lists the local branches that no worktree has checked out, and the remote branches that have no local branch of the same name. For a remote branch, Git makes a local branch that tracks it. **New Branch…** at the top of the list makes a new branch, as below.
 - **New Branch in New Worktree…** (in the view's "…" menu) makes a branch at the current commit, in a new worktree. If you have uncommitted changes, it asks whether to move them to the new worktree. Lineage moves them with a stash: it stashes them here, applies the stash in the new worktree, then drops the stash. If a step fails, the changes stay in the stash. Unsaved edits don't move, so save your files first.
@@ -90,7 +92,9 @@ When another window deletes a worktree that this window has open, this window sa
 
 ## Commit page
 
-Clicking a commit (or **Details** in a blame hover) opens the commit page: message, author and committer, SHA, parents, and the diff of every changed file on one scrolling page, with the file list on the side (hidden when the panel is narrow). Drag the line at the list's right edge to make it wider or narrower; double-click the line to go back to the default width. Click a file in the list to scroll to it; **Alt+↓** / **Alt+↑** move between files and **F7** / **Shift+F7** between changes across files, also inside a file whose diff scrolls in its own box. A file's **Open** button shows its change in the diff viewer, with Older / Newer.
+Clicking a commit (or **Details** in a blame hover) opens the commit page: message, author and committer, hash, parents, the branches and tags that contain the commit, and the diff of every changed file on one scrolling page, with the file list on the side (hidden when the panel is narrow). Drag the line at the list's right edge to make it wider or narrower; double-click the line to go back to the default width. Click a file in the list to scroll to it; **Alt+↓** / **Alt+↑** move between files and **F7** / **Shift+F7** between changes across files, also inside a file whose diff scrolls in its own box. A file's **Open** button shows its change in the diff viewer, with Older / Newer.
+
+The copy button after the hash copies the whole hash, and the globe button opens the commit on the remote. Click a parent's hash to open the parent's page. Branches and tags show as pills: blue for branches (filled for the current one), purple and dashed for remote branches, and orange for tags. Past ten, the page says how many more there are, and hovering the count names them.
 
 Under each file, the list names the functions, classes, and methods the change added, removed, changed, or moved, for TypeScript, JavaScript, Python, and Scala files; methods are listed under their class. The icon's color says what happened, as in the diff: green for added, gray for removed, blue for changed, and purple for moved. A tag after the name says "added", "removed", "moved", or "renamed" (a renamed function shows its old name too). Click one to scroll to its first change, or to its first line when it was added, removed, or only moved. Changes inside a function nested in another function count for the outer one, and a definition whose only changes are formatting is listed only while formatting changes are shown. The cube button at the top of the list (`lineage.diff.showOutline`) shows or hides these rows. Files compared by lines (other languages, and files with syntax errors) have no rows.
 
@@ -100,7 +104,7 @@ For a merge commit, **Compare with** switches between the merge's changes agains
 
 The **Changes** view in the Lineage sidebar lists the files with staged changes under **Staged** and the files with unstaged changes (untracked ones too) under **Unstaged**. A file with staged and unstaged changes is in both. Each file shows its status letter and folder. Click a file to open its staged or unstaged diff; **+** stages a file and **−** unstages it, and the same buttons on a group stage or unstage all its files. The view follows the repository of the active editor's file, and updates when VS Code's Git extension sees a change. **+** stages the file as it's saved.
 
-**Lineage: Open Unstaged Changes** (index → working copy) and **Open Staged Changes** (HEAD → index) open the diff viewer for the active file; they're also in the editor's "…" menu and in the right-click menu of files in the Source Control view. The index side is labeled **Staged**, as in PyCharm.
+**Lineage: Open Unstaged Changes** (Staged → Working Tree) and **Open Staged Changes** (HEAD → Staged) open the diff viewer for the active file; they're also in the editor's "…" menu and in the right-click menu of files in the Source Control view. **Staged** is the index, as PyCharm names it, and **Working Tree** is the files on disk.
 
 Each changed block has buttons between the two sides, as in PyCharm with its staging area on. Each one copies the block from one side to the other: in unstaged changes, **«** next to the new side's line numbers stages the block, and **»** next to the old side's numbers discards it (puts the staged version back in the file). In staged changes, **»** unstages it (puts HEAD's version back in the index). The inline view has **↶** (discard or unstage) on the block's first line and **✓** (stage) on its first new line. Moved code is staged, unstaged, or discarded at both places at once. Select lines in the diff and use **Stage Lines**, **Discard Lines**, or **Unstage Lines** to act on those lines only; picking a changed line in the side-by-side view picks its old and new version together. **Stage File**, **Discard File** (asks first), and **Unstage File** act on the whole file.
 
@@ -108,7 +112,7 @@ Discarding edits the file in the editor, so Undo brings the lines back. Picking 
 
 ## Stashes
 
-The **Stashes** view in the Lineage sidebar lists the repository's stashes, newest first, with the branch each one was made on and how long ago. It starts collapsed; click its title to open it. A stash made without a message shows Git's own, such as "WIP on main: b84f157 Add docstrings".
+The **Stashes** view in the Lineage sidebar lists the repository's stashes, newest first, with the branch each one was made on (or `detached at 8c4fc0a` for a stash made on a detached HEAD) and how long ago. It starts collapsed; click its title to open it. A stash made without a message shows Git's own, such as "WIP on main: b84f157 Add docstrings".
 
 - Click a stash to open its page: the commit page, with the stash's message and the diff of every file it changed, compared with the commit it was made on. Untracked files it took are listed last, with the status U.
 - Expand a stash to list its files. Click a file to open its change in the diff viewer, where ← and → move through the stash's other files.
@@ -121,6 +125,10 @@ Git puts a stash's untracked files back apart from its other changes, so it can 
 When applying, popping, or making a branch leaves conflicts, a warning names up to three of the files and offers the conflicts page. Git keeps a stash that didn't apply cleanly, so drop it once the conflicts are resolved. Git 2.34 doesn't put back a stash's untracked files when other files have conflicts; the warning then names them and says to keep the stash, which still has them.
 
 The view follows the repository of the active editor's file, and reads the list again when the repository changes, such as after `git stash` in a terminal. `lineage.views.stashes.enabled` turns it off.
+
+## Errors
+
+When Git fails, the message says what failed and gives Git's first error line, such as "Couldn’t delete the branch fix: the branch 'fix' is not fully merged". When Git lists files after that line, the message names the first three. **Show Output** opens the Lineage output channel, which has the command and Git's whole output. The commit graph and the File History Chart have **Show Output** in their error notices too.
 
 ## Turning features off
 
@@ -153,26 +161,26 @@ A feature that's off disappears from buttons, menus, views, and the Command Pale
 
 ## Comparisons
 
-**Lineage: Compare Branches or Tags (All Files)…** (also the compare button in the Commits view) shows the same page as a commit for any two branches, tags, or HEAD, or for one of them and the working tree. In its first list, the compare button next to a branch or tag compares it with the current branch right away; **Lineage: Compare Branch or Tag with Current Branch (All Files)…** (also in the Commits view's "…" menu) does the same.
+**Lineage: Compare Branches or Tags (All Files)…** (also the compare button in the Commits view) shows the same page as a commit for any two branches, tags, or HEAD, or for one of them and the working tree. In its first list, the current branch has a check mark and says "current", and the compare button next to a branch or tag compares it with the current branch right away; **Lineage: Compare Branch or Tag with Current Branch (All Files)…** (also in the Commits view's "…" menu) does the same.
 
-Above the files, the page lists the commits only in the first version and the commits only in the second, as `git log second..first` and `git log first..second` list them (for the working tree, the commits of HEAD). Each list shows the 200 newest and counts the rest. Clicking a commit opens its page in a tab of its own, so the comparison stays open.
+The toolbar names the two versions, with branches and tags as pills. Above the files, the page lists the commits only in the first version and the commits only in the second, as `git log second..first` and `git log first..second` list them (for the working tree, the commits of HEAD). Each list shows the 200 newest and counts the rest. Clicking a commit opens its page in a tab of its own, so the comparison stays open.
 
 When the comparison is with the working tree, each file with staged changes says how much is staged: "staged", "2 of 5 staged" (blocks of its uncommitted change, as `git diff` counts them), or "partly staged" (a block with staged and unstaged lines). The tags update when you stage or unstage, in Lineage or anywhere else; they count saved files only.
 
 ## Commit Graph
 
-The Lineage tab in the panel (**Lineage: Show Commit Graph**, or the graph button in the Commits view) shows every branch's commits with the lines between them, newest first, as PyCharm's Git log shows them. Each line has its own color; the current commit has a ring, merge commits are dimmed, the current branch's commits have a background, and your own commits are bold. Branch, remote branch, and tag labels sit next to the message.
+The Lineage tab in the panel (**Lineage: Show Commit Graph**, or the graph button in the Commits view) shows every branch's commits with the lines between them, newest first, as PyCharm's Git log shows them. Each line has its own color; the current commit has a ring, merge commits are dimmed, the current branch's commits have a background, and your own commits are bold. Branch, remote branch, and tag labels sit next to the message as pills in the colors the other pages use, with the current branch filled. In a narrow view, the labels are cut first, so the message keeps its room.
 
 - **Left**: the branches and tags in folders (`feature/…`), with a search box; clicking one shows only its commits.
 - **Above the list**: **Text or hash** (with buttons for regular expressions and for matching case), **Branch**, **User**, **Date**, and **Paths** filters. While a text, user, or path filter leaves commits out, the lines are hidden, since they wouldn't be true.
-- **Right**: the selected commit's changed files (click one to open its change) and its message, people, labels, and the branches that contain it.
+- **Right**: the selected commit's changed files (click one to open its change), then its message, hash (with a button to copy it), people, date, labels, and the branches that contain it.
 - **View options** (the eye button) turns the side panels, tag names, labels on the left, the Author, Date, and Hash columns, and each highlight on or off.
 
 Drag the line next to a side panel to make it wider or narrower, or the line between the changed files and the message to share the height differently; double-click a line to go back to the default size. Lineage remembers the sizes between sessions.
 
 Double-click or Enter opens the commit's page; ↑ and ↓ move the selection; 500 more commits load when you scroll to the end.
 
-Right-click a commit to open it, compare it with HEAD or the working tree, switch to it, create a branch or tag there, cherry-pick or revert it, reset the current branch to it (soft, mixed, hard, or keep), copy its SHA, or open it on the remote. Right-click a branch label or a branch in the panel to check it out, branch from it, merge it into the current branch, rebase the current branch onto it, compare it with the current branch, or delete it. A cherry-pick, revert, merge, or rebase that stops on conflicts offers the conflicts page.
+Right-click a commit to open it, compare it with HEAD or the working tree, switch to it, create a branch or tag there, cherry-pick or revert it, reset the current branch to it (soft, mixed, hard, or keep), copy its hash, or open it on the remote. Right-click a branch label or a branch in the panel to check it out, branch from it, merge it into the current branch, rebase the current branch onto it, compare it with the current branch, or delete it. A cherry-pick, revert, merge, or rebase that stops on conflicts offers the conflicts page.
 
 **Show in Commit Graph** in the right-click menu of the Commits, File History, Line History, and Function History views selects a commit there. `lineage.graph.enabled` turns the graph off.
 
@@ -183,21 +191,21 @@ The File History Chart tab in the panel (**Lineage: Show File History Chart**, o
 - Each author has a row, with the author who made the most commits at the top. The number after the name counts their commits. Pointing at a name highlights that author's commits.
 - Each commit is a dot in its author's row. A dot's area grows with the lines the commit changed; binary files get an empty circle. When the editor shows an older version of the file, its commit is selected and has a dashed outline.
 - Under the rows, a bar for each commit shows the lines it added (up, green) and deleted (down, red), scaled to the commits in view.
-- Pointing at a dot or bar shows the commit's message, SHA, author, date, and line counts. Clicking it opens the commit's change to the file in the diff viewer, with Older / Newer.
+- Pointing at a dot or bar shows the commit's message, hash, author, date, and line counts. Clicking it opens the commit's change to the file in the diff viewer, with Older / Newer.
 
 Scrolling over the chart zooms the time axis around the pointer, and scrolling sideways or dragging moves along it. **Show All**, double-click, or **0** shows the whole history again. With the chart focused, ← and → select the previous and next commit, Home and End the first and last, Enter opens the selected commit's change, and + and − zoom.
 
-Right-click a commit to open its page, show it in the Commit Graph, or copy its SHA. Dates follow `lineage.dates.source`. `lineage.fileHistoryChart.enabled` turns the chart off.
+Right-click a commit to open its page, show it in the Commit Graph, or copy its hash. Dates follow `lineage.dates.source`. `lineage.fileHistoryChart.enabled` turns the chart off.
 
 ## Merge conflicts
 
-**Lineage: Show Merge Conflicts** (also the merge button on Source Control's Merge Changes group, and the row the Commits view shows during a merge, rebase, cherry-pick, or revert) lists the conflicted files, what each side did to them, and how many conflicts and one-sided changes each has. It also lists conflicts that Git leaves without a merge, rebase, cherry-pick, or revert, such as when a stash doesn't apply cleanly. Then there's nothing to abort or continue. For a stash, Yours is your branch and Theirs is the stash; the page names Theirs "the stash" when Git's conflict markers in a file show it, and "the applied changes" otherwise, such as when one side deleted the file.
+**Lineage: Show Merge Conflicts** (also the merge button on Source Control's Merge Changes group, and the row the Commits view shows during a merge, rebase, cherry-pick, or revert) lists the conflicted files, what each side did to them, and how many conflicts and one-sided changes each has. The heading names the branches as pills, such as "Rebasing feature/priority onto main", and the line below it says which commit of a rebase is being applied. Each file shows what each side did with the letters and colors of file lists: "M Modified". It also lists conflicts that Git leaves without a merge, rebase, cherry-pick, or revert, such as when a stash doesn't apply cleanly. Then there's nothing to abort or continue. For a stash, Yours is your branch and Theirs is the stash; the page names Theirs "the stash" when Git's conflict markers in a file show it, and "the applied changes" otherwise, such as when one side deleted the file.
 
 - **Merge…** opens the merge tool.
 - **Accept Yours** / **Accept Theirs** take one side's whole file (or delete it, if that side deleted it).
 - At the bottom: **Resolve Simple Conflicts** merges every file whose conflicts Lineage can all merge by itself, **Abort**, **Skip This Commit** (rebases and cherry-picks), and **Commit Merge** / **Continue Rebase**, which run with Git's prepared message.
 
-The merge tool (also **Open in Merge Tool** in a conflicted file's editor title and in Source Control's right-click menu) shows yours │ the result │ theirs. As in the diff viewer, the panes aren't padded with blank lines: shapes in the strips between them join each block's lines in one pane to its lines in the next, a thin line shows where a block has no lines, and the three panes scroll together, keeping matching code level, also sideways. Yours has its line numbers after its text, next to the strip, and no scrollbar of its own; the wheel over it scrolls all three. **Align changes** in the gear menu (`lineage.diff.alignChanges`, shared with the diff viewer) pads the panes instead, so every block sits side by side. The result starts from the common ancestor, with the changes only one side made already applied (`lineage.merge.applyNonConflicting`) and conflicts in import lists merged (`lineage.merge.resolveImports`).
+The merge tool (also **Open in Merge Tool** in a conflicted file's editor title and in Source Control's right-click menu) shows yours │ the result │ theirs. Each pane's title names its side as the conflicts page does: "Yours · main", "Theirs · ddae264 Add priority field". As in the diff viewer, the panes aren't padded with blank lines: shapes in the strips between them join each block's lines in one pane to its lines in the next, a thin line shows where a block has no lines, and the three panes scroll together, keeping matching code level, also sideways. Yours has its line numbers after its text, next to the strip, and no scrollbar of its own; the wheel over it scrolls all three. **Align changes** in the gear menu (`lineage.diff.alignChanges`, shared with the diff viewer) pads the panes instead, so every block sits side by side. The result starts from the common ancestor, with the changes only one side made already applied (`lineage.merge.applyNonConflicting`) and conflicts in import lists merged (`lineage.merge.resolveImports`).
 
 Next to the line numbers of yours and theirs, **»** / **«** apply a block's change from that side (in a conflict, the second side goes after the first) and **✕** leaves it out; the **✦** in the result's gutter merges a conflict where the two sides changed different words, unless that would add syntax errors. You can edit the result; typing inside an open block resolves it, and Undo brings back a block's state with its text. **F7** / **Shift+F7** move between open blocks. **Apply** writes the result and marks the file resolved; **Cancel** (or closing the tab) leaves the file as it was.
 
@@ -221,13 +229,15 @@ Add your own IDs, such as Jira keys, in `lineage.autolinks.rules`: `[{ "prefix":
 
 ## Revisions
 
-The ← button in the editor title (**Lineage: Open Previous Revision**) opens the file as it was at the last commit that changed it, keeping the cursor line; on a file at a commit, ← and → step through its history and another button opens the working copy. Tabs read like `strings.py (b84f157)`.
+The ← button in the editor title (**Lineage: Open Previous Revision**) opens the file as it was at the last commit that changed it, keeping the cursor line; on a file at a commit, ← and → step through its history and another button opens the file in the working tree. Tabs read like `strings.py (b84f157)`.
 
 **Lineage: Compare with HEAD / Previous Revision / Branch or Tag… / Commit…** open the diff viewer against those versions; **Lineage: Open Changes of the Line's Commit** opens the commit that last changed the cursor line, and **Lineage: Open File at Commit…** picks any commit from the file's history. When the diff viewer shows one commit's change (also from blame), **Older** and **Newer** step through the commits that changed the file, following renames.
 
 ## Diff viewer
 
 The comparison with HEAD uses the active file's current text (including unsaved edits) and updates as you type. The viewer highlights added, removed, changed, and moved code, keeps both sides scrolling together, hides formatting-only changes unless you turn them on, and moves between changes with F7 / Shift+F7. Clicking moved code jumps to its other location.
+
+Above each side, the viewer names its version as the other pages do: HEAD with the branch it's on (or the commit, when HEAD is detached), Staged, Working Tree ("Working Tree · unsaved" with unsaved edits), a branch or tag in a colored pill, or a commit's hash and subject. The newer side of a commit's change also has the author and age, such as `142711e · Add docstrings · Alice Ng, 4 days ago`, and the older side is the parent's own hash and subject. A renamed file adds its old path to the older side, and a side whose version doesn't have the file says "no file in this version".
 
 In side by side mode, the two line number columns sit next to each other in the middle, as in PyCharm: the old side's numbers are after its text. Between them, a shape joins each changed block's lines on the old side to its lines on the new side. When the diff scrolls on its own, the old side has no scrollbar; the wheel scrolls both sides from either one. When the new side can't scroll, such as the empty new side of a deleted file, the wheel over the old side scrolls the old side. Scrolling sideways also moves both sides, on commit pages too; a side with shorter lines stops at its end.
 
@@ -241,7 +251,7 @@ TypeScript, JavaScript, Python, and Scala are compared by structure; other langu
 
 When the diff was opened from a list of files (a commit or stash page, a file in the Commits or Stashes view, a comparison page, or the unstaged or staged changes), the toolbar shows ← and → buttons around the file's place in the list, such as **2/5 files**, and F7 at the last change says which file is next; a second F7 opens it at its first change. Shift+F7 at the first change goes back the same way, to the previous file's last change. Binary files are left out of the list. For staged and unstaged changes, the list has the staged files and then the unstaged ones, as the Changes view shows them, so a partly staged file is in it twice. `lineage.diff.continueToNextFile` turns off moving on with F7 (the file buttons stay).
 
-The toolbar uses VS Code's icons and is laid out as PyCharm's. On the left: ↑ and ↓ for changes, ← and → for files, Older and Newer for commits, and the collapse button (two chevrons), which hides unchanged code except a few lines around each change; click a hidden block to show it. Then the path and diff mode, and on the right the summary, the side by side and inline buttons (also **Alt+I**), and the gear menu. The menu holds what the comparison ignores (whitespace at line ends or all of it, blank lines, letter case, line endings), whether formatting changes are shown, whether changes are aligned, and whether F7 goes on to the next file. The commit page has the same controls.
+The toolbar uses VS Code's icons and is laid out as PyCharm's. On the left: ↑ and ↓ for changes, ← and → for files, Older and Newer for commits, and the collapse button (two chevrons), which hides unchanged code except a few lines around each change; click a hidden block to show it. Then the file's name, its folder in gray, and the diff mode, and on the right the summary, the side by side and inline buttons (also **Alt+I**), and the gear menu. The menu holds what the comparison ignores (whitespace at line ends or all of it, blank lines, letter case, line endings), whether formatting changes are shown, whether changes are aligned, and whether F7 goes on to the next file. The commit page has the same controls.
 
 In side by side mode, drag the line between the two sides to give one side more room; double-click it to split the width in half again. On the commit page, every file's diff follows the same line. Lineage remembers this split and the file list's width for every diff and commit page, also after VS Code restarts.
 

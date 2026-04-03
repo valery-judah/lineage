@@ -10,9 +10,9 @@ The [user guide](docs/user-guide.md) describes each feature in full.
 
 ### Blame
 
-- **Current line blame**: the line with the cursor shows who last changed it and when, at the end of the line and in the status bar. Hovering either shows the full commit message, with links to open that commit's changes to the file and to copy the commit SHA. Unsaved and uncommitted edits show as "You · Uncommitted changes". Commits listed in `.git-blame-ignore-revs`, such as bulk reformatting, are skipped.
+- **Current line blame**: the line with the cursor shows who last changed it and when, at the end of the line and in the status bar. Hovering either shows the full commit message, with links to open that commit's changes to the file and to copy the commit's hash. Unsaved and uncommitted edits show as "You · Uncommitted changes". Commits listed in `.git-blame-ignore-revs`, such as bulk reformatting, are skipped.
 - **File blame**: the person button in the editor title (or **Lineage: Toggle File Blame**) shows who last changed every line, before the code. Each group of lines from one commit is labeled on its first line, and a thin bar shows each line's age: orange for today, through green, to dim blue for more than two years. Clicking a label opens the commit's page. The compact style (`lineage.blame.gutter.style`) shows only the author's initials.
-- **Authors above functions**: above each function, method, and class, a CodeLens names who last changed most of its lines, such as `Alice Ng +2 *`. `+2` means two other people changed it too, and `*` that it has uncommitted or unsaved edits. Hovering it lists everyone with their line counts.
+- **Authors above functions**: above each function, method, and class, a CodeLens names who last changed most of its lines, such as `Alice Ng +2 · edited`. `+2` means two other people changed it too, and `edited` that it has uncommitted or unsaved edits. Hovering it lists everyone with their line counts.
 
 ### History
 
@@ -23,7 +23,7 @@ The [user guide](docs/user-guide.md) describes each feature in full.
 - **Line History view**: the commits that changed the selected lines, following them back through older versions of the file. Click a commit to open its change at those lines, with Older / Newer through the same commits.
 - **Function History view**: the commits that changed the function, method, or class at the cursor, following it when it moves or its name changes, in TypeScript, JavaScript, Python, and Scala files.
 - **File History Chart** (in the bottom panel): the active file's commits on a time axis, one row per author, with dots sized by the lines each commit changed and bars for the lines added and deleted. Scroll to zoom, drag to move along the time axis, and click a commit to open its change.
-- **Commit page**: the message, author and committer, SHA, parents, and the diff of every changed file on one scrolling page, with the file list on the side, whose width you can drag. Under each file, the list names the functions, classes, and methods the change added, removed, changed, or moved; click one to go to it. For a merge commit, **Compare with** switches between the first parent, the second parent, and **Conflict resolutions**: only the files where the merge differs from every parent.
+- **Commit page**: the message, author and committer, hash, parents, the branches and tags that contain the commit, and the diff of every changed file on one scrolling page, with the file list on the side, whose width you can drag. Under each file, the list names the functions, classes, and methods the change added, removed, changed, or moved; click one to go to it. For a merge commit, **Compare with** switches between the first parent, the second parent, and **Conflict resolutions**: only the files where the merge differs from every parent.
 - **Stepping through revisions**: the ← button in the editor title opens the file as it was at the last commit that changed it, keeping the cursor line. On a file at a commit, ← and → step through its history. **Lineage: Open Changes of the Line's Commit** opens the commit that last changed the cursor line.
 
 ### Diff viewer

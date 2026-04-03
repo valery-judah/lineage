@@ -132,7 +132,7 @@ export class OpenWindows implements vscode.Disposable {
     try {
       removeRecordSync(this.dir, this.id);
     } catch (error) {
-      log(`Couldn't delete this window's file: ${String(error)}`);
+      log(`Couldn’t delete this window’s file: ${String(error)}`);
     }
   }
 
@@ -178,7 +178,7 @@ export class OpenWindows implements vscode.Disposable {
     this.writtenKey = key;
     await writeRecord(this.dir, record).catch((error: unknown) => {
       this.writtenKey = '';
-      log(`Couldn't write this window's file: ${String(error)}`);
+      log(`Couldn’t write this window’s file: ${String(error)}`);
     });
   }
 

@@ -16,6 +16,7 @@ import type {
 import { FileDiff, type FileDiffHandle } from '../diff/FileDiff';
 import type { Side } from '../diff/layout';
 import { summarize } from '../diff/summary';
+import { Notice } from '../shared/Notice';
 import { FileLabel } from './FileLabel';
 
 export interface FileBlockHandle {
@@ -157,6 +158,12 @@ export const FileBlock = forwardRef<FileBlockHandle, Props>(function FileBlock(
 function FileBody({ diff }: { diff: FileDiffState }) {
   if (diff.status === 'loading') return <p className="file-note muted">Comparing…</p>;
   if (diff.status === 'binary') return <p className="file-note muted">Binary file not shown.</p>;
-  if (diff.status === 'error') return <p className="file-note muted">{diff.message}</p>;
+  if (diff.status === 'error') {
+    return (
+      <div className="file-note">
+        <Notice kind="error">{diff.message}</Notice>
+      </div>
+    );
+  }
   return null;
 }

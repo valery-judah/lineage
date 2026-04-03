@@ -1,5 +1,6 @@
 // The change outline: which functions, classes, and methods to list, and how to describe them.
 import type { OutlineChange } from '../../protocol/messages';
+import { plural } from '../../protocol/text';
 
 /**
  * The items to list: those with changes that are shown. Formatting changes count only when they're
@@ -46,7 +47,7 @@ export function outlineTag(item: OutlineChange): string | undefined {
 export function outlineTitle(item: OutlineChange): string {
   const name = item.previousName ? `${item.previousName} → ${item.name}` : item.name;
   const counts = [
-    item.changes > 0 && `${item.changes} ${item.changes === 1 ? 'change' : 'changes'}`,
+    item.changes > 0 && plural(item.changes, 'change'),
     item.formatting > 0 && `${item.formatting} formatting`,
   ].filter(Boolean);
   const what =

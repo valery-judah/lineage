@@ -13,13 +13,16 @@ import type {
   SyntaxTheme,
   WebviewToExtension,
 } from '../../protocol/messages';
-import { absoluteDate, relativeTime, separateCommitNote, shownTime } from '../blame/format';
+import { changesTitle, shortSha } from '../../protocol/text';
 import { dateFormat, dateSource } from '../blame/settings';
 import type { CommitDetails } from '../git/commits';
+import { gitErrorText } from '../git/runner';
 import { languageIdForPath } from '../languages';
-import { log } from '../log';
+import { log, showError } from '../log';
 import type { Autolink } from '../remotes/autolinks';
 import { messageLinks } from '../remotes/issue-links';
+import { absoluteDate, relativeTime, shownTime } from '../text/dates';
+import { separateCommitNote } from '../text/people';
 import { loadActiveTheme, onThemeChange } from '../theme/active-theme';
 import { computeDiff, type DiffPanelDeps } from './diff-panel';
 import {
@@ -89,7 +92,7 @@ export class ChangesPanel {
     current.source = source;
     current.inputs = [];
     current.diffs = source.data.files.map(() => ({ status: 'loading' }));
-    current.panel.title = source.data.title;
+    current.panel.title = changesTitle(source.data);
     current.panel.reveal();
     current.watchStaged(source);
     current.postPage();
@@ -169,23 +172,20 @@ export class ChangesPanel {
     } else if (message.type === 'copySha' && source?.data.commit) {
       const sha = source.data.commit.sha;
       await vscode.env.clipboard.writeText(sha);
-      vscode.window.setStatusBarMessage(`Copied ${sha.slice(0, 7)}`, 2000);
+      vscode.window.setStatusBarMessage(`Copied ${shortSha(sha)}`, 2000);
     } else if (message.type === 'openOnRemote') {
       await source?.openOnRemote?.();
     } else if (message.type === 'mergeView') {
       await source?.changeMergeView?.(message.view).catch((error: unknown) => {
-        const text = error instanceof Error ? error.message : String(error);
-        void vscode.window.showErrorMessage(`Couldn't compare the merge: ${text}`);
+        showError(`Couldn’t compare the merge: ${gitErrorText(error)}`, error);
       });
     } else if (message.type === 'openCommit') {
       await source?.openCommit?.(message.sha).catch((error: unknown) => {
-        const text = error instanceof Error ? error.message : String(error);
-        void vscode.window.showErrorMessage(`Couldn't open the commit: ${text}`);
+        showError(`Couldn’t open the commit: ${gitErrorText(error)}`, error);
       });
     } else if (message.type === 'openFile') {
       await source?.openFile(message.index).catch((error: unknown) => {
-        const text = error instanceof Error ? error.message : String(error);
-        void vscode.window.showErrorMessage(`Couldn't open the file's change: ${text}`);
+        showError(`Couldn’t open the file’s change: ${gitErrorText(error)}`, error);
       });
     }
   }
@@ -218,11 +218,21 @@ export class ChangesPanel {
     let input = this.inputs[index];
     if (!input) {
       const { before, after } = await source.readFile(file);
+      const { versions } = source.data;
       input = {
         path: file.path,
         languageId: languageIdForPath(file.path),
-        before: { label: file.beforeLabel ?? source.data.labels.before, text: before ?? '' },
-        after: { label: source.data.labels.after, text: after ?? '' },
+        before: {
+          version: file.before ?? versions.before,
+          ...(file.previousPath && file.previousPath !== file.path && { path: file.previousPath }),
+          ...(before === undefined && { missing: true }),
+          text: before ?? '',
+        },
+        after: {
+          version: versions.after,
+          ...(after === undefined && { missing: true }),
+          text: after ?? '',
+        },
       };
       this.inputs[index] = input;
     }

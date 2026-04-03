@@ -1,5 +1,5 @@
 import * as vscode from 'vscode';
-import type { DateSource } from './format';
+import type { DateSource } from '../text/dates';
 
 export type GutterStyle = 'full' | 'compact';
 

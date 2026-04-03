@@ -289,6 +289,8 @@ export interface GitRef {
   /** Milliseconds since 1970, of the commit the ref points to (0 when unknown). */
   time: number;
   summary: string;
+  /** True for the branch that's checked out. */
+  current?: boolean;
 }
 
 /** Local branches, remote branches, and tags, each sorted newest first. */
@@ -297,7 +299,7 @@ export async function listRefs(git: GitRunner, root: string): Promise<GitRef[]> 
     [
       'for-each-ref',
       '--sort=-creatordate',
-      `--format=%(refname)${FIELD}%(creatordate:unix)${FIELD}%(contents:subject)`,
+      `--format=%(refname)${FIELD}%(creatordate:unix)${FIELD}%(contents:subject)${FIELD}%(HEAD)`,
       'refs/heads',
       'refs/remotes',
       'refs/tags',
@@ -315,13 +317,16 @@ export function parseRefs(output: string): GitRef[] {
   ] as const;
   const refs: GitRef[] = [];
   for (const line of output.split('\n')) {
-    const [refname = '', time = '', summary = ''] = line.split(FIELD);
+    const [refname = '', time = '', summary = '', head = ''] = line.split(FIELD);
     const match = prefixes.find(([prefix]) => refname.startsWith(prefix));
     if (!match) continue;
     const name = refname.slice(match[0].length);
     // "origin/HEAD" only points at another remote branch.
     if (match[1] === 'remote' && name.endsWith('/HEAD')) continue;
-    refs.push({ name, kind: match[1], time: Number(time || 0) * 1000, summary });
+    const ref: GitRef = { name, kind: match[1], time: Number(time || 0) * 1000, summary };
+    // %(HEAD) is "*" for the branch that's checked out.
+    if (head.trim() === '*') ref.current = true;
+    refs.push(ref);
   }
   const order = { branch: 0, remote: 1, tag: 2 };
   return refs.sort((a, b) => order[a.kind] - order[b.kind] || b.time - a.time);

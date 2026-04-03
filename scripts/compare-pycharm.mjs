@@ -128,8 +128,8 @@ async function lineageDiff(lineage, engine, languageId, before, after) {
   const data = {
     path: 'file',
     languageId,
-    before: { label: 'before', text: before },
-    after: { label: 'after', text: after },
+    before: { version: { kind: 'head' }, text: before },
+    after: { version: { kind: 'workingTree' }, text: after },
     result,
   };
   const layouts = lineage.layoutPanes(data);

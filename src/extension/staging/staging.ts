@@ -10,6 +10,7 @@ import type { Repository } from '../git/vscode-git';
 import { languageIdForPath } from '../languages';
 import type { RevisionDeps } from '../revisions/context';
 import { parseRevisionUri } from '../revisions/revision-documents';
+import { headVersion } from '../revisions/versions';
 import {
   DiffPanel,
   type DiffStart,
@@ -164,7 +165,7 @@ function stagingList(
   if (index < 0) return undefined;
   return {
     fileList: {
-      title: 'Staged and unstaged changes',
+      title: 'Staged and Unstaged Changes',
       paths: files.map(stagingLabel),
       index,
       open: async (at, start) => {
@@ -190,30 +191,37 @@ async function readUnstaged(deps: RevisionDeps, file: StagingFile): Promise<Diff
     path: file.path,
     languageId: document?.languageId ?? languageIdForPath(file.path),
     before: {
-      label: index === undefined ? 'Staged (file not added)' : 'Staged',
+      version: { kind: 'staged' },
+      ...(index === undefined && { missing: true }),
       text: index ?? '',
     },
     after: {
-      label: !document
-        ? 'Working copy (file deleted)'
-        : document.isDirty
-          ? 'Working copy (unsaved)'
-          : 'Working copy',
+      version: { kind: 'workingTree', ...(document?.isDirty && { unsaved: true }) },
+      ...(!document && { missing: true }),
       text: document?.getText() ?? '',
     },
   };
 }
 
 async function readStaged(deps: RevisionDeps, file: StagingFile): Promise<DiffInput> {
-  const [head, index] = await Promise.all([
+  const [head, index, headRef] = await Promise.all([
     fileAtRevision(deps.git, file.root, 'HEAD', file.path),
     readIndexFile(deps.git, file.root, file.path),
+    headVersion(deps.git, file.root),
   ]);
   return {
     path: file.path,
     languageId: languageIdForPath(file.path),
-    before: { label: head === undefined ? 'HEAD (file not there)' : 'HEAD', text: head ?? '' },
-    after: { label: index === undefined ? 'Staged (file removed)' : 'Staged', text: index ?? '' },
+    before: {
+      version: headRef,
+      ...(head === undefined && { missing: true }),
+      text: head ?? '',
+    },
+    after: {
+      version: { kind: 'staged' },
+      ...(index === undefined && { missing: true }),
+      text: index ?? '',
+    },
   };
 }
 
@@ -225,7 +233,7 @@ function stagingHandler(deps: RevisionDeps, file: StagingFile, kind: StagingKind
       const document = await workingDocument(file.uri);
       if (selection !== 'file' && document && !isPlainUtf8(document)) {
         throw new Error(
-          `Lines can only be picked in UTF-8 files without a byte order mark; ${path.posix.basename(file.path)} is ${document.encoding}. Use the whole-file buttons instead.`,
+          `Lines can only be picked in UTF-8 files without a byte order mark; ${file.path} is ${document.encoding}. Use the whole-file buttons instead.`,
         );
       }
       const key: `${StagingKind}:${StagingAction}` = `${kind}:${action}`;
@@ -270,7 +278,7 @@ function stagingHandler(deps: RevisionDeps, file: StagingFile, kind: StagingKind
           }
           return;
         default:
-          throw new Error(`can't ${action} in the ${kind} changes`);
+          throw new Error(`can’t ${action} in the ${kind} changes`);
       }
     },
   };
@@ -285,10 +293,11 @@ async function discard(
   inIndex: boolean,
   git: (args: string[]) => Promise<string>,
 ): Promise<void> {
-  const name = path.posix.basename(file.path);
+  // Messages name a file by its path from the repository root.
+  const name = file.path;
   if (selection === 'file') {
     if (!inIndex) {
-      throw new Error(`${name} isn't in the index, so there's no version to go back to.`);
+      throw new Error(`${name} isn’t in the index, so there’s no version to go back to.`);
     }
     const choice = await vscode.window.showWarningMessage(
       `Discard all unstaged changes in ${name}?`,
