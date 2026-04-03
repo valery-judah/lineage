@@ -2,7 +2,7 @@
 
 All notable changes to Lineage are listed here.
 
-## Unreleased
+## 0.4.1 (2026-04-03)
 
 ### Fixed
 
