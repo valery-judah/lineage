@@ -15,10 +15,10 @@ import type {
 } from '../../protocol/messages';
 import { operationHeading, plural, sideName } from '../../protocol/text';
 import type { EngineClient } from '../engine-client';
-import type { GitRunner } from '../git/runner';
+import { type GitRunner, gitErrorText } from '../git/runner';
 import type { GitApi } from '../git/vscode-git';
 import { languageIdForPath } from '../languages';
-import { log } from '../log';
+import { log, showError } from '../log';
 import { operationTitle } from '../text/operations';
 import { loadActiveTheme, onThemeChange } from '../theme/active-theme';
 import {
@@ -60,10 +60,6 @@ const REFRESH_DELAY_MS = 300;
 
 /** Conflicts in files larger than this (all versions together) aren't counted on the page. */
 const MAX_COUNTED_CHARS = 2_000_000;
-
-function errorText(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
-}
 
 function syntaxCheck(engine: EngineClient, languageId: string): SyntaxCheck {
   return async (text) => {
@@ -193,7 +189,7 @@ abstract class Page {
     this.disposables.push(
       this.panel.webview.onDidReceiveMessage((message: WebviewToExtension) => {
         void this.receive(message).catch((error: unknown) => {
-          void vscode.window.showErrorMessage(errorText(error));
+          showError(gitErrorText(error), error);
         });
       }),
       onThemeChange(() => {
@@ -353,9 +349,7 @@ export class ConflictsPanel extends Page {
     try {
       await continueOperation(this.deps.git, this.root, operation.kind);
     } catch (error) {
-      void vscode.window.showErrorMessage(
-        `Couldn’t continue the ${operation.kind}: ${errorText(error)}`,
-      );
+      showError(`Couldn’t continue the ${operation.kind}: ${gitErrorText(error)}`, error);
     }
     await this.refresh();
     const next = await readOperation(this.deps.git, this.root);
@@ -382,7 +376,7 @@ export class ConflictsPanel extends Page {
     try {
       await skipCommit(this.deps.git, this.root, operation.kind);
     } catch (error) {
-      void vscode.window.showErrorMessage(`Couldn’t skip the commit: ${errorText(error)}`);
+      showError(`Couldn’t skip the commit: ${gitErrorText(error)}`, error);
     }
     MergePanel.closeRepository(this.root);
     await this.refresh();

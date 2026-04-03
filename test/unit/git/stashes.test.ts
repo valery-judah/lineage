@@ -348,7 +348,7 @@ describe('stash commands', () => {
     const lock = join(root, '.git', 'refs', 'stash.lock');
     writeFileSync(lock, '');
     const popping = applyStash(git, root, first, true);
-    await expect(popping).rejects.toThrow(/^Applied the stash, but couldn’t drop it\./);
+    await expect(popping).rejects.toThrow(/^Applied the stash, but couldn’t drop it: cannot lock/);
     await expect(popping).rejects.toBeInstanceOf(PartlyDoneError);
     rmSync(lock);
     expect(read('a.txt')).toBe('one, edited\n');

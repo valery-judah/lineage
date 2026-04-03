@@ -13,7 +13,8 @@ import type {
   WebviewToExtension,
 } from '../../protocol/messages';
 import type { EngineClient } from '../engine-client';
-import { log } from '../log';
+import { gitErrorText } from '../git/runner';
+import { log, showError } from '../log';
 import { loadActiveTheme, onThemeChange } from '../theme/active-theme';
 import {
   engineOptions,
@@ -82,10 +83,6 @@ export async function computeDiff(
     options: engineOptions(settings),
   });
   return { ...input, result };
-}
-
-function errorText(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
 }
 
 /** The diff viewer panel. One panel is reused for every diff. */
@@ -179,7 +176,7 @@ export class DiffPanel {
       await savePaneSizes(message.sizes);
     } else if (message.type === 'navigate') {
       await this.options.navigate?.(message.direction).catch((error: unknown) => {
-        void vscode.window.showErrorMessage(`Couldn’t open that change: ${errorText(error)}`);
+        showError(`Couldn’t open that change: ${gitErrorText(error)}`, error);
       });
     } else if (message.type === 'staging') {
       await this.applyStaging(message.action, message.selection, message.version);
@@ -188,7 +185,7 @@ export class DiffPanel {
       const index = list ? list.index + message.direction : -1;
       if (!list || index < 0 || index >= list.paths.length) return;
       await list.open(index, message.start).catch((error: unknown) => {
-        void vscode.window.showErrorMessage(`Couldn’t open that file: ${errorText(error)}`);
+        showError(`Couldn’t open that file: ${gitErrorText(error)}`, error);
       });
     }
   }
@@ -218,7 +215,7 @@ export class DiffPanel {
       }
       await staging.apply(action, selection, current);
     } catch (error) {
-      void vscode.window.showErrorMessage(`Couldn’t ${action}: ${errorText(error)}`);
+      showError(`Couldn’t ${action}: ${gitErrorText(error)}`, error);
     }
     this.recompute();
   }
@@ -247,7 +244,7 @@ export class DiffPanel {
       const data = await computeDiff(this.deps.engine, input, this.settings);
       if (version === this.version) this.update(data, version, false);
     })().catch((error: unknown) => {
-      void vscode.window.showErrorMessage(`Couldn’t update the diff: ${errorText(error)}`);
+      showError(`Couldn’t update the diff: ${gitErrorText(error)}`, error);
     });
   }
 

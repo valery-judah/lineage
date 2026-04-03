@@ -117,7 +117,7 @@ export class WorktreesView implements vscode.TreeDataProvider<WorktreesNode>, vs
   }
 
   getTreeItem(node: WorktreesNode): vscode.TreeItem {
-    return node.kind === 'worktree' ? worktreeItem(node.info) : fileItem(node);
+    return node.kind === 'worktree' ? worktreeItem(node.root, node.info) : fileItem(node);
   }
 
   async getChildren(node?: WorktreesNode): Promise<WorktreesNode[]> {
@@ -366,7 +366,7 @@ function infosKey(infos: readonly WorktreeInfo[]): string {
   return JSON.stringify(infos);
 }
 
-function worktreeItem(info: WorktreeInfo): vscode.TreeItem {
+function worktreeItem(root: string, info: WorktreeInfo): vscode.TreeItem {
   const expandable = !info.missing && info.changes !== 0;
   const item = new vscode.TreeItem(
     info.name,
@@ -378,7 +378,7 @@ function worktreeItem(info: WorktreeInfo): vscode.TreeItem {
     info.missing ? new vscode.ThemeColor('list.warningForeground') : undefined,
   );
   item.description = worktreeDescription(info);
-  item.tooltip = worktreeTooltip(info);
+  item.tooltip = worktreeTooltip(root, info);
   // Menus pick their items by these words: worktree:main:here:missing:locked:branch.
   item.contextValue = [
     'worktree',
@@ -393,7 +393,7 @@ function worktreeItem(info: WorktreeInfo): vscode.TreeItem {
   return item;
 }
 
-function worktreeTooltip(info: WorktreeInfo): vscode.MarkdownString {
+function worktreeTooltip(root: string, info: WorktreeInfo): vscode.MarkdownString {
   const { worktree, branch } = info;
   const lines: string[] = [];
   if (info.missing) {
@@ -434,6 +434,7 @@ function worktreeTooltip(info: WorktreeInfo): vscode.MarkdownString {
     },
     lines: [worktree.path],
     commit: branch,
+    root,
     message: branch?.summary,
     facts: lines,
   });

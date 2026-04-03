@@ -4,7 +4,7 @@ How each feature works, in full. The [README](../README.md) has the short versio
 
 ## Blame
 
-The line with the cursor shows who last changed it and when, at the end of the line and in the status bar. Hovering either shows the full commit message, with links to open that commit's changes to the file and to copy the commit SHA. Unsaved and uncommitted edits show as "You · Uncommitted changes", and commits listed in `.git-blame-ignore-revs` are skipped.
+The line with the cursor shows who last changed it and when, at the end of the line and in the status bar. Hovering either shows the full commit message, with links to open that commit's changes to the file and to copy the commit's hash. Unsaved and uncommitted edits show as "You · Uncommitted changes", and commits listed in `.git-blame-ignore-revs` are skipped.
 
 Lineage blames the file as it is in HEAD, then compares that with the editor's text: lines that match keep their commit, and the others are uncommitted. When added lines could go in more than one place, such as a blank line added next to another blank line, blame marks the same lines as VS Code's change bars in the gutter.
 
@@ -35,7 +35,7 @@ VS Code doesn't report clicks on labels, so Lineage treats a click that puts the
 - **Line History**: the commits that changed the lines selected in the active editor. See [Line history](#line-history).
 - **Function History**: the commits that changed the function, method, or class at the cursor. See [Function history](#function-history).
 
-The views' tooltips have one layout: what the row is, then its commit (hash, author, age, and date), then the commit message, then other facts. A file row shows the file's status letter in the colors of Source Control, with "!" for a conflict, then its folder; its tooltip gives the whole path and the status.
+The views' tooltips have one layout: what the row is, then its commit (hash, author, age, and date), then the commit message, then other facts. The tooltip of a commit, a branch, or a worktree ends with **Open Changes**, which opens the commit's page, and **Copy Hash**. A file row shows the file's status letter in the colors of Source Control, with "!" for a conflict, then its folder; its tooltip gives the whole path and the status. With no folder or no Git repository open, the Changes, Commits, Branches, Worktrees, and Stashes views say so and offer **Open Folder**.
 
 ## Line history
 
@@ -125,6 +125,10 @@ Git puts a stash's untracked files back apart from its other changes, so it can 
 When applying, popping, or making a branch leaves conflicts, a warning names up to three of the files and offers the conflicts page. Git keeps a stash that didn't apply cleanly, so drop it once the conflicts are resolved. Git 2.34 doesn't put back a stash's untracked files when other files have conflicts; the warning then names them and says to keep the stash, which still has them.
 
 The view follows the repository of the active editor's file, and reads the list again when the repository changes, such as after `git stash` in a terminal. `lineage.views.stashes.enabled` turns it off.
+
+## Errors
+
+When Git fails, the message says what failed and gives Git's first error line, such as "Couldn’t delete the branch fix: the branch 'fix' is not fully merged". When Git lists files after that line, the message names the first three. **Show Output** opens the Lineage output channel, which has the command and Git's whole output. The commit graph and the File History Chart have **Show Output** in their error notices too.
 
 ## Turning features off
 
@@ -233,7 +237,7 @@ The ← button in the editor title (**Lineage: Open Previous Revision**) opens t
 
 The comparison with HEAD uses the active file's current text (including unsaved edits) and updates as you type. The viewer highlights added, removed, changed, and moved code, keeps both sides scrolling together, hides formatting-only changes unless you turn them on, and moves between changes with F7 / Shift+F7. Clicking moved code jumps to its other location.
 
-Above each side, the viewer names its version as the other pages do: HEAD with the branch it's on, Staged, Working Tree ("Working Tree · unsaved" with unsaved edits), a branch or tag in a colored pill, or a commit's hash and subject. The newer side of a commit's change also has the author and age, such as `142711e · Add docstrings · Alice Ng, 4 days ago`, and the older side is the parent's own hash and subject. A renamed file adds its old path to the older side, and a side whose version doesn't have the file says "no file in this version".
+Above each side, the viewer names its version as the other pages do: HEAD with the branch it's on (or the commit, when HEAD is detached), Staged, Working Tree ("Working Tree · unsaved" with unsaved edits), a branch or tag in a colored pill, or a commit's hash and subject. The newer side of a commit's change also has the author and age, such as `142711e · Add docstrings · Alice Ng, 4 days ago`, and the older side is the parent's own hash and subject. A renamed file adds its old path to the older side, and a side whose version doesn't have the file says "no file in this version".
 
 In side by side mode, the two line number columns sit next to each other in the middle, as in PyCharm: the old side's numbers are after its text. Between them, a shape joins each changed block's lines on the old side to its lines on the new side. When the diff scrolls on its own, the old side has no scrollbar; the wheel scrolls both sides from either one. When the new side can't scroll, such as the empty new side of a deleted file, the wheel over the old side scrolls the old side. Scrolling sideways also moves both sides, on commit pages too; a side with shorter lines stops at its end.
 

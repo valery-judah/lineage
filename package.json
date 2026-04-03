@@ -2135,7 +2135,34 @@
           "when": "config.lineage.fileHistoryChart.enabled"
         }
       ]
-    }
+    },
+    "viewsWelcome": [
+      {
+        "view": "lineage.changes",
+        "contents": "Open a folder with a Git repository first.\n[Open Folder](command:vscode.openFolder)",
+        "when": "workbenchState == empty || gitOpenRepositoryCount == 0"
+      },
+      {
+        "view": "lineage.commits",
+        "contents": "Open a folder with a Git repository first.\n[Open Folder](command:vscode.openFolder)",
+        "when": "workbenchState == empty || gitOpenRepositoryCount == 0"
+      },
+      {
+        "view": "lineage.branches",
+        "contents": "Open a folder with a Git repository first.\n[Open Folder](command:vscode.openFolder)",
+        "when": "workbenchState == empty || gitOpenRepositoryCount == 0"
+      },
+      {
+        "view": "lineage.worktrees",
+        "contents": "Open a folder with a Git repository first.\n[Open Folder](command:vscode.openFolder)",
+        "when": "workbenchState == empty || gitOpenRepositoryCount == 0"
+      },
+      {
+        "view": "lineage.stashes",
+        "contents": "Open a folder with a Git repository first.\n[Open Folder](command:vscode.openFolder)",
+        "when": "workbenchState == empty || gitOpenRepositoryCount == 0"
+      }
+    ]
   },
   "scripts": {
     "build": "node esbuild.mjs && vite build",

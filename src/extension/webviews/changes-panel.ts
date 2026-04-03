@@ -16,8 +16,9 @@ import type {
 import { changesTitle, shortSha } from '../../protocol/text';
 import { dateFormat, dateSource } from '../blame/settings';
 import type { CommitDetails } from '../git/commits';
+import { gitErrorText } from '../git/runner';
 import { languageIdForPath } from '../languages';
-import { log } from '../log';
+import { log, showError } from '../log';
 import type { Autolink } from '../remotes/autolinks';
 import { messageLinks } from '../remotes/issue-links';
 import { absoluteDate, relativeTime, shownTime } from '../text/dates';
@@ -176,18 +177,15 @@ export class ChangesPanel {
       await source?.openOnRemote?.();
     } else if (message.type === 'mergeView') {
       await source?.changeMergeView?.(message.view).catch((error: unknown) => {
-        const text = error instanceof Error ? error.message : String(error);
-        void vscode.window.showErrorMessage(`Couldn’t compare the merge: ${text}`);
+        showError(`Couldn’t compare the merge: ${gitErrorText(error)}`, error);
       });
     } else if (message.type === 'openCommit') {
       await source?.openCommit?.(message.sha).catch((error: unknown) => {
-        const text = error instanceof Error ? error.message : String(error);
-        void vscode.window.showErrorMessage(`Couldn’t open the commit: ${text}`);
+        showError(`Couldn’t open the commit: ${gitErrorText(error)}`, error);
       });
     } else if (message.type === 'openFile') {
       await source?.openFile(message.index).catch((error: unknown) => {
-        const text = error instanceof Error ? error.message : String(error);
-        void vscode.window.showErrorMessage(`Couldn’t open the file’s change: ${text}`);
+        showError(`Couldn’t open the file’s change: ${gitErrorText(error)}`, error);
       });
     }
   }

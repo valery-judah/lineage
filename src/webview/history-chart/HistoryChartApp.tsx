@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { HistoryChartCommit, HistoryChartData } from '../../protocol/messages';
 import { lineCountsText, plural } from '../../protocol/text';
 import { laneColor } from '../graph/GraphRow';
+import { Button } from '../shared/buttons';
 import { LineCounts, PathLabel } from '../shared/files';
 import { Notice } from '../shared/Notice';
 import { Hash } from '../shared/names';
@@ -60,7 +61,12 @@ export function HistoryChartApp() {
   if (data.error) {
     return (
       <div className="notice-frame">
-        <Notice kind="error">Couldn’t read the file’s history: {data.error}</Notice>
+        <Notice
+          kind="error"
+          actions={<Button onClick={() => postMessage({ type: 'showOutput' })}>Show Output</Button>}
+        >
+          Couldn’t read the file’s history: {data.error}
+        </Notice>
       </div>
     );
   }

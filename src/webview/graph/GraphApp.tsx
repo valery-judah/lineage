@@ -6,6 +6,7 @@ import type {
   GraphViewData,
 } from '../../protocol/messages';
 import { type GraphPanel, graphPanelWidth } from '../../protocol/pane-sizes';
+import { Button } from '../shared/buttons';
 import { Notice } from '../shared/Notice';
 import { MenuCheck, MenuTitle, PopupMenu } from '../shared/PopupMenu';
 import { Sash, usePaneSizes } from '../shared/Sash';
@@ -342,7 +343,14 @@ export function GraphApp() {
         </header>
         {data.error ? (
           <div className="notice-frame">
-            <Notice kind="error">Couldn’t read the commits: {data.error}</Notice>
+            <Notice
+              kind="error"
+              actions={
+                <Button onClick={() => postMessage({ type: 'showOutput' })}>Show Output</Button>
+              }
+            >
+              Couldn’t read the commits: {data.error}
+            </Notice>
           </div>
         ) : data.commits.length === 0 ? (
           <p className="status">No commits match the filters.</p>

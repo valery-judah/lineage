@@ -149,11 +149,18 @@ export function VersionLabel({ version, brief }: { version: Version; brief?: boo
       return (
         <span className="version">
           <RefPill kind="head" name="HEAD" />
-          {version.branch && (
+          {version.branch ? (
             <>
               {' '}
               <RefPill kind="branch" name={version.branch} current />
             </>
+          ) : (
+            version.sha && (
+              <>
+                {' '}
+                <span className="muted">detached at</span> <Hash sha={version.sha} />
+              </>
+            )
           )}
         </span>
       );

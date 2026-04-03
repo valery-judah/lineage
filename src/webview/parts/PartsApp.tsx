@@ -53,6 +53,7 @@ const VERSIONS: Version[] = [
   { kind: 'tag', name: 'v1.1.0' },
   { kind: 'head' },
   { kind: 'head', branch: 'main' },
+  { kind: 'head', sha: SHA },
   { kind: 'staged' },
   { kind: 'workingTree' },
   { kind: 'workingTree', unsaved: true },

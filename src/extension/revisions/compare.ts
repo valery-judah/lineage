@@ -104,7 +104,7 @@ export async function compareWithPrevious(deps: RevisionDeps): Promise<void> {
 export async function compareWithRef(deps: RevisionDeps): Promise<void> {
   const file = activeFileContext(deps.gitApi);
   if (!file) return;
-  const ref = await pickRef(await listRefs(deps.git, file.root), 'Compare with branch or tag');
+  const ref = await pickRef(await listRefs(deps.git, file.root), 'Compare with Branch or Tag');
   if (!ref) return;
   const version = await refVersion(deps.git, file.root, ref);
   await compareWithRevision(deps, file, ref, file.workingPath, version);
@@ -115,7 +115,7 @@ export async function compareWithCommit(deps: RevisionDeps): Promise<void> {
   if (!file) return;
   const history = await historyOf(deps.git, file);
   if (!history) return;
-  const revision = await pickRevision(history, 'Compare with commit');
+  const revision = await pickRevision(history, 'Compare with Commit');
   if (!revision) return;
   const version = commitVersion(revision.sha, { subject: revision.summary });
   await compareWithRevision(deps, file, revision.sha, revision.path, version);

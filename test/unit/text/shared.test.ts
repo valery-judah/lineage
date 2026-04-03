@@ -115,6 +115,8 @@ describe('versionName and versionLabel', () => {
       '142711e · Add docstrings',
     );
     expect(versionLabel({ kind: 'workingTree', unsaved: true })).toBe('Working Tree · unsaved');
+    expect(versionLabel({ kind: 'head', branch: 'main' })).toBe('HEAD · main');
+    expect(versionLabel({ kind: 'head', sha })).toBe('HEAD · detached at 142711e');
     expect(versionLabel(main)).toBe('main');
     expect(versionLabel({ kind: 'head', branch: 'main' })).toBe('HEAD · main');
     expect(versionLabel({ kind: 'head' })).toBe('HEAD');

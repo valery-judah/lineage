@@ -14,7 +14,8 @@ import type {
 import { COPY_SHA_COMMAND } from '../blame/hover';
 import { dateFormat, dateSource } from '../blame/settings';
 import { type Commit, commitDetails, refsContaining } from '../git/commits';
-import { log } from '../log';
+import { errorDetails, gitErrorText } from '../git/runner';
+import { log, showError, showLog } from '../log';
 import { autolinksFor, messageLinks } from '../remotes/issue-links';
 import { showCommitDetails, showFileInCommits } from '../revisions/commit-changes';
 import type { RevisionDeps } from '../revisions/context';
@@ -31,10 +32,6 @@ const PAGE_SIZE = 500;
 
 /** Wait this long after the repository changes before reading the graph again. */
 const REFRESH_DELAY_MS = 400;
-
-function errorText(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
-}
 
 function graphCommit(commit: Commit, locale: string): GraphCommit {
   const separate = commit.committer && commit.committer !== commit.author;
@@ -93,7 +90,7 @@ export class GraphView implements vscode.WebviewViewProvider, vscode.Disposable 
     view.webview.html = getWebviewHtml(view.webview, this.deps.extensionUri, 'graph');
     view.webview.onDidReceiveMessage((message: WebviewToExtension) => {
       void this.receive(message).catch((error: unknown) => {
-        void vscode.window.showErrorMessage(errorText(error));
+        showError(gitErrorText(error), error);
       });
     });
     view.onDidChangeVisibility(() => {
@@ -206,7 +203,7 @@ export class GraphView implements vscode.WebviewViewProvider, vscode.Disposable 
         ),
       };
     } catch (error) {
-      log(`Commit graph: ${errorText(error)}`);
+      log(`Commit graph: ${errorDetails(error)}`);
       return {
         ...base,
         commits: [],
@@ -214,7 +211,7 @@ export class GraphView implements vscode.WebviewViewProvider, vscode.Disposable 
         inHead: [],
         hasMore: false,
         authors: [],
-        error: errorText(error).replace(/^git .*?failed \(exit code \d+\): /, ''),
+        error: gitErrorText(error),
       };
     }
   }
@@ -240,6 +237,8 @@ export class GraphView implements vscode.WebviewViewProvider, vscode.Disposable 
       await this.showDetails(message.sha);
     } else if (message.type === 'graphOpenCommit' && root) {
       await showCommitDetails(this.deps, root, message.sha);
+    } else if (message.type === 'showOutput') {
+      showLog();
     } else if (message.type === 'graphCopySha') {
       await vscode.commands.executeCommand(COPY_SHA_COMMAND, message.sha);
     } else if (message.type === 'graphOpenFile' && root) {

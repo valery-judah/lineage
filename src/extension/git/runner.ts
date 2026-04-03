@@ -12,14 +12,59 @@ export class GitError extends Error {
 }
 
 /**
- * Git's own message for a failed command, or the error's message. Errors from VS Code's Git
- * extension carry Git's message in `stderr` too.
+ * Git's message for a failed command, in one line: the first line that says what went wrong,
+ * without Git's "error:" or "fatal:", and the files Git lists after it. Other errors give their
+ * message. Errors from VS Code's Git extension carry Git's message in `stderr` too.
+ * `errorDetails` has the whole output, for the output channel.
  */
 export function gitErrorText(error: unknown): string {
-  if (error instanceof GitError) return error.stderr.trim() || error.message;
-  const stderr = (error as { stderr?: unknown } | undefined)?.stderr;
-  if (typeof stderr === 'string' && stderr.trim()) return stderr.trim();
-  return error instanceof Error ? error.message : String(error);
+  const stderr = gitStderr(error);
+  if (stderr) return firstGitError(stderr);
+  const message = error instanceof Error ? error.message : String(error);
+  // A Git error with no output keeps "git … failed (exit code 1)", the only fact there is.
+  return message.replace(/^git .*? failed \(exit code [^)]*\): (?=\S)/, '').replace(/: $/, '');
+}
+
+/** Most files a one-line error names before "and N more". */
+const LISTED_FILES = 3;
+
+/** The first line of Git's output that says what went wrong, with the files listed after it. */
+export function firstGitError(stderr: string): string {
+  const lines = stderr.split('\n');
+  let index = lines.findIndex((line) => /^(error|fatal):/.test(line));
+  if (index < 0) index = lines.findIndex((line) => line.trim() && !/^hint:/.test(line));
+  const first = (lines[index] ?? stderr).replace(/^(error|fatal|warning):\s*/, '').trim();
+  if (!first.endsWith(':')) return first;
+  // "…would be overwritten by checkout:" is followed by the files, each on a line of its own.
+  const files: string[] = [];
+  for (const line of lines.slice(index + 1)) {
+    if (!/^\s/.test(line) || !line.trim()) break;
+    files.push(line.trim());
+  }
+  if (files.length === 0) return first.slice(0, -1);
+  const more = files.length - LISTED_FILES;
+  const shown = files.slice(0, LISTED_FILES).join(', ');
+  return `${first} ${shown}${more > 0 ? `, and ${more} more` : ''}`;
+}
+
+function gitStderr(error: unknown): string | undefined {
+  const stderr =
+    error instanceof GitError ? error.stderr : (error as { stderr?: unknown } | undefined)?.stderr;
+  return typeof stderr === 'string' && stderr.trim() ? stderr.trim() : undefined;
+}
+
+/** A failed command's whole output, with the command, for the output channel. */
+export function errorDetails(error: unknown): string {
+  if (error instanceof GitError) {
+    return `git ${error.args.join(' ')} (exit code ${error.exitCode})\n${error.stderr.trim()}`;
+  }
+  const message = error instanceof Error ? error.message : String(error);
+  const stderr = gitStderr(error);
+  const cause =
+    error instanceof Error && error.cause !== undefined ? errorDetails(error.cause) : '';
+  return [message, stderr && !message.includes(stderr) ? stderr : '', cause]
+    .filter(Boolean)
+    .join('\n');
 }
 
 export interface RunOptions {

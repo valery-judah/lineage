@@ -60,6 +60,7 @@ export function commitItem(
 
   item.tooltip = rowTooltip({
     commit,
+    root,
     message: commit.summary,
     autolinks: options.autolinks,
     facts: [

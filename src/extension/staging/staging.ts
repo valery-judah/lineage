@@ -165,7 +165,7 @@ function stagingList(
   if (index < 0) return undefined;
   return {
     fileList: {
-      title: 'Staged and unstaged changes',
+      title: 'Staged and Unstaged Changes',
       paths: files.map(stagingLabel),
       index,
       open: async (at, start) => {
@@ -233,7 +233,7 @@ function stagingHandler(deps: RevisionDeps, file: StagingFile, kind: StagingKind
       const document = await workingDocument(file.uri);
       if (selection !== 'file' && document && !isPlainUtf8(document)) {
         throw new Error(
-          `Lines can only be picked in UTF-8 files without a byte order mark; ${path.posix.basename(file.path)} is ${document.encoding}. Use the whole-file buttons instead.`,
+          `Lines can only be picked in UTF-8 files without a byte order mark; ${file.path} is ${document.encoding}. Use the whole-file buttons instead.`,
         );
       }
       const key: `${StagingKind}:${StagingAction}` = `${kind}:${action}`;
@@ -293,7 +293,8 @@ async function discard(
   inIndex: boolean,
   git: (args: string[]) => Promise<string>,
 ): Promise<void> {
-  const name = path.posix.basename(file.path);
+  // Messages name a file by its path from the repository root.
+  const name = file.path;
   if (selection === 'file') {
     if (!inIndex) {
       throw new Error(`${name} isn’t in the index, so there’s no version to go back to.`);
