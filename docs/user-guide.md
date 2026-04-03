@@ -176,6 +176,21 @@ The Lineage tab in the panel (**Lineage: Show Commit Graph**, or the graph butto
 - **Right**: the selected commit's changed files (click one to open its change), then its message, hash (with a button to copy it), people, date, labels, and the branches that contain it.
 - **View options** (the eye button) turns the side panels, tag names, labels on the left, the Author, Date, and Hash columns, and each highlight on or off.
 
+The view options are saved in the `lineage.graph.*` settings, so you can also set them in the Settings editor or in a workspace's settings. Pointing at an option in the menu shows its setting's name.
+
+| Setting                                | View option                                      | Default |
+| -------------------------------------- | ------------------------------------------------ | ------- |
+| `lineage.graph.showBranchesPanel`      | Branches panel on the left                       | on      |
+| `lineage.graph.showCommitDetails`      | Selected commit's files and message on the right | on      |
+| `lineage.graph.showTagNames`           | Tag names (off: only the tag icon)               | off     |
+| `lineage.graph.referencesOnLeft`       | Branch and tag labels before the message         | off     |
+| `lineage.graph.showAuthorColumn`       | Author column                                    | on      |
+| `lineage.graph.showDateColumn`         | Date column                                      | on      |
+| `lineage.graph.showHashColumn`         | Hash column                                      | off     |
+| `lineage.graph.highlightMyCommits`     | Your commits in bold                             | on      |
+| `lineage.graph.dimMergeCommits`        | Merge commits dimmed                             | on      |
+| `lineage.graph.highlightCurrentBranch` | Current branch's commits with a background       | on      |
+
 Drag the line next to a side panel to make it wider or narrower, or the line between the changed files and the message to share the height differently; double-click a line to go back to the default size. Lineage remembers the sizes between sessions.
 
 Double-click or Enter opens the commit's page; ↑ and ↓ move the selection; 500 more commits load when you scroll to the end.

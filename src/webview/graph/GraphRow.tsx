@@ -1,8 +1,7 @@
-import type { GraphCommit, GraphRef } from '../../protocol/messages';
+import type { GraphCommit, GraphRef, GraphViewSettings } from '../../protocol/messages';
 import { shortSha } from '../../protocol/text';
 import { RefPill } from '../shared/names';
 import type { GraphRow as LaneRow } from './lanes';
-import type { GraphOptions } from './options';
 
 export const ROW_HEIGHT = 22;
 export const LANE_WIDTH = 14;
@@ -138,7 +137,7 @@ export interface RowProps {
   head: boolean;
   inHead: boolean;
   mine: boolean;
-  options: GraphOptions;
+  settings: GraphViewSettings;
   onSelect(sha: string): void;
   onOpen(sha: string): void;
 }
@@ -154,7 +153,7 @@ export function CommitRow({
   head,
   inHead,
   mine,
-  options,
+  settings,
   onSelect,
   onOpen,
 }: RowProps) {
@@ -162,12 +161,12 @@ export function CommitRow({
   const classes = [
     'graph-row',
     selected && 'selected',
-    options.highlight.currentBranch && inHead && 'in-head',
-    options.highlight.merges && merge && 'merge',
-    options.highlight.mine && mine && 'mine',
+    settings.highlightCurrentBranch && inHead && 'in-head',
+    settings.dimMergeCommits && merge && 'merge',
+    settings.highlightMyCommits && mine && 'mine',
   ].filter(Boolean);
   const labels = refs.length > 0 && (
-    <RefLabels refs={refs} root={root} tagNames={options.tagNames} />
+    <RefLabels refs={refs} root={root} tagNames={settings.showTagNames} />
   );
   return (
     <div
@@ -188,11 +187,11 @@ export function CommitRow({
     >
       <Lanes row={row} width={graphWidth} head={head} merge={merge} />
       <div className="graph-subject" title={commit.summary}>
-        {options.refsOnLeft && labels}
+        {settings.referencesOnLeft && labels}
         <span className="graph-summary">{commit.summary || '(no message)'}</span>
-        {!options.refsOnLeft && labels}
+        {!settings.referencesOnLeft && labels}
       </div>
-      {options.columns.author && (
+      {settings.showAuthorColumn && (
         <div
           className="graph-author"
           title={
@@ -205,8 +204,8 @@ export function CommitRow({
           {commit.committer ? '*' : ''}
         </div>
       )}
-      {options.columns.date && <div className="graph-date">{commit.date}</div>}
-      {options.columns.hash && <div className="graph-hash">{shortSha(commit.sha)}</div>}
+      {settings.showDateColumn && <div className="graph-date">{commit.date}</div>}
+      {settings.showHashColumn && <div className="graph-hash">{shortSha(commit.sha)}</div>}
     </div>
   );
 }

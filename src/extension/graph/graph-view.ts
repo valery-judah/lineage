@@ -24,6 +24,7 @@ import { separateCommitNote } from '../text/people';
 import { getWebviewHtml, webviewResourceRoots } from '../webviews/html';
 import { onPaneSizesChange, readPaneSizes, savePaneSizes } from '../webviews/pane-sizes';
 import { filtersHideCommits, headCommits, readGraphCommits, readGraphRefs } from './graph-git';
+import { onGraphSettingsChange, readGraphSettings, updateGraphSettings } from './graph-settings';
 
 export const GRAPH_VIEW_ID = 'lineage.graph';
 
@@ -72,6 +73,9 @@ export class GraphView implements vscode.WebviewViewProvider, vscode.Disposable 
         if (event.affectsConfiguration('lineage.dates')) this.scheduleRefresh();
       }),
       onPaneSizesChange((sizes) => void this.post({ type: 'paneSizes', sizes })),
+      onGraphSettingsChange(
+        () => void this.post({ type: 'graphSettings', settings: readGraphSettings() }),
+      ),
     );
     this.pickRepository();
   }
@@ -219,6 +223,7 @@ export class GraphView implements vscode.WebviewViewProvider, vscode.Disposable 
   private async receive(message: WebviewToExtension): Promise<void> {
     const root = this.root;
     if (message.type === 'ready') {
+      await this.post({ type: 'graphSettings', settings: readGraphSettings() });
       await this.post({ type: 'paneSizes', sizes: readPaneSizes() });
       await this.refresh();
       if (this.selected) await this.showDetails(this.selected);
@@ -226,6 +231,8 @@ export class GraphView implements vscode.WebviewViewProvider, vscode.Disposable 
       this.filters = message.filters;
       this.limit = PAGE_SIZE;
       await this.refresh();
+    } else if (message.type === 'changeGraphSettings') {
+      await updateGraphSettings(message.settings);
     } else if (message.type === 'graphLoadMore') {
       this.limit += PAGE_SIZE;
       await this.refresh();

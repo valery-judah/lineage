@@ -161,6 +161,30 @@ export interface DiffViewSettings {
   showOutline: boolean;
 }
 
+/**
+ * The commit graph's view options (lineage.graph.*), which its View menu changes. Each key is the
+ * setting's name after "lineage.graph.".
+ */
+export interface GraphViewSettings {
+  /** The branches and tags panel on the left. */
+  showBranchesPanel: boolean;
+  /** The selected commit's files and message on the right. */
+  showCommitDetails: boolean;
+  /** Tags show their names; otherwise only an icon (the name is in its tooltip). */
+  showTagNames: boolean;
+  /** Branch and tag labels before the message instead of after it. */
+  referencesOnLeft: boolean;
+  showAuthorColumn: boolean;
+  showDateColumn: boolean;
+  showHashColumn: boolean;
+  /** Your commits (user.email) in bold. */
+  highlightMyCommits: boolean;
+  /** Merge commits dimmed. */
+  dimMergeCommits: boolean;
+  /** Commits of the current branch with a background. */
+  highlightCurrentBranch: boolean;
+}
+
 export interface HistoryPosition {
   /**
    * What the commits changed: the file (the default), the lines a line history follows, or the
@@ -559,6 +583,8 @@ export type ExtensionToWebview =
   | { type: 'showConflicts'; data: ConflictsViewData }
   | { type: 'showMerge'; data: MergeViewData }
   | { type: 'showGraph'; data: GraphViewData }
+  /** Graph: the lineage.graph.* view options, on load and after they change. */
+  | { type: 'graphSettings'; settings: GraphViewSettings }
   /** Graph: the selected commit's details; undefined while there's no selection. */
   | { type: 'graphDetails'; details: GraphCommitDetails | undefined }
   /** Graph: select a commit and scroll to it, such as after a command made it the new HEAD. */
@@ -609,6 +635,8 @@ export type WebviewToExtension =
   /** Merge tool: close without changing the file. */
   | { type: 'closeMerge' }
   | { type: 'graphFilter'; filters: GraphFilters }
+  /** Graph: saves View menu changes to the lineage.graph.* settings. */
+  | { type: 'changeGraphSettings'; settings: Partial<GraphViewSettings> }
   | { type: 'graphLoadMore' }
   | { type: 'graphRefresh' }
   /** Graph: show this commit's details (undefined: none). */
