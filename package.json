@@ -2,7 +2,7 @@
   "name": "lineage",
   "displayName": "Lineage (working name)",
   "description": "Git blame, file and commit history, a commit graph, a merge tool, and a diff that compares code by its structure.",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "publisher": "lineage-dev",
   "private": true,
   "license": "MIT",
