@@ -1,10 +1,11 @@
 import * as assert from 'node:assert';
 import { execFileSync } from 'node:child_process';
-import { mkdtemp, realpath, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises';
 import { devNull, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import * as vscode from 'vscode';
 import { readGraphSettings, updateGraphSettings } from '../../src/extension/graph/graph-settings';
+import { applyViewerEdits, saveDocument } from '../../src/extension/webviews/diff-edits';
 
 suite('Extension', () => {
   test('activates and registers its commands', async () => {
@@ -98,6 +99,28 @@ suite('Extension', () => {
       assert.strictEqual(editor.selection.active.line, 21);
     } finally {
       await vscode.commands.executeCommand('workbench.action.closeAllEditors');
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  // The diff viewer's edits are in lines and characters, with "\n" line breaks.
+  test('applies the diff viewer’s edits to the document, and saves it', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'lineage-'));
+    const file = join(dir, 'a.txt');
+    try {
+      await writeFile(file, 'one\r\ntwo\r\nthree\r\n');
+      const uri = vscode.Uri.file(file);
+      await applyViewerEdits(uri, [
+        { from: { line: 0, character: 3 }, to: { line: 0, character: 3 }, text: '!\nnew' },
+        { from: { line: 2, character: 0 }, to: { line: 2, character: 5 }, text: '3' },
+      ]);
+      const document = await vscode.workspace.openTextDocument(uri);
+      assert.strictEqual(document.getText(), 'one!\r\nnew\r\ntwo\r\n3\r\n');
+      assert.ok(document.isDirty);
+      await saveDocument(uri);
+      assert.ok(!document.isDirty);
+      assert.strictEqual(await readFile(file, 'utf8'), 'one!\r\nnew\r\ntwo\r\n3\r\n');
+    } finally {
       await rm(dir, { recursive: true, force: true });
     }
   });

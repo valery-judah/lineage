@@ -1,6 +1,6 @@
 // Gutter parts shared by the side by side and inline views: line numbers, and the block colors
 // carried into the gutters, so a changed block reads as one band from side to side.
-import { type Extension, RangeSet, type Text } from '@codemirror/state';
+import { type Extension, RangeSet, StateField, type Text } from '@codemirror/state';
 import { GutterMarker, gutter, gutterLineClass } from '@codemirror/view';
 import { type Insertion, insertionMark, type LineKind } from './lines';
 
@@ -79,5 +79,10 @@ export function kindGutterClasses(
   const ranges = [...classes].map(([line, names]) =>
     new LineClass(names.join(' ')).range(doc.line(line).from),
   );
-  return gutterLineClass.of(RangeSet.of(ranges, true));
+  // Moves with the text when the user edits it, until the diff is computed again.
+  return StateField.define<RangeSet<GutterMarker>>({
+    create: () => RangeSet.of(ranges, true),
+    update: (value, transaction) => value.map(transaction.changes),
+    provide: (field) => gutterLineClass.from(field),
+  });
 }

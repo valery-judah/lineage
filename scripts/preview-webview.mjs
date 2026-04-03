@@ -276,6 +276,9 @@ async function viewData(caseName, fileIndex, options, staging) {
       before: before !== undefined && beforeVersion.kind !== 'staged',
       after: after !== undefined && afterVersion.kind !== 'staged',
     },
+    // The working tree's file can be edited; the page diffs the edited text again (see /rediff).
+    ...(afterVersion.kind === 'workingTree' &&
+      after !== undefined && { editable: { seq: 0, tabSize: 4, insertSpaces: true } }),
   };
 }
 
@@ -457,12 +460,39 @@ function onOtherMessage(message) {
     await loadTheme(themeId),
     `const staging = ${json(stagingInfo)};
 const followed = ${json(followed)};
-const sendDiff = async () => {
-  const data = await (await fetch(${json(dataUrl)} + engineQuery())).json();
+let shown;
+let editTimer;
+const showDiff = (data) => {
+  shown = data;
   send({ type: 'showDiff', data: { ...data, ...followed, ...(staging && { staging }) } });
 };
+const sendDiff = async () => showDiff(await (await fetch(${json(dataUrl)} + engineQuery())).json());
 const onReady = sendDiff;
-const onEngineOptionsChange = sendDiff;`,
+const onEngineOptionsChange = sendDiff;
+// Stands in for the file's document: applies the viewer's edits and diffs the text again.
+function onOtherMessage(message) {
+  if (message.type !== 'edit' || !shown) return false;
+  let text = shown.after.text;
+  const starts = [0];
+  for (const match of text.matchAll(/\\r\\n|\\r|\\n/g)) starts.push(match.index + match[0].length);
+  const offset = (position) => (starts[position.line] ?? text.length) + position.character;
+  for (const change of [...message.changes].reverse()) {
+    text = text.slice(0, offset(change.from)) + change.text + text.slice(offset(change.to));
+  }
+  const edited = {
+    ...shown,
+    after: { ...shown.after, version: { kind: 'workingTree', unsaved: true }, text },
+    editable: { ...shown.editable, seq: message.seq },
+  };
+  shown = edited;
+  clearTimeout(editTimer);
+  editTimer = setTimeout(async () => {
+    const body = JSON.stringify({ languageId: edited.languageId, before: edited.before.text, after: text });
+    const response = await fetch('/rediff?' + engineQuery().slice(1), { method: 'POST', body });
+    showDiff({ ...shown, result: (await response.json()).result });
+  }, 250);
+  return true;
+}`,
   );
 }
 
@@ -1036,6 +1066,21 @@ createServer(async (request, response) => {
         response.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify(diff));
         return;
       }
+    }
+    if (url.pathname === '/rediff' && request.method === 'POST') {
+      const chunks = [];
+      for await (const chunk of request) chunks.push(chunk);
+      const body = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+      const result = await engine.diff(
+        body.languageId,
+        body.before,
+        body.after,
+        engineOptions(url),
+      );
+      response
+        .writeHead(200, { 'content-type': 'application/json' })
+        .end(JSON.stringify({ result }));
+      return;
     }
     if (url.pathname === '/data') {
       const data = await viewData(

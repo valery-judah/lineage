@@ -8,7 +8,14 @@ import { syncSideways } from '../shared/scroll-sideways';
 import { vscodeTheme } from '../shared/theme';
 import { ConnectorStrip, forwardWheel, syncByLines } from './connectors';
 import { cursorLine, middleLine } from './current-line';
-import { changeDecorations, flashExtension, flashRange, insertionDecorations } from './decorations';
+import {
+  changeDecorations,
+  flashExtension,
+  flashRange,
+  insertionDecorations,
+  movingDecorations,
+} from './decorations';
+import { editingExtension, editorState, type SavedEditor, saveEditor } from './editing';
 import type { DiffViewProps, FileDiffHandle } from './FileDiff';
 import { expandFoldIn, type Fold, foldExtension } from './folds';
 import { followedGutter, kindGutterClasses, lineNumberGutter } from './gutters';
@@ -91,9 +98,15 @@ interface Panes {
  * and on a page the diff is as tall as its content.
  */
 export const SideBySideDiff = forwardRef<FileDiffHandle, DiffViewProps>(function SideBySideDiff(
-  { data, settings, runs, fill, staging },
+  { data, settings, runs, fill, staging, onEdit },
   ref,
 ) {
+  const onEditRef = useRef(onEdit);
+  onEditRef.current = onEdit;
+  /** Only in the viewer: the new side when it's the working tree's file. */
+  const editable = fill && onEdit ? data.editable : undefined;
+  /** The new side's cursor and Undo, kept when the diff of the edited text comes back. */
+  const savedEditor = useRef<SavedEditor | undefined>(undefined);
   const beforeParent = useRef<HTMLDivElement>(null);
   const stagingRef = useRef(staging);
   stagingRef.current = staging;
@@ -198,6 +211,13 @@ export const SideBySideDiff = forwardRef<FileDiffHandle, DiffViewProps>(function
         jump,
         expand,
         scrolls,
+        editing:
+          side === 'after' && editable
+            ? {
+                extension: editingExtension(editable, (changes) => onEditRef.current?.(changes)),
+                saved: savedEditor.current?.path === data.path ? savedEditor.current : undefined,
+              }
+            : undefined,
         staging: controls && {
           // As in PyCharm: » (discard or unstage) next to the old side's line numbers, « (stage)
           // next to the new side's.
@@ -240,6 +260,12 @@ export const SideBySideDiff = forwardRef<FileDiffHandle, DiffViewProps>(function
     for (const side of SIDES) {
       views[side].contentDOM.addEventListener('mousedown', clickedIn[side]);
     }
+    // Typing goes on where it was.
+    if (editable && savedEditor.current?.path === data.path && savedEditor.current.focused) {
+      created.clicked = 'after';
+      views.after.focus();
+    }
+    savedEditor.current = undefined;
     applyRuns(created, data, runsRef.current);
 
     strip = new ConnectorStrip(stripElement, views, blocks, aligned);
@@ -280,6 +306,7 @@ export const SideBySideDiff = forwardRef<FileDiffHandle, DiffViewProps>(function
       }
       strip?.destroy();
       stopWheel?.();
+      if (editable) savedEditor.current = saveEditor(data.path, views.after);
       for (const side of SIDES) views[side].destroy();
       panes.current = null;
     };
@@ -294,6 +321,7 @@ export const SideBySideDiff = forwardRef<FileDiffHandle, DiffViewProps>(function
     showFormatting,
     ignoreLineEndings,
     stagingKind,
+    editable,
   ]);
 
   useEffect(() => {
@@ -504,6 +532,8 @@ interface ViewOptions {
   scrolls: boolean;
   /** The block controls' gutter and the selection listener, for diffs that can stage. */
   staging: { gutter: Extension; listener: Extension } | undefined;
+  /** For the new side when the user can edit it: what makes it editable, and its kept state. */
+  editing: { extension: Extension; saved: SavedEditor | undefined } | undefined;
 }
 
 function createView({
@@ -521,6 +551,7 @@ function createView({
   expand,
   scrolls,
   staging,
+  editing,
 }: ViewOptions): EditorView {
   const layout = layouts[side];
   // Reordered imports count as formatting, so they don't jump.
@@ -530,9 +561,9 @@ function createView({
 
   return new EditorView({
     parent,
-    state: EditorState.create({
-      doc: layout.doc,
-      extensions: [
+    state: editorState(
+      layout.doc,
+      [
         // The old side's line numbers are after its text, next to the new side's, with » before
         // them. In a scrolling pane the old side has no scrollbar (see forwardWheel); its marks
         // go in an empty gutter before the text.
@@ -548,11 +579,10 @@ function createView({
         staging?.listener ?? [],
         kindGutterClasses(layout.doc, kinds, insertions),
         redraw,
-        EditorState.readOnly.of(true),
-        EditorView.editable.of(false),
+        editing?.extension ?? readOnly,
         vscodeTheme,
         scrolls ? [] : pageTheme,
-        EditorView.decorations.of(
+        movingDecorations(
           changeDecorations(
             side,
             aligned ? layout : { ...layout, spacers: [] },
@@ -561,7 +591,7 @@ function createView({
             endings,
           ),
         ),
-        EditorView.decorations.of(insertionDecorations(layout.doc, insertions)),
+        movingDecorations(insertionDecorations(layout.doc, insertions)),
         scrolls ? changeOverview(kindSpans(kinds), side === 'before' ? 'left' : 'right') : [],
         foldExtension(folds, expand),
         flashExtension,
@@ -578,9 +608,12 @@ function createView({
           },
         }),
       ],
-    }),
+      editing?.saved,
+    ),
   });
 }
+
+const readOnly = [EditorState.readOnly.of(true), EditorView.editable.of(false)];
 
 class BlankMarker extends GutterMarker {
   override toDOM(): Node {

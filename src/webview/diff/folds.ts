@@ -56,12 +56,15 @@ function foldDecorations(
   onExpand: (id: number) => void,
 ): DecorationSet {
   return Decoration.set(
-    folds.map((fold) =>
-      Decoration.replace({
-        widget: new FoldWidget(fold.id, fold.to - fold.from + 1, onExpand),
-        block: true,
-      }).range(doc.line(fold.from + 1).from, doc.line(fold.to + 1).to),
-    ),
+    // After an edit, until the diff is computed again, a block may be past the end.
+    folds
+      .filter((fold) => fold.to < doc.lines)
+      .map((fold) =>
+        Decoration.replace({
+          widget: new FoldWidget(fold.id, fold.to - fold.from + 1, onExpand),
+          block: true,
+        }).range(doc.line(fold.from + 1).from, doc.line(fold.to + 1).to),
+      ),
     true,
   );
 }
@@ -71,7 +74,10 @@ export function foldExtension(folds: readonly Fold[], onExpand: (id: number) => 
   return StateField.define<{ folds: readonly Fold[]; decorations: DecorationSet }>({
     create: (state) => ({ folds, decorations: foldDecorations(state.doc, folds, onExpand) }),
     update(value, transaction) {
-      let next = value;
+      // Hidden code moves with the text when the user edits it.
+      let next = transaction.docChanged
+        ? { ...value, decorations: value.decorations.map(transaction.changes) }
+        : value;
       for (const effect of transaction.effects) {
         if (!effect.is(expandFold)) continue;
         const remaining = next.folds.filter((fold) => fold.id !== effect.value);

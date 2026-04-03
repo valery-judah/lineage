@@ -35,6 +35,7 @@ The [user guide](docs/user-guide.md) describes each feature in full.
 - Code is colored with your current VS Code theme, using the same grammars as the editor.
 - **Lineage: Compare with HEAD / Previous Revision / Branch or Tag… / Commit…** open the viewer for the active file against those versions. The comparison with HEAD includes unsaved edits and updates as you type.
 - Open the file in the editor from the diff, at the line you're on: the toolbar button (or **F4**, as in PyCharm) opens the working tree's file, also from an old commit's change, and the button after each side's name opens that side's version, read-only for a commit.
+- Edit the working tree's file in the diff, side by side: the edits go into the file in VS Code, and the diff updates as you type. Save with Ctrl+S or Cmd+S.
 
 ### Staging
 

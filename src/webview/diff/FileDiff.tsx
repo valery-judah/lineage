@@ -1,5 +1,10 @@
 import { forwardRef } from 'react';
-import type { DiffViewData, DiffViewSettings, SyntaxTheme } from '../../protocol/messages';
+import type {
+  DiffViewData,
+  DiffViewSettings,
+  SyntaxTheme,
+  TextEdit,
+} from '../../protocol/messages';
 import { InlineDiff } from './InlineDiff';
 import type { Side } from './layout';
 import { SideBySideDiff } from './SideBySideDiff';
@@ -50,6 +55,11 @@ export interface DiffViewProps {
   fill: boolean;
   /** Set for diffs that can stage, unstage, or discard. */
   staging?: StagingControls | undefined;
+  /**
+   * Gets the user's edits of the new side, when `data.editable` is set. Only the side by side
+   * view can edit.
+   */
+  onEdit?: ((changes: TextEdit[]) => void) | undefined;
 }
 
 interface Props {
@@ -59,16 +69,25 @@ interface Props {
   theme: SyntaxTheme | null | undefined;
   fill: boolean;
   staging?: StagingControls | undefined;
+  onEdit?: ((changes: TextEdit[]) => void) | undefined;
 }
 
 /** One file's diff, side by side or inline, as the settings say. */
 export const FileDiff = forwardRef<FileDiffHandle, Props>(function FileDiff(
-  { data, settings, theme, fill, staging },
+  { data, settings, theme, fill, staging, onEdit },
   ref,
 ) {
   const runs = useSyntaxRuns(data, theme);
   const View = settings.layout === 'inline' ? InlineDiff : SideBySideDiff;
   return (
-    <View ref={ref} data={data} settings={settings} runs={runs} fill={fill} staging={staging} />
+    <View
+      ref={ref}
+      data={data}
+      settings={settings}
+      runs={runs}
+      fill={fill}
+      staging={staging}
+      onEdit={onEdit}
+    />
   );
 });
