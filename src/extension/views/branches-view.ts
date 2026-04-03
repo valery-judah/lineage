@@ -330,7 +330,7 @@ export class BranchesView implements vscode.TreeDataProvider<BranchesNode>, vsco
     const { root, branch } = node;
     const valid = graphCommands.validBranchName(this.deps, root);
     const input = await vscode.window.showInputBox({
-      title: `Rename ${branch.name}`,
+      title: `Rename the branch ${branch.name}`,
       value: branch.name,
       validateInput: async (value) => {
         const name = value.trim();
@@ -340,7 +340,7 @@ export class BranchesView implements vscode.TreeDataProvider<BranchesNode>, vsco
         return (
           (await valid(value)) ??
           (!sameName && (await branchExists(this.deps.git, root, name))
-            ? `A branch named “${name}” already exists.`
+            ? `The branch ${name} already exists.`
             : undefined)
         );
       },
@@ -371,7 +371,7 @@ export class BranchesView implements vscode.TreeDataProvider<BranchesNode>, vsco
     }
     if (branch.worktree) {
       void vscode.window.showInformationMessage(
-        `${branch.name} is checked out in the worktree at ${branch.worktree}. Check out another branch there, or remove the worktree, before deleting it.`,
+        `The branch ${branch.name} is checked out in the worktree at ${branch.worktree}. Check out another branch there, or remove the worktree, before deleting it.`,
       );
       return;
     }
@@ -381,7 +381,7 @@ export class BranchesView implements vscode.TreeDataProvider<BranchesNode>, vsco
       const into = upstream ?? (await currentBranchName(this.deps, root)) ?? 'HEAD';
       const remove = 'Delete';
       const choice = await vscode.window.showWarningMessage(
-        `${branch.name} has ${count === 1 ? 'a commit' : `${count} commits`} that ${into} doesn’t have. Delete it anyway?`,
+        `The branch ${branch.name} has ${count === 1 ? 'a commit' : `${count} commits`} that ${into} doesn’t have. Delete it anyway?`,
         {
           modal: true,
           detail: 'Restore, in the message that follows, brings the branch back.',
@@ -492,13 +492,13 @@ async function currentBranchName(deps: RevisionDeps, root: string): Promise<stri
 async function offerWorktree(name: string, worktree: string): Promise<void> {
   if (!existsSync(worktree)) {
     void vscode.window.showInformationMessage(
-      `Git lists ${name} as checked out in a worktree at ${worktree}, which is gone. “git worktree prune” removes the worktree from Git’s list.`,
+      `Git lists the branch ${name} as checked out in a worktree at ${worktree}, which is gone. “git worktree prune” removes the worktree from Git’s list.`,
     );
     return;
   }
   const open = 'Open Worktree';
   const choice = await vscode.window.showInformationMessage(
-    `${name} is checked out in the worktree at ${worktree}. Git checks out a branch in one worktree at a time.`,
+    `The branch ${name} is checked out in the worktree at ${worktree}. Git checks out a branch in one worktree at a time.`,
     open,
   );
   if (choice === open) {

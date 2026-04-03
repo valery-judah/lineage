@@ -187,7 +187,7 @@ export class StashesView implements vscode.TreeDataProvider<StashesNode>, vscode
       validateInput: async (value) =>
         (await valid(value)) ??
         ((await branchExists(this.deps.git, root, value.trim()))
-          ? `A branch named “${value.trim()}” already exists.`
+          ? `The branch ${value.trim()} already exists.`
           : undefined),
     });
     const name = input?.trim();

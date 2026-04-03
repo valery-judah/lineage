@@ -177,17 +177,17 @@ export class ChangesPanel {
     } else if (message.type === 'mergeView') {
       await source?.changeMergeView?.(message.view).catch((error: unknown) => {
         const text = error instanceof Error ? error.message : String(error);
-        void vscode.window.showErrorMessage(`Couldn't compare the merge: ${text}`);
+        void vscode.window.showErrorMessage(`Couldn’t compare the merge: ${text}`);
       });
     } else if (message.type === 'openCommit') {
       await source?.openCommit?.(message.sha).catch((error: unknown) => {
         const text = error instanceof Error ? error.message : String(error);
-        void vscode.window.showErrorMessage(`Couldn't open the commit: ${text}`);
+        void vscode.window.showErrorMessage(`Couldn’t open the commit: ${text}`);
       });
     } else if (message.type === 'openFile') {
       await source?.openFile(message.index).catch((error: unknown) => {
         const text = error instanceof Error ? error.message : String(error);
-        void vscode.window.showErrorMessage(`Couldn't open the file's change: ${text}`);
+        void vscode.window.showErrorMessage(`Couldn’t open the file’s change: ${text}`);
       });
     }
   }

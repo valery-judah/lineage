@@ -46,7 +46,7 @@ async function runChanging(
       );
       if (choice) await showConflicts(deps, root);
     } else {
-      void vscode.window.showErrorMessage(`Couldn't ${what}: ${gitErrorText(error)}`);
+      void vscode.window.showErrorMessage(`Couldn’t ${what}: ${gitErrorText(error)}`);
     }
     return false;
   }
@@ -71,14 +71,14 @@ export function validBranchName(deps: RevisionDeps, root: string) {
       await deps.git.run(['check-ref-format', '--branch', name.trim()], { cwd: root });
       return undefined;
     } catch {
-      return `“${name}” isn't a valid branch name.`;
+      return `“${name}” isn’t a valid branch name.`;
     }
   };
 }
 
 export async function switchToCommit(deps: RevisionDeps, arg: unknown): Promise<void> {
   const { root, sha } = contextOf(arg);
-  if (root && sha) await switchDetached(deps, root, sha, `commit ${shortSha(sha)}`);
+  if (root && sha) await switchDetached(deps, root, sha, `the commit ${shortSha(sha)}`);
 }
 
 /** Asks, then checks out a commit or a tag without a branch: a detached HEAD. */
@@ -110,7 +110,12 @@ export async function createBranchAt(deps: RevisionDeps, arg: unknown): Promise<
     validateInput: validBranchName(deps, root),
   });
   if (!name) return;
-  await runChanging(deps, root, ['switch', '-c', name.trim(), target], `create ${name.trim()}`);
+  await runChanging(
+    deps,
+    root,
+    ['switch', '-c', name.trim(), target],
+    `create the branch ${name.trim()}`,
+  );
 }
 
 export async function createTagAt(deps: RevisionDeps, arg: unknown): Promise<void> {
@@ -124,12 +129,12 @@ export async function createTagAt(deps: RevisionDeps, arg: unknown): Promise<voi
         await deps.git.run(['check-ref-format', `refs/tags/${value.trim()}`], { cwd: root });
         return undefined;
       } catch {
-        return `“${value}” isn't a valid tag name.`;
+        return `“${value}” isn’t a valid tag name.`;
       }
     },
   });
   if (!name) return;
-  await runChanging(deps, root, ['tag', name.trim(), sha], `create tag ${name.trim()}`);
+  await runChanging(deps, root, ['tag', name.trim(), sha], `create the tag ${name.trim()}`);
 }
 
 export async function cherryPickCommit(deps: RevisionDeps, arg: unknown): Promise<void> {
@@ -250,7 +255,7 @@ export async function rebaseCurrentOntoRef(deps: RevisionDeps, arg: unknown): Pr
     `Rebase ${branch} onto ${ref}?`,
     {
       modal: true,
-      detail: `The commits of ${branch} that ${ref} doesn't have are applied again on top of ${ref}, as new commits.`,
+      detail: `The commits of ${branch} that ${ref} doesn’t have are applied again on top of ${ref}, as new commits.`,
     },
     'Rebase',
   );
@@ -272,21 +277,21 @@ export async function deleteRef(deps: RevisionDeps, arg: unknown): Promise<void>
   }
   if (refKind === 'tag') {
     const choice = await vscode.window.showWarningMessage(
-      `Delete tag ${ref}?`,
+      `Delete the tag ${ref}?`,
       { modal: true, detail: 'Only the local tag is deleted; a pushed tag stays on the remote.' },
       'Delete',
     );
-    if (choice) await runChanging(deps, root, ['tag', '-d', ref], `delete tag ${ref}`);
+    if (choice) await runChanging(deps, root, ['tag', '-d', ref], `delete the tag ${ref}`);
     return;
   }
   if (refKind === 'remote') {
     void vscode.window.showInformationMessage(
-      `${ref} is a remote branch. Delete it on the remote with “git push --delete”.`,
+      `To delete the remote branch ${ref}, use “git push --delete”.`,
     );
     return;
   }
   const choice = await vscode.window.showWarningMessage(
-    `Delete branch ${ref}?`,
+    `Delete the branch ${ref}?`,
     { modal: true, detail: 'Its commits stay in the branches that contain them.' },
     'Delete',
   );
@@ -296,17 +301,17 @@ export async function deleteRef(deps: RevisionDeps, arg: unknown): Promise<void>
   } catch (error) {
     const message = gitErrorText(error);
     if (!/not fully merged/.test(message)) {
-      void vscode.window.showErrorMessage(`Couldn't delete ${ref}: ${message}`);
+      void vscode.window.showErrorMessage(`Couldn’t delete the branch ${ref}: ${message}`);
       return;
     }
     const force = await vscode.window.showWarningMessage(
-      `${ref} has commits no other branch has.`,
+      `The branch ${ref} has commits no other branch has.`,
       {
         modal: true,
         detail: 'Deleting it anyway leaves those commits without a branch; Git removes them later.',
       },
       'Delete Anyway',
     );
-    if (force) await runChanging(deps, root, ['branch', '-D', ref], `delete ${ref}`);
+    if (force) await runChanging(deps, root, ['branch', '-D', ref], `delete the branch ${ref}`);
   }
 }

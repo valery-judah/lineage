@@ -42,6 +42,7 @@ All notable changes to Lineage are listed here.
 - A branch checked out in another worktree names the worktree's folder in its tooltip, where it gave the full path.
 - Branch pickers mark the current branch with a check mark and "current". HEAD's description names the branch it's on, and doesn't call a detached HEAD the current branch.
 - The authors CodeLens says `edited` for uncommitted or unsaved edits, such as `Alice Ng +2 · edited`, where it showed `*`.
+- Messages name the kind of thing first, without quotes: "Delete the branch feature/search?", "The branch main already exists.", "The commit 142711e isn't on origin yet". Text that people wrote, such as a stash's message, stays in quotes. Messages and setting descriptions use typographic apostrophes and ellipses.
 - The merge tool's pane titles name the sides as the conflicts page does: "Yours · main", "Result · from the common ancestor", "Theirs · ddae264 Add priority field". They said "Changes from main" with a long description, which is now the tooltip.
 
 ### Fixed

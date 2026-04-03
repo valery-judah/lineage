@@ -242,7 +242,7 @@ export async function newBranchWorktree(deps: RevisionDeps, root: string): Promi
     validateInput: async (value) =>
       (await valid(value)) ??
       ((await branchExists(deps.git, root, value.trim()))
-        ? `A branch named “${value.trim()}” already exists.`
+        ? `The branch ${value.trim()} already exists.`
         : undefined),
   });
   const name = input?.trim();
@@ -414,7 +414,7 @@ export async function deleteWorktree(
   }
   if (windows.openHere().some((open) => samePath(open.path, folder))) {
     void vscode.window.showInformationMessage(
-      `This window has ${name} open. Delete it from another window, or open another folder here first.`,
+      `This window has the worktree ${name} open. Delete it from another window, or open another folder here first.`,
     );
     return;
   }
@@ -486,7 +486,7 @@ export async function pruneWorktree(deps: RevisionDeps, root: string, folder: st
   const name = path.basename(folder);
   const remove = 'Remove';
   const choice = await vscode.window.showWarningMessage(
-    `Remove ${name} from Git’s list of worktrees?`,
+    `Remove the worktree ${name} from Git’s list?`,
     {
       modal: true,
       detail: [
@@ -536,7 +536,7 @@ export async function findMovedFolder(deps: RevisionDeps, root: string, folder: 
 /** Locks a worktree, so Git keeps it while its folder can't be found. */
 export async function lockWithReason(deps: RevisionDeps, root: string, folder: string) {
   const reason = await vscode.window.showInputBox({
-    title: `Lock ${path.basename(folder)}`,
+    title: `Lock the worktree ${path.basename(folder)}`,
     prompt:
       'Git keeps a locked worktree in its list when it can’t find the folder, such as on a drive that isn’t connected.',
     placeHolder: 'Reason (optional)',

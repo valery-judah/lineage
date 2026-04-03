@@ -168,7 +168,7 @@ async function writeFile(root: string, relative: string, text: string): Promise<
   const edit = new vscode.WorkspaceEdit();
   const end = document.lineAt(document.lineCount - 1).range.end;
   edit.replace(uri, new vscode.Range(new vscode.Position(0, 0), end), text);
-  if (!(await vscode.workspace.applyEdit(edit))) throw new Error(`Couldn't change ${relative}.`);
+  if (!(await vscode.workspace.applyEdit(edit))) throw new Error(`Couldn’t change ${relative}.`);
   await document.save();
 }
 
@@ -354,7 +354,7 @@ export class ConflictsPanel extends Page {
       await continueOperation(this.deps.git, this.root, operation.kind);
     } catch (error) {
       void vscode.window.showErrorMessage(
-        `Couldn't continue the ${operation.kind}: ${errorText(error)}`,
+        `Couldn’t continue the ${operation.kind}: ${errorText(error)}`,
       );
     }
     await this.refresh();
@@ -382,7 +382,7 @@ export class ConflictsPanel extends Page {
     try {
       await skipCommit(this.deps.git, this.root, operation.kind);
     } catch (error) {
-      void vscode.window.showErrorMessage(`Couldn't skip the commit: ${errorText(error)}`);
+      void vscode.window.showErrorMessage(`Couldn’t skip the commit: ${errorText(error)}`);
     }
     MergePanel.closeRepository(this.root);
     await this.refresh();
@@ -512,7 +512,7 @@ export class MergePanel extends Page {
     const files = await readConflictedFiles(this.deps.git, this.root);
     if (files.some((candidate) => candidate.path === this.file.path)) return true;
     const choice = await vscode.window.showWarningMessage(
-      `${this.file.path} isn't conflicted anymore.`,
+      `${this.file.path} isn’t conflicted anymore.`,
       {
         modal: true,
         detail:
