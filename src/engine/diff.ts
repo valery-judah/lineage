@@ -22,12 +22,16 @@ export interface Syntax {
   language: LanguageConfig;
 }
 
-/** Compares two texts. Without `syntax` (no grammar for the language) it uses the line diff. */
+/**
+ * Compares two texts. Without `syntax` (no grammar for the language) it uses the line diff.
+ * `prose` says the text is written in sentences, such as Markdown (see lineModeChanges).
+ */
 export function diffTexts(
   before: string,
   after: string,
   syntax: Syntax | undefined,
   options: DiffOptions = {},
+  prose = false,
 ): Omit<DiffResult, 'durationMs'> {
   const key = compareKey(options);
   const beforeEnding = detectLineEnding(before);
@@ -40,7 +44,7 @@ export function diffTexts(
   const lineMode = (reason: FallbackReason) => ({
     mode: 'line' as const,
     fallbackReason: reason,
-    ...lineModeChanges(before, after, key, options.ignoreBlankLines ?? false),
+    ...lineModeChanges(before, after, key, options.ignoreBlankLines ?? false, prose),
     ...extra,
   });
 

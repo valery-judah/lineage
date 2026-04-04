@@ -1,6 +1,6 @@
 // The word-level diff inside replaced lines and inside updated code.
 import { describe, expect, it } from 'vitest';
-import { diffTokens, type TokenEdit } from '../../../src/engine/line/tokens';
+import { diffTokens, joinNearbyEdits, type TokenEdit } from '../../../src/engine/line/tokens';
 import { compareKey } from '../../../src/engine/options';
 
 /** Each edit as text, with "|" at the place an added or removed edit has on the other side. */
@@ -55,5 +55,49 @@ describe('diffTokens', () => {
       'updated    →  ',
     ]);
     expect(diff('a+b', 'a + b', compareKey({ ignoreWhitespace: 'all' }))).toEqual([]);
+  });
+});
+
+describe('joinNearbyEdits', () => {
+  const joined = (before: string, after: string) =>
+    show(before, after, joinNearbyEdits(before, after, diffTokens(before, after)));
+
+  it('joins the pieces of a rewritten sentence that short shared words split', () => {
+    const before = 'The row has a link to the Systems screen.';
+    const after =
+      'The row has a Start button and a link that compares the run in a new experiment.';
+    expect(diff(before, after)).toEqual([
+      'added Start button and a  at The row has a |link to the Systems screen.',
+      'updated to → that compares',
+      'updated Systems screen → run in a new experiment',
+    ]);
+    expect(joined(before, after)).toEqual([
+      'updated link to the Systems screen → Start button and a link that compares the run in a new experiment',
+    ]);
+  });
+
+  it('keeps edits apart when more than a few words are left between them', () => {
+    const before = 'Every run made from it, with when it started and its status.';
+    const after = 'The last run, with when it started and how it stands.';
+    expect(joined(before, after)).toEqual([
+      'updated Every run made from it → The last run',
+      'updated its status → how it stands',
+    ]);
+  });
+
+  it('keeps short edits apart', () => {
+    expect(joined('one two three', 'uno two tres')).toEqual([
+      'updated one → uno',
+      'updated three → tres',
+    ]);
+  });
+
+  it('keeps edits on different lines apart', () => {
+    expect(
+      joined('alpha beta\ngamma delta', 'alpha beta changed text\ngamma delta another change'),
+    ).toEqual([
+      'added  changed text at alpha beta|\ngamma delta',
+      'added  another change at alpha beta\ngamma delta|',
+    ]);
   });
 });

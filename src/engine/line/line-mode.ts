@@ -4,7 +4,7 @@ import type { Change } from '../api';
 import type { CompareKey } from '../options';
 import { splitLines } from '../text';
 import { diffLines } from './histogram';
-import { diffTokens } from './tokens';
+import { diffTokens, joinNearbyEdits } from './tokens';
 
 export interface LineChanges {
   changes: Change[];
@@ -15,13 +15,15 @@ export interface LineChanges {
 /**
  * `key` maps text to what comparisons see (see compareKey): lines with equal keys are unchanged.
  * With `ignoreBlankLines`, the line diff only compares the other lines: blank lines added or
- * removed between them belong to no change.
+ * removed between them belong to no change. With `prose`, for text written in sentences such as
+ * Markdown, word changes close to each other are joined (see joinNearbyEdits).
  */
 export function lineModeChanges(
   before: string,
   after: string,
   key: CompareKey = (text) => text,
   ignoreBlankLines = false,
+  prose = false,
 ): LineChanges {
   const a = splitLines(before);
   const b = splitLines(after);
@@ -112,7 +114,10 @@ export function lineModeChanges(
       };
       const mapBefore = toOffset(beforeLines, a.starts, hunk.beforeStart);
       const mapAfter = toOffset(afterLines, b.starts, hunk.afterStart);
-      for (const edit of diffTokens(beforeLines.join('\n'), afterLines.join('\n'), key)) {
+      const beforeText = beforeLines.join('\n');
+      const afterText = afterLines.join('\n');
+      const edits = diffTokens(beforeText, afterText, key);
+      for (const edit of prose ? joinNearbyEdits(beforeText, afterText, edits) : edits) {
         changes.push({
           kind: edit.kind,
           ...(edit.before && {

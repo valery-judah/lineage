@@ -130,3 +130,58 @@ export function diffTokens(
   gap(a.length, b.length);
   return edits;
 }
+
+/** Joined edits are this close: at most this many characters other than spaces between them. */
+const JOIN_GAP = 8;
+/** And one of the two edits is at least this long, both sides together. */
+const JOIN_SIZE = 10;
+
+/**
+ * Joins neighboring edits when little text is left unchanged between them, so a rewritten
+ * sentence shows as one change. Without this, the short words both versions share ("the", "a",
+ * "to") split it into many small edits. Two edits join when the text between them is on one line
+ * and has at most `JOIN_GAP` characters other than spaces, and one of them is `JOIN_SIZE`
+ * characters or longer. VS Code's diff joins changes the same way; its limits are for a diff of
+ * characters. `edits` come from `diffTokens(before, after)`.
+ */
+export function joinNearbyEdits(
+  before: string,
+  after: string,
+  edits: readonly TokenEdit[],
+): TokenEdit[] {
+  const beforeRange = (edit: TokenEdit) =>
+    edit.before ?? { start: edit.anchor ?? 0, end: edit.anchor ?? 0 };
+  const afterRange = (edit: TokenEdit) =>
+    edit.after ?? { start: edit.anchor ?? 0, end: edit.anchor ?? 0 };
+  const size = (edit: TokenEdit) => {
+    const x = beforeRange(edit);
+    const y = afterRange(edit);
+    return x.end - x.start + y.end - y.start;
+  };
+  const close = (between: string) =>
+    !between.includes('\n') && between.replace(/\s/g, '').length <= JOIN_GAP;
+  const joins = (first: TokenEdit, second: TokenEdit) =>
+    close(before.slice(beforeRange(first).end, beforeRange(second).start)) &&
+    close(after.slice(afterRange(first).end, afterRange(second).start)) &&
+    (size(first) >= JOIN_SIZE || size(second) >= JOIN_SIZE);
+
+  // A joined edit is longer, so it can join an edit before it that it couldn't join before.
+  let current = [...edits];
+  for (;;) {
+    const joined: TokenEdit[] = [];
+    for (const edit of current) {
+      const last = joined.at(-1);
+      if (last && joins(last, edit)) {
+        joined[joined.length - 1] = {
+          kind: 'updated',
+          before: { start: beforeRange(last).start, end: beforeRange(edit).end },
+          after: { start: afterRange(last).start, end: afterRange(edit).end },
+        };
+      } else {
+        joined.push(edit);
+      }
+    }
+    if (joined.length === current.length) return joined;
+    current = joined;
+  }
+}
