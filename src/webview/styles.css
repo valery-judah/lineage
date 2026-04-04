@@ -827,30 +827,50 @@ button.hash:hover {
   overflow: clip;
 }
 
-/* From the end of the line's text to the right edge. */
-.cm-diff-edge {
+/*
+ * The edge fill and the bar have no top, so each stays on the row its place in the text is on,
+ * and is one row high. A wrapped line has more than one row.
+ */
+.cm-diff-edge,
+.cm-diff-bar,
+.cm-diff-bar-before::before,
+.cm-diff-bar-after::after {
   position: absolute;
-  top: 0;
-  bottom: 0;
-  width: 100vw;
+  height: 1lh;
+}
+
+/*
+ * From the end of the line's text to the right edge. The line is as wide as the longest line, and
+ * clips the rest of the fill.
+ */
+.cm-diff-edge {
+  width: 100%;
   pointer-events: none;
 }
 
-/* Where code added or removed on the other side would be, as in PyCharm. */
-.cm-diff-bar {
-  position: absolute;
-  top: 0;
-  bottom: 0;
+/*
+ * Where code added or removed on the other side would be, as in PyCharm. It's drawn before the
+ * next character, or after the last one at the end of a line (decorations.ts, barRanges).
+ */
+.cm-diff-bar,
+.cm-diff-bar-before::before,
+.cm-diff-bar-after::after {
   width: 2px;
   margin-left: -1px;
+  background: var(--diff-bar-color);
+}
+
+.cm-diff-bar-before::before,
+.cm-diff-bar-after::after {
+  content: "";
 }
 
 .cm-diff-bar-added {
-  background: color-mix(in srgb, var(--diff-added-color) 70%, transparent);
+  --diff-bar-color: color-mix(in srgb, var(--diff-added-color) 70%, transparent);
 }
 
 .cm-diff-bar-removed {
-  background: var(--diff-removed-color);
+  --diff-bar-color: var(--diff-removed-color);
 }
 
 .cm-diff-moved {
