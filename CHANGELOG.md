@@ -4,6 +4,10 @@ All notable changes to Lineage are listed here.
 
 ## Unreleased
 
+### Added
+
+- **Discard Changes** (↶) on unstaged files and on the **Unstaged** group in the Changes view. It asks first, then puts tracked files back to their staged versions and moves untracked files to the trash.
+
 ### Changed
 
 - In Markdown, plain text, reStructuredText, AsciiDoc, and LaTeX files, word changes on one line that are only a few short words apart are joined into one, so a rewritten sentence shows as one colored piece. Before, words both versions share, such as "the" and "a", split it into many small pieces, each with a thin bar on the other side.

@@ -122,6 +122,27 @@ export async function unstageFiles(
   }
 }
 
+/**
+ * Discards the unstaged changes of whole files: tracked files go back to their index versions
+ * (deleted ones come back), and untracked ones move to the trash. Paths are relative to `root`.
+ */
+export async function discardFiles(
+  deps: RevisionDeps,
+  root: string,
+  tracked: readonly string[],
+  untracked: readonly string[],
+): Promise<void> {
+  for (const run of inRuns(tracked)) {
+    await deps.git.run(['checkout', '-q', '--', ...run], { cwd: root });
+  }
+  for (const file of untracked) {
+    await vscode.workspace.fs.delete(vscode.Uri.file(path.join(root, file)), {
+      recursive: true,
+      useTrash: true,
+    });
+  }
+}
+
 async function showStaging(
   deps: RevisionDeps,
   kind: StagingKind,
