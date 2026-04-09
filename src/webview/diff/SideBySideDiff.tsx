@@ -5,6 +5,7 @@ import type { DiffViewData } from '../../protocol/messages';
 import { diffSplit } from '../../protocol/pane-sizes';
 import { Sash } from '../shared/Sash';
 import { syncSideways } from '../shared/scroll-sideways';
+import { type PaneSync, syncScrollTops } from '../shared/scroll-together';
 import { vscodeTheme } from '../shared/theme';
 import { ConnectorStrip, forwardWheel, syncByLines } from './connectors';
 import { cursorLine, middleLine, scrollToPlace, type TopPlace, topPlace } from './current-line';
@@ -56,6 +57,7 @@ import {
   type Target,
 } from './navigation';
 import { changeOverview } from './overview';
+import { dragPanes } from './pane-drag';
 import {
   type BlockPlaces,
   noPlaces,
@@ -89,6 +91,13 @@ interface Panes {
   clicked?: Side;
   /** The new side has no lines, such as for a deleted file: the old side scrolls on its own. */
   newSideEmpty: boolean;
+  /** Scrolls the sides together, when they scroll inside their panes (pane 0 is the old side). */
+  sync?: PaneSync;
+}
+
+/** Lines the sides up again after the user dragged one on its own, keeping the new side. */
+function realign(panes: Panes): void {
+  if (panes.sync?.shifts.some((shift) => shift !== 0)) panes.sync.realign(1);
 }
 
 /**
@@ -141,6 +150,7 @@ export const SideBySideDiff = forwardRef<FileDiffHandle, DiffViewProps>(function
       goToChange: (direction) => {
         const current = panes.current;
         if (!current) return false;
+        realign(current);
         const scroller = current.views.after.scrollDOM;
         const moved = goToChange(current.navigation, current.targets, scroller, direction);
         // Where the user is now: the change, not the line clicked before.
@@ -154,7 +164,9 @@ export const SideBySideDiff = forwardRef<FileDiffHandle, DiffViewProps>(function
       },
       scroller: () => (panes.current ? boxScroller(panes.current, boxed) : null),
       centerChange: (index) => {
-        if (boxed && panes.current) centerStop(panes.current.targets, index);
+        if (!boxed || !panes.current) return;
+        realign(panes.current);
+        centerStop(panes.current.targets, index);
       },
     }),
     [boxed],
@@ -282,11 +294,18 @@ export const SideBySideDiff = forwardRef<FileDiffHandle, DiffViewProps>(function
     strip = new ConnectorStrip(stripElement, views, blocks, aligned);
     const drawOnScroll = () => strip?.schedule();
     for (const side of SIDES) views[side].scrollDOM.addEventListener('scroll', drawOnScroll);
-    const stopSync = !scrolls
+    const sync = !scrolls
       ? undefined
       : aligned
-        ? syncScrolling(views.before, views.after)
+        ? syncScrollTops([views.before.scrollDOM, views.after.scrollDOM])
         : syncByLines(views, syncPoints(data.result.alignment, lineCounts));
+    created.sync = sync;
+    const stopDrag = sync
+      ? dragPanes(
+          SIDES.map((side) => views[side].scrollDOM),
+          sync,
+        )
+      : undefined;
     const stopWheel = scrolls
       ? forwardWheel(views.before.scrollDOM, views.after.scrollDOM, { passAtEnds: boxed })
       : undefined;
@@ -309,7 +328,8 @@ export const SideBySideDiff = forwardRef<FileDiffHandle, DiffViewProps>(function
     return () => {
       cancelAnimationFrame(frame);
       lastScroll.current = { path: data.path, top: topPlace(views.after) };
-      stopSync?.();
+      sync?.stop();
+      stopDrag?.();
       stopSideways();
       for (const side of SIDES) {
         views[side].scrollDOM.removeEventListener('scroll', drawOnScroll);
@@ -426,6 +446,7 @@ function boxScroller(panes: Panes, boxed: boolean): HTMLElement | null {
  */
 function showLine(panes: Panes, side: Side, line: number, box: HTMLElement | null): void {
   const { views } = panes;
+  realign(panes);
   // Without padding, only the new side scrolls: go to the new side's line next to this one.
   const scrollSide = side === 'after' || panes.aligned ? side : 'after';
   const scrollLine = scrollSide === side ? line : panes.newSideLine(line);
@@ -654,27 +675,3 @@ const overviewGutter = gutter({
   class: 'cm-diff-overview-gutter',
   initialSpacer: () => new BlankMarker(),
 });
-
-/** Keeps the vertical scroll position of the two panes equal. Returns a function that stops it. */
-function syncScrolling(a: EditorView, b: EditorView): () => void {
-  let leader: HTMLElement | null = null;
-  let frame = 0;
-  const follow = (from: HTMLElement, to: HTMLElement) => () => {
-    if (leader && leader !== from) return;
-    leader = from;
-    if (to.scrollTop !== from.scrollTop) to.scrollTop = from.scrollTop;
-    cancelAnimationFrame(frame);
-    frame = requestAnimationFrame(() => {
-      leader = null;
-    });
-  };
-  const onA = follow(a.scrollDOM, b.scrollDOM);
-  const onB = follow(b.scrollDOM, a.scrollDOM);
-  a.scrollDOM.addEventListener('scroll', onA);
-  b.scrollDOM.addEventListener('scroll', onB);
-  return () => {
-    cancelAnimationFrame(frame);
-    a.scrollDOM.removeEventListener('scroll', onA);
-    b.scrollDOM.removeEventListener('scroll', onB);
-  };
-}

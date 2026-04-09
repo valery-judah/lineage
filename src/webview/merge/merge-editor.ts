@@ -37,6 +37,7 @@ import { lineNumberGutter } from '../diff/gutters';
 import { mapLine } from '../diff/lines';
 import { applySyntax, highlight, syntaxExtension } from '../diff/syntax';
 import { syncSideways } from '../shared/scroll-sideways';
+import { syncScrollTops } from '../shared/scroll-together';
 import { vscodeTheme } from '../shared/theme';
 import { blockPoints, insertionAt, lineRangeOf } from './merge-layout';
 import {
@@ -485,36 +486,6 @@ export interface MergeEditorOptions {
   onProgress(progress: MergeProgress): void;
 }
 
-/**
- * Scrolls aligned panes up and down together, by the same amount (`syncSideways` does it
- * sideways). Returns a function that stops it.
- */
-function syncScrolling(scrollers: HTMLElement[]): () => void {
-  let leader: HTMLElement | null = null;
-  let frame = 0;
-  const listeners = scrollers.map((from) => {
-    const listener = () => {
-      if (leader && leader !== from) return;
-      leader = from;
-      for (const to of scrollers)
-        if (to !== from && to.scrollTop !== from.scrollTop) to.scrollTop = from.scrollTop;
-      cancelAnimationFrame(frame);
-      frame = requestAnimationFrame(() => {
-        leader = null;
-      });
-    };
-    from.addEventListener('scroll', listener);
-    return listener;
-  });
-  return () => {
-    cancelAnimationFrame(frame);
-    scrollers.forEach((scroller, index) => {
-      const listener = listeners[index];
-      if (listener) scroller.removeEventListener('scroll', listener);
-    });
-  };
-}
-
 export class MergeEditor {
   readonly views: Record<Pane, EditorView>;
   private readonly data: MergeViewData;
@@ -647,7 +618,7 @@ export class MergeEditor {
   private startVertical(): void {
     const views = PANES.map((pane) => this.views[pane]);
     if (this.aligned) {
-      this.stopVertical = syncScrolling(views.map((view) => view.scrollDOM));
+      this.stopVertical = syncScrollTops(views.map((view) => view.scrollDOM)).stop;
       return;
     }
     // Panes 0 and 2 (yours and theirs) are matched through the result (1).
@@ -663,7 +634,7 @@ export class MergeEditor {
         const side = sideOf(pane);
         return side ? mapLine(this.points(side), 'after', line) : line;
       },
-    );
+    ).stop;
   }
 
   /** Where side pane `side` lines up with the result ([side, result] pairs, for `mapLine`). */
