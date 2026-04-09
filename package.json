@@ -402,6 +402,71 @@
         "icon": "$(discard)"
       },
       {
+        "command": "lineage.changes.commit",
+        "title": "Commit Only These Files",
+        "category": "Lineage"
+      },
+      {
+        "command": "lineage.changes.commitSelected",
+        "title": "Commit Selected Files",
+        "category": "Lineage"
+      },
+      {
+        "command": "lineage.changes.commitAndPush",
+        "title": "Commit & Push",
+        "category": "Lineage"
+      },
+      {
+        "command": "lineage.changes.commitAndSync",
+        "title": "Commit & Sync",
+        "category": "Lineage"
+      },
+      {
+        "command": "lineage.changes.amend",
+        "title": "Amend Last Commit",
+        "category": "Lineage"
+      },
+      {
+        "command": "lineage.changes.cancelAmend",
+        "title": "Cancel Amend",
+        "category": "Lineage"
+      },
+      {
+        "command": "lineage.changes.amendFiles",
+        "title": "Amend with Only These Files",
+        "category": "Lineage"
+      },
+      {
+        "command": "lineage.changes.amendSelected",
+        "title": "Amend with Selected Files",
+        "category": "Lineage"
+      },
+      {
+        "command": "lineage.changes.amendAll",
+        "title": "Amend with All Changes",
+        "category": "Lineage"
+      },
+      {
+        "command": "lineage.changes.amendMessage",
+        "title": "Amend Message Only",
+        "category": "Lineage"
+      },
+      {
+        "command": "lineage.commitStaged",
+        "title": "Commit Staged Changes",
+        "category": "Lineage"
+      },
+      {
+        "command": "lineage.commitAll",
+        "title": "Commit All Changes",
+        "category": "Lineage"
+      },
+      {
+        "command": "lineage.undoCommit",
+        "title": "Undo Last Commit",
+        "category": "Lineage"
+      },
+      {
         "command": "lineage.fileHistory.refresh",
         "title": "Refresh",
         "category": "Lineage",
@@ -920,6 +985,58 @@
           "when": "false"
         },
         {
+          "command": "lineage.changes.commit",
+          "when": "false"
+        },
+        {
+          "command": "lineage.changes.commitSelected",
+          "when": "false"
+        },
+        {
+          "command": "lineage.changes.commitAndPush",
+          "when": "false"
+        },
+        {
+          "command": "lineage.changes.commitAndSync",
+          "when": "false"
+        },
+        {
+          "command": "lineage.changes.amend",
+          "when": "false"
+        },
+        {
+          "command": "lineage.changes.cancelAmend",
+          "when": "false"
+        },
+        {
+          "command": "lineage.changes.amendFiles",
+          "when": "false"
+        },
+        {
+          "command": "lineage.changes.amendSelected",
+          "when": "false"
+        },
+        {
+          "command": "lineage.changes.amendAll",
+          "when": "false"
+        },
+        {
+          "command": "lineage.changes.amendMessage",
+          "when": "false"
+        },
+        {
+          "command": "lineage.commitStaged",
+          "when": "config.lineage.staging.enabled && gitOpenRepositoryCount != 0"
+        },
+        {
+          "command": "lineage.commitAll",
+          "when": "config.lineage.staging.enabled && gitOpenRepositoryCount != 0"
+        },
+        {
+          "command": "lineage.undoCommit",
+          "when": "config.lineage.staging.enabled && gitOpenRepositoryCount != 0"
+        },
+        {
           "command": "lineage.fileHistory.openChanges",
           "when": "false"
         },
@@ -1192,6 +1309,21 @@
           "group": "navigation"
         },
         {
+          "command": "lineage.commitStaged",
+          "when": "view == lineage.changes",
+          "group": "1_commit@1"
+        },
+        {
+          "command": "lineage.commitAll",
+          "when": "view == lineage.changes",
+          "group": "1_commit@2"
+        },
+        {
+          "command": "lineage.undoCommit",
+          "when": "view == lineage.changes",
+          "group": "2_undo@1"
+        },
+        {
           "command": "lineage.compareRefs",
           "when": "view == lineage.commits",
           "group": "navigation@2"
@@ -1283,46 +1415,6 @@
         }
       ],
       "view/item/context": [
-        {
-          "command": "lineage.changes.discard",
-          "when": "view == lineage.changes && viewItem =~ /^unstaged(File|Group)$/",
-          "group": "inline@1"
-        },
-        {
-          "command": "lineage.changes.stage",
-          "when": "view == lineage.changes && viewItem =~ /^unstaged(File|Group)$/",
-          "group": "inline@2"
-        },
-        {
-          "command": "lineage.changes.unstage",
-          "when": "view == lineage.changes && viewItem =~ /^staged(File|Group)$/",
-          "group": "inline"
-        },
-        {
-          "command": "lineage.changes.open",
-          "when": "view == lineage.changes && viewItem =~ /^(un)?stagedFile$/",
-          "group": "1_open@1"
-        },
-        {
-          "command": "lineage.changes.openFile",
-          "when": "view == lineage.changes && viewItem =~ /^(un)?stagedFile$/",
-          "group": "1_open@2"
-        },
-        {
-          "command": "lineage.changes.stage",
-          "when": "view == lineage.changes && viewItem =~ /^unstaged(File|Group)$/",
-          "group": "2_stage@1"
-        },
-        {
-          "command": "lineage.changes.unstage",
-          "when": "view == lineage.changes && viewItem =~ /^staged(File|Group)$/",
-          "group": "2_stage@1"
-        },
-        {
-          "command": "lineage.changes.discard",
-          "when": "view == lineage.changes && viewItem =~ /^unstaged(File|Group)$/",
-          "group": "2_stage@2"
-        },
         {
           "command": "lineage.fileHistory.openFile",
           "when": "view == lineage.fileHistory && viewItem == fileRevision",
@@ -1666,6 +1758,96 @@
         }
       ],
       "webview/context": [
+        {
+          "command": "lineage.changes.open",
+          "when": "webviewId == 'lineage.changes' && webviewSection =~ /^(un)?stagedFile$/",
+          "group": "1_open@1"
+        },
+        {
+          "command": "lineage.changes.openFile",
+          "when": "webviewId == 'lineage.changes' && webviewSection =~ /^(un)?stagedFile$/",
+          "group": "1_open@2"
+        },
+        {
+          "command": "lineage.changes.stage",
+          "when": "webviewId == 'lineage.changes' && webviewSection =~ /^unstaged(File|Group)$/",
+          "group": "2_stage@1"
+        },
+        {
+          "command": "lineage.changes.unstage",
+          "when": "webviewId == 'lineage.changes' && webviewSection =~ /^staged(File|Group)$/",
+          "group": "2_stage@1"
+        },
+        {
+          "command": "lineage.changes.discard",
+          "when": "webviewId == 'lineage.changes' && webviewSection =~ /^unstaged(File|Group)$/",
+          "group": "2_stage@2"
+        },
+        {
+          "command": "lineage.changes.commit",
+          "when": "webviewId == 'lineage.changes' && webviewSection =~ /^(un)?staged(File|Group)$/ && !lineageAmend",
+          "group": "3_commit@1"
+        },
+        {
+          "command": "lineage.changes.amendFiles",
+          "when": "webviewId == 'lineage.changes' && webviewSection =~ /^(un)?staged(File|Group)$/ && lineageAmend",
+          "group": "3_commit@1"
+        },
+        {
+          "command": "lineage.commitStaged",
+          "when": "webviewId == 'lineage.changes' && webviewSection == 'commitMenu' && lineageStaged && !lineageAmend",
+          "group": "1_commit@1"
+        },
+        {
+          "command": "lineage.changes.commitSelected",
+          "when": "webviewId == 'lineage.changes' && webviewSection == 'commitMenu' && lineageSelected && !lineageAmend",
+          "group": "1_commit@2"
+        },
+        {
+          "command": "lineage.commitAll",
+          "when": "webviewId == 'lineage.changes' && webviewSection == 'commitMenu' && lineageAll && !lineageAmend",
+          "group": "1_commit@3"
+        },
+        {
+          "command": "lineage.changes.amendMessage",
+          "when": "webviewId == 'lineage.changes' && webviewSection == 'commitMenu' && lineageAmend",
+          "group": "1_commit@1"
+        },
+        {
+          "command": "lineage.changes.amendSelected",
+          "when": "webviewId == 'lineage.changes' && webviewSection == 'commitMenu' && lineageSelected && lineageAmend",
+          "group": "1_commit@2"
+        },
+        {
+          "command": "lineage.changes.amendAll",
+          "when": "webviewId == 'lineage.changes' && webviewSection == 'commitMenu' && lineageAll && lineageAmend",
+          "group": "1_commit@3"
+        },
+        {
+          "command": "lineage.changes.amend",
+          "when": "webviewId == 'lineage.changes' && webviewSection == 'commitMenu' && lineageLastCommit && !lineageAmend",
+          "group": "2_amend@1"
+        },
+        {
+          "command": "lineage.changes.cancelAmend",
+          "when": "webviewId == 'lineage.changes' && webviewSection == 'commitMenu' && lineageAmend",
+          "group": "2_amend@1"
+        },
+        {
+          "command": "lineage.changes.commitAndPush",
+          "when": "webviewId == 'lineage.changes' && webviewSection == 'commitMenu' && lineageAll && lineageRemote && !lineageAmend",
+          "group": "3_push@1"
+        },
+        {
+          "command": "lineage.changes.commitAndSync",
+          "when": "webviewId == 'lineage.changes' && webviewSection == 'commitMenu' && lineageAll && lineageRemote && !lineageAmend",
+          "group": "3_push@2"
+        },
+        {
+          "command": "lineage.undoCommit",
+          "when": "webviewId == 'lineage.changes' && webviewSection == 'commitMenu' && lineageLastCommit && !lineageAmend",
+          "group": "4_undo@1"
+        },
         {
           "command": "lineage.showCommitDetails",
           "when": "config.lineage.graph.enabled && webviewId == 'lineage.graph' && webviewSection == 'commit'",
@@ -2027,7 +2209,12 @@
         "lineage.staging.enabled": {
           "type": "boolean",
           "default": true,
-          "markdownDescription": "Show **Open Unstaged Changes** and **Open Staged Changes** (diffs that stage, unstage, and discard lines) in the editor’s “…” menu, the Source Control view, and the Command Palette."
+          "markdownDescription": "Show **Open Unstaged Changes** and **Open Staged Changes** (diffs that stage, unstage, and discard lines) in the editor’s “…” menu, the Source Control view, and the Command Palette. Also the **Changes** view and the commit commands."
+        },
+        "lineage.commitBox.enabled": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "Show the message box and the commit button at the top of the **Changes** view in the Lineage sidebar. Without them, the view only lists the files, and the commit commands ask for a message."
         },
         "lineage.diff.layout": {
           "type": "string",
@@ -2252,8 +2439,10 @@
     "views": {
       "lineage": [
         {
+          "type": "webview",
           "id": "lineage.changes",
           "name": "Changes",
+          "initialSize": 2,
           "when": "config.lineage.views.changes.enabled && config.lineage.staging.enabled"
         },
         {
@@ -2313,11 +2502,6 @@
       ]
     },
     "viewsWelcome": [
-      {
-        "view": "lineage.changes",
-        "contents": "Open a folder with a Git repository first.\n[Open Folder](command:vscode.openFolder)",
-        "when": "workbenchState == empty || gitOpenRepositoryCount == 0"
-      },
       {
         "view": "lineage.commits",
         "contents": "Open a folder with a Git repository first.\n[Open Folder](command:vscode.openFolder)",

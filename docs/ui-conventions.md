@@ -43,7 +43,7 @@ Each row is one kind of thing; each column is a surface. Webview pages can style
 ## Webview pages
 
 - Spacing, type, corners, and heights come from the variables at the top of `src/webview/styles.css`: `--space-1` to `--space-7`, `--text-xs` to `--text-xl`, `--radius-*`, and `--height-*`. Colors come from the theme's `--vscode-*` variables.
-- The shared parts are in `src/webview/shared/`: `RefPill` and `VersionLabel` (`names.tsx`) for branches, tags, and versions; `Hash`, `Person`, and `When` for a commit's hash, author, and date; `PathLabel`, `StatusLetter`, and `LineCounts` (`files.tsx`) for file rows; `Notice` for info, warnings, and errors; and `Button` and `LinkButton` (`buttons.tsx`).
+- The shared parts are in `src/webview/shared/`: `RefPill` and `VersionLabel` (`names.tsx`) for branches, tags, and versions; `Hash`, `Person`, and `When` for a commit's hash, author, and date; `PathLabel`, `StatusLetter`, and `LineCounts` (`files.tsx`) for file rows; `FileIconMark` for a file's icon from VS Code's file icon theme; `Notice` for info, warnings, and errors; and `Button`, `LinkButton`, and `SplitButton`, a main button with a **⌄** menu (`buttons.tsx`). `native-menu.ts` opens VS Code's own menus from a page.
 - Branch and tag names inside sentences and headings are pills, such as the conflicts page's "Rebasing [feature/priority] onto [main]".
 - Pages get versions as data: `Version` in `src/protocol/messages.ts`. `versionName`, `versionLabel`, `changesTitle`, and `operationParts` in `src/protocol/text.ts` name them.
 - An error on a page is an error `Notice` that says what failed, gives Git's first error line, and has **Show Output**.
@@ -60,9 +60,10 @@ Each kind of row puts the same facts in the same order. Counts go in the descrip
 | Worktree | Folder name, ✓ when open in this window | branch (or "detached at 142711e") · 3 changed · ↑2 ↓1 · rebasing · locked · this window |
 | Stash    | Message                                 | branch · date                                                                           |
 | File     | File name, with its status letter       | folder · +12 −3 (or "binary") · staged, partly staged, or conflict                      |
-| Group    | Staged, Unstaged, Incoming              | 2 files, 3 commits                                                                      |
+| Group    | Incoming                                | 3 commits                                                                               |
 
-- `fileRow` in `src/extension/views/items.ts` builds every file row.
+- The Changes view is a webview that looks like VS Code's Source Control view, with its names for the groups, **Staged Changes** and **Changes**, and their counts in badges.
+- `fileRow` in `src/extension/views/items.ts` builds every file row of the tree views.
 - `rowTooltip` in `src/extension/views/tooltip.ts` builds every tooltip, in one order: what the row is, the commit as hash, author, age, and date, the commit's message, facts as sentences, then **Open Changes** and **Copy Hash** for a row with a commit.
 - `pickRef` in `src/extension/revisions/pick.ts` lists branches and tags: icon and name, facts in the description, the subject in the detail. The current branch has a check mark and says "current"; HEAD's description never calls a detached HEAD the current branch.
 - With no folder or no Git repository open, the repository views show the `viewsWelcome` text from `package.json`, with **Open Folder**.

@@ -2443,3 +2443,273 @@ button.hash:hover {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+/*
+ * A main button with a ⌄ button that opens a menu. Sizes and the line between the two are those of
+ * VS Code's Commit button.
+ */
+.split-button {
+  display: flex;
+  min-width: 0;
+}
+
+.split-button-main,
+.split-button-menu {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 26px;
+  border-radius: var(--radius-box);
+  font-size: var(--text-s);
+  line-height: 16px;
+}
+
+.split-button-main {
+  flex: 1;
+  gap: var(--space-2);
+  min-width: 0;
+  padding: 0 var(--space-4);
+  border-right: none;
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+.split-button-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.split-button-menu {
+  position: relative;
+  flex: none;
+  padding: 0 var(--space-2) 0 5px;
+  border-left: none;
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+}
+
+.split-button-menu::before {
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  left: 0;
+  width: 1px;
+  background: var(--vscode-button-separator, rgba(255, 255, 255, 0.4));
+  content: "";
+}
+
+.split-button .codicon {
+  flex: none;
+}
+
+/* A file's icon from VS Code's file icon theme, in the place and size VS Code's lists give it. */
+.file-icon {
+  display: inline-block;
+  flex: none;
+  width: 16px;
+  height: var(--height-row);
+  font-size: 150%;
+  line-height: var(--height-row);
+  -webkit-font-smoothing: antialiased;
+}
+
+/*
+ * The sidebar's Changes view, in the sizes and colors of VS Code's Source Control view. The
+ * sidebar's own color shows behind it, also after the view is moved somewhere else.
+ */
+body[data-view="changesList"] {
+  background: transparent;
+  user-select: none;
+}
+
+.changes-view {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  overflow-y: auto;
+}
+
+.changes-welcome {
+  display: flex;
+  flex-direction: column;
+  max-width: 300px;
+  padding: 0 20px;
+}
+
+.commit-box {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 7px;
+  padding: 5px var(--space-5) var(--space-3) 11px;
+}
+
+/* One line high, and as high as the message up to 10 lines, as VS Code's. */
+.commit-message {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 26px;
+  max-height: 188px;
+  padding: 3px var(--space-3);
+  border: 1px solid var(--vscode-input-border, transparent);
+  border-radius: var(--radius-box);
+  background: var(--vscode-input-background);
+  color: var(--vscode-input-foreground);
+  font: inherit;
+  line-height: 18px;
+  field-sizing: content;
+  resize: none;
+}
+
+.commit-message::placeholder {
+  overflow: hidden;
+  color: var(--vscode-input-placeholderForeground);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.commit-message:focus {
+  outline: 1px solid var(--vscode-focusBorder);
+  outline-offset: -1px;
+}
+
+/* The commit that Amend changes, and × to make a new commit after all. */
+.commit-amending {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  margin: -3px 0;
+  color: var(--vscode-descriptionForeground);
+  font-size: var(--text-s);
+}
+
+.commit-amending-what {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.changes-list {
+  flex: 1 1 0;
+  min-height: 66px;
+  overflow: hidden auto;
+  outline: none;
+}
+
+.changes-rows {
+  position: relative;
+}
+
+.list-row {
+  position: absolute;
+  right: 0;
+  left: 0;
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  height: var(--height-row);
+  padding-right: var(--space-5);
+  line-height: var(--height-row);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.list-group {
+  gap: var(--space-1);
+  padding-left: var(--space-1);
+}
+
+.list-file {
+  gap: var(--space-3);
+  padding-left: 20px;
+}
+
+/* High contrast themes mark these rows with an outline instead of a background. */
+.list-row:hover {
+  outline: 1px dashed var(--vscode-contrastActiveBorder, transparent);
+  outline-offset: -1px;
+  background: var(--vscode-list-hoverBackground);
+  color: var(--vscode-list-hoverForeground, inherit);
+}
+
+.list-row.selected {
+  outline: 1px dotted var(--vscode-contrastActiveBorder, transparent);
+  outline-offset: -1px;
+  background: var(--vscode-list-inactiveSelectionBackground);
+  color: var(--vscode-list-inactiveSelectionForeground, inherit);
+}
+
+/* While the list has the focus: the selected rows, and the row the keyboard is on. */
+.changes-list:focus .list-row.selected {
+  background: var(--vscode-list-activeSelectionBackground);
+  color: var(--vscode-list-activeSelectionForeground, inherit);
+}
+
+.changes-list:focus .list-row.selected :is(.list-file-name, .path-detail, .status-letter) {
+  color: inherit;
+}
+
+.changes-list:focus .list-row.active {
+  outline: 1px solid var(--vscode-list-focusOutline, var(--vscode-focusBorder));
+  outline-offset: -1px;
+}
+
+.list-group-name,
+.list-file-name {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.list-file .path-detail {
+  font-size: 0.9em;
+  opacity: 0.95;
+}
+
+.status-D .path-name {
+  text-decoration: line-through;
+}
+
+.list-file .status-letter {
+  width: 16px;
+  font-family: inherit;
+  font-size: 90%;
+  text-align: center;
+  opacity: 0.75;
+}
+
+.list-row-buttons {
+  display: none;
+  flex: none;
+}
+
+.list-row:hover .list-row-buttons,
+.list-row:focus-within .list-row-buttons,
+.changes-list:focus .list-row.active .list-row-buttons {
+  display: flex;
+}
+
+.changes-list:focus .list-row.selected .list-row-buttons > button {
+  color: inherit;
+}
+
+.count-badge {
+  flex: none;
+  box-sizing: border-box;
+  min-width: 18px;
+  height: 18px;
+  margin-left: var(--space-2);
+  padding: 3px 5px;
+  border: 1px solid var(--vscode-contrastBorder, transparent);
+  border-radius: 11px;
+  background: var(--vscode-badge-background);
+  color: var(--vscode-badge-foreground);
+  font-size: var(--text-xs);
+  line-height: 10px;
+  text-align: center;
+}

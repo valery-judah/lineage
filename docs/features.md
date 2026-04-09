@@ -157,13 +157,14 @@ In Python, indentation is part of the code: changing it can move a line into or 
 
 ## 12. Staging and committing
 
-| Feature                  | What it does                                                                | Seen in                               | P   |
-| ------------------------ | --------------------------------------------------------------------------- | ------------------------------------- | --- |
-| Stage lines and hunks    | Click lines or hunks in the diff to stage, unstage, or discard them.        | Sublime Merge, Fork, Tower, JetBrains | P0  |
-| Edit hunk before staging | Change the text that goes into the index without changing the file on disk. | Sublime Merge                         | P2  |
-| Changelists              | Group uncommitted changes into named sets and commit each set separately.   | JetBrains                             | P2  |
-| Shelve                   | Set aside single files or hunks, with finer control than `git stash`.       | JetBrains                             | P2  |
-| Absorb fixes             | Fold staged fixes into the earlier commits they belong to.                  | git-absorb (free)                     | P2  |
+| Feature                  | What it does                                                                                                  | Seen in                               | P   |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------- | ------------------------------------- | --- |
+| Stage lines and hunks    | Click lines or hunks in the diff to stage, unstage, or discard them.                                          | Sublime Merge, Fork, Tower, JetBrains | P0  |
+| Edit hunk before staging | Change the text that goes into the index without changing the file on disk.                                   | Sublime Merge                         | P2  |
+| Commit                   | Commit the staged files, all changes, or only picked files; amend the last commit. Done (work queue item 22). | VS Code, JetBrains                    | P1  |
+| Changelists              | Group uncommitted changes into named sets and commit each set separately.                                     | JetBrains                             | P2  |
+| Shelve                   | Set aside single files or hunks, with finer control than `git stash`.                                         | JetBrains                             | P2  |
+| Absorb fixes             | Fold staged fixes into the earlier commits they belong to.                                                    | git-absorb (free)                     | P2  |
 
 ## 13. Merge conflicts
 
@@ -178,10 +179,10 @@ VS Code has a built-in 3-way merge editor. We replace it only if our diff viewer
 
 ## 14. Undo and recovery
 
-| Feature          | What it does                                                                              | Seen in                  | P   |
-| ---------------- | ----------------------------------------------------------------------------------------- | ------------------------ | --- |
-| Undo Git actions | Undo the last commit, branch delete, merge, rebase, reset, or checkout, using the reflog. | Tower, GitKraken Desktop | P1  |
-| Safe discard     | Discarded changes are kept in a hidden stash for a while so they can be restored.         | —                        | P2  |
+| Feature          | What it does                                                                                                                            | Seen in                  | P   |
+| ---------------- | --------------------------------------------------------------------------------------------------------------------------------------- | ------------------------ | --- |
+| Undo Git actions | Undo the last commit, branch delete, merge, rebase, reset, or checkout, using the reflog. The last commit is done (work queue item 22). | Tower, GitKraken Desktop | P1  |
+| Safe discard     | Discarded changes are kept in a hidden stash for a while so they can be restored.                                                       | —                        | P2  |
 
 ## 15. Branch workflows and search
 
@@ -354,6 +355,14 @@ Items found while comparing with PyCharm (see [pycharm-review.md](pycharm-review
 - **Settings:** `lineage.diff.wordWrap`: `off`, `on`, or `inherit` (the default), which follows VS Code's `diffEditor.wordWrap` and `editor.wordWrap`, including their settings for one language.
 - **Done when:** with word wrap on, long lines wrap in both layouts with their next rows indented; the two sides of a side by side diff stay level while scrolling, after switching word wrap, and after the width changes; switching word wrap keeps the line at the top of the view.
 - **Notes:** for `inherit`, the extension sends whether VS Code's diff editor wraps by default, and the languages whose own settings differ, found with `inspect(...).languageIds` (it includes the defaults that extensions contribute, such as Markdown's). Each diff looks up its file's language ID; Alt+Z sets `on` or `off` from what the diff on screen does. CodeMirror's `EditorView.lineWrapping`, in a compartment so it switches without making new editors. The indentation of each line in view is a line decoration whose padding moves every row right and whose negative text indent moves the first row back, capped at half the pane's width; the indentation itself can't wrap, so a long word after it doesn't leave a blank first row. The sides of an unpadded diff already matched through measured line heights, but the lines that come into view after a jump have estimated heights, so the old side is matched again once they're drawn, and again when the content changes size without scrolling. Not built yet: **Align changes** while lines wrap. Its blank lines are counted in lines and the sides scroll by the same pixel offset, so one wrapped line puts every line below it out of step; while lines wrap, side by side diffs aren't padded. Padding would need heights measured from both sides after each layout (as VS Code's diff editor and CodeMirror's merge view do). The merge tool doesn't wrap.
+
+### 22. Committing (P1, section 12) — done
+
+- **What:** commit from the Lineage sidebar as from VS Code's Source Control view: the staged files, or all changes when nothing is staged. Also only the files picked in the Changes view, staged or not, which VS Code can't do. Amend the last commit, and undo it.
+- **Where:** the Changes view, arranged as VS Code's Source Control view: the message box, the commit button with its **⌄** menu, and the right-click menu of the files. Also the Command Palette.
+- **Settings:** `lineage.commitBox.enabled` (on), and VS Code's `git.smartCommitChanges`, `git.promptToSaveFilesBeforeCommit`, `git.alwaysSignOff`, and `git.enableCommitSigning`.
+- **Done when:** committing one file of the `history` repo leaves the other staged files staged, and picking the partly staged `src/textkit/__init__.py` under Staged Changes commits only its staged lines.
+- **Notes:** `git commit --only` takes whole files from disk, so Lineage puts a commit of picked files together in a temporary index. A hook that refuses the commit leaves the real index as it was. A tree view can't have a message box in it, so the Changes view is a webview; it draws only the rows in view, and reads the icons of VS Code's file icon theme itself. Commit & Push and Commit & Sync run VS Code's `git.push` and `git.sync` after the commit. Left out: empty commits, and skipping hooks.
 
 ## Out of scope
 

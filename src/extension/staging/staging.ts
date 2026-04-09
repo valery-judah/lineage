@@ -6,6 +6,7 @@ import * as vscode from 'vscode';
 import type { DiffInput, LineSelection, StagingAction, StagingKind } from '../../protocol/messages';
 import { indexEntry, readIndexFile, writeIndexFile } from '../git/index-file';
 import { fileAtRevision } from '../git/log';
+import { pathRuns } from '../git/runner';
 import type { Repository } from '../git/vscode-git';
 import { languageIdForPath } from '../languages';
 import type { RevisionDeps } from '../revisions/context';
@@ -83,17 +84,6 @@ export function showStagedChanges(deps: RevisionDeps, arg?: unknown): Promise<vo
   return showStaging(deps, 'staged', arg);
 }
 
-/** Git runs this many paths at a time, to keep command lines short. */
-const PATHS_PER_RUN = 100;
-
-function inRuns(paths: readonly string[]): string[][] {
-  const runs: string[][] = [];
-  for (let at = 0; at < paths.length; at += PATHS_PER_RUN) {
-    runs.push(paths.slice(at, at + PATHS_PER_RUN));
-  }
-  return runs;
-}
-
 /**
  * Stages whole files as they are on disk, as Source Control's Stage does: also deleted files and
  * new ones. Paths are relative to `root`.
@@ -103,7 +93,7 @@ export async function stageFiles(
   root: string,
   paths: readonly string[],
 ): Promise<void> {
-  for (const run of inRuns(paths)) await deps.git.run(['add', '-A', '--', ...run], { cwd: root });
+  for (const run of pathRuns(paths)) await deps.git.run(['add', '-A', '--', ...run], { cwd: root });
 }
 
 /** Unstages whole files: their staged versions go back to HEAD's. Paths are relative to `root`. */
@@ -112,7 +102,7 @@ export async function unstageFiles(
   root: string,
   paths: readonly string[],
 ): Promise<void> {
-  for (const run of inRuns(paths)) {
+  for (const run of pathRuns(paths)) {
     await deps.git.run(['reset', '-q', '--', ...run], { cwd: root }).catch(() =>
       // Without any commit yet, there's no HEAD to reset to: take the files out of the index.
       deps.git.run(['rm', '--cached', '-r', '-q', '--ignore-unmatch', '--', ...run], {
@@ -132,7 +122,7 @@ export async function discardFiles(
   tracked: readonly string[],
   untracked: readonly string[],
 ): Promise<void> {
-  for (const run of inRuns(tracked)) {
+  for (const run of pathRuns(tracked)) {
     await deps.git.run(['checkout', '-q', '--', ...run], { cwd: root });
   }
   for (const file of untracked) {

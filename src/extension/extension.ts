@@ -10,7 +10,7 @@ import { COPY_SHA_COMMAND, OPEN_CHANGES_COMMAND, type OpenChangesArgs } from './
 import { affectsDates } from './blame/settings';
 import { EngineClient } from './engine-client';
 import { chooseFeatures, showEditorSettings } from './features';
-import { GitError, GitRunner, gitErrorText } from './git/runner';
+import { GitRunner } from './git/runner';
 import {
   formatGitVersion,
   isSupportedGitVersion,
@@ -21,7 +21,7 @@ import { getGitApi } from './git/vscode-git';
 import * as graphCommands from './graph/graph-commands';
 import { GRAPH_VIEW_ID, GraphView } from './graph/graph-view';
 import { watchLanguages } from './languages';
-import { createLog, showError } from './log';
+import { createLog, showFailure } from './log';
 import { watchConflictedFiles } from './merge/conflict-context';
 import { openMergeTool, showConflicts } from './merge/merge-tool';
 import {
@@ -53,7 +53,7 @@ import {
 import { REVISION_SCHEME, RevisionDocumentProvider } from './revisions/revision-documents';
 import { showStagedChanges, showUnstagedChanges } from './staging/staging';
 import { type BranchesNode, BranchesView } from './views/branches-view';
-import { type ChangesNode, ChangesView, OPEN_CHANGED_FILE_COMMAND } from './views/changes-view';
+import { CHANGES_VIEW_ID, ChangesView, type CommitMenuRef } from './views/changes-view';
 import { CommitsView } from './views/commits-view';
 import { FILE_HISTORY_CHART_VIEW_ID, FileHistoryChartView } from './views/file-history-chart';
 import { type FileHistoryNode, FileHistoryView } from './views/file-history-view';
@@ -103,7 +103,10 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   const worktreesView = new WorktreesView(revisions, openWindows);
   const worktreeCommand = (id: string, run: (node: WorktreesNode) => Promise<void>) =>
     registerCommand(`lineage.worktrees.${id}`, (node) => run(node as WorktreesNode));
-  const changesView = new ChangesView(revisions);
+  const changesView = new ChangesView(revisions, context.workspaceState);
+  // The menus of the Changes view pass what its page says: the files, and what the button commits.
+  const changesCommand = (id: string, run: (ref: CommitMenuRef | undefined) => Promise<void>) =>
+    registerCommand(`lineage.changes.${id}`, (ref) => run(ref as CommitMenuRef | undefined));
   const links = { git, gitApi, blame };
   const fileHistoryView = new FileHistoryView(revisions);
   const lineHistoryView = new LineHistoryView(revisions);
@@ -196,6 +199,10 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     openWindows,
     worktreesView,
     changesView,
+    vscode.window.registerWebviewViewProvider(CHANGES_VIEW_ID, changesView, {
+      // Coming back to the sidebar shows the message box at once, as VS Code's own does.
+      webviewOptions: { retainContextWhenHidden: true },
+    }),
     fileHistoryView,
     lineHistoryView,
     functionHistoryView,
@@ -263,13 +270,25 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     worktreeCommand('openFileChange', (node) => worktreesView.openFileChange(node)),
     worktreeCommand('openFile', (node) => worktreesView.openFile(node)),
     registerCommand('lineage.changes.refresh', () => changesView.refresh()),
-    registerCommand(OPEN_CHANGED_FILE_COMMAND, (node) => changesView.open(node as ChangesNode)),
-    registerCommand('lineage.changes.openFile', (node) =>
-      changesView.openFile(node as ChangesNode),
-    ),
-    registerCommand('lineage.changes.stage', (node) => changesView.stage(node as ChangesNode)),
-    registerCommand('lineage.changes.unstage', (node) => changesView.unstage(node as ChangesNode)),
-    registerCommand('lineage.changes.discard', (node) => changesView.discard(node as ChangesNode)),
+    changesCommand('open', (ref) => changesView.act('open', ref)),
+    changesCommand('openFile', (ref) => changesView.act('openFile', ref)),
+    changesCommand('stage', (ref) => changesView.act('stage', ref)),
+    changesCommand('unstage', (ref) => changesView.act('unstage', ref)),
+    changesCommand('discard', (ref) => changesView.act('discard', ref)),
+    registerCommand('lineage.commitStaged', () => changesView.commit('staged')),
+    registerCommand('lineage.commitAll', () => changesView.commit('all')),
+    registerCommand('lineage.undoCommit', () => changesView.undoCommit()),
+    changesCommand('commit', (ref) => changesView.commitFiles(ref)),
+    changesCommand('commitSelected', (ref) => changesView.commitFiles(ref)),
+    changesCommand('commitAndPush', (ref) => changesView.commitAnd('git.push', ref)),
+    changesCommand('commitAndSync', (ref) => changesView.commitAnd('git.sync', ref)),
+    changesCommand('amend', () => changesView.setAmend(true)),
+    changesCommand('cancelAmend', () => changesView.setAmend(false)),
+    // The same with Amend on, under names that say so.
+    changesCommand('amendFiles', (ref) => changesView.commitFiles(ref)),
+    changesCommand('amendSelected', (ref) => changesView.commitFiles(ref)),
+    changesCommand('amendAll', () => changesView.commit('all')),
+    changesCommand('amendMessage', () => changesView.commit('message')),
     registerCommand('lineage.fileHistory.refresh', async () => fileHistoryView.refresh()),
     registerCommand('lineage.fileHistory.openChanges', (node) =>
       fileHistoryView.openChanges(node as FileHistoryNode),
@@ -354,19 +373,13 @@ function commitRefOf(arg: unknown): CommitRef | undefined {
   return undefined;
 }
 
-/**
- * Registers a command and shows any error it throws as an error message. An error's cause, such
- * as the Git error behind "Couldn’t delete the branch fix: …", goes to the output channel.
- */
+/** Registers a command and shows any error it throws as an error message. */
 function registerCommand(id: string, run: (arg: unknown) => Promise<void>): vscode.Disposable {
   return vscode.commands.registerCommand(id, async (arg: unknown) => {
     try {
       await run(arg);
     } catch (error) {
-      // A Git error that no sentence of Lineage's wraps shows Git's own first line.
-      if (error instanceof Error && !(error instanceof GitError))
-        showError(error.message, error.cause);
-      else showError(gitErrorText(error), error);
+      showFailure(error);
     }
   });
 }

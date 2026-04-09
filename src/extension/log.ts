@@ -1,5 +1,5 @@
 import * as vscode from 'vscode';
-import { errorDetails } from './git/runner';
+import { errorDetails, GitError, gitErrorText } from './git/runner';
 
 let channel: vscode.OutputChannel | undefined;
 
@@ -31,4 +31,14 @@ export function showError(text: string, error?: unknown): void {
   void vscode.window.showErrorMessage(text, SHOW_OUTPUT).then((choice) => {
     if (choice === SHOW_OUTPUT) showLog();
   });
+}
+
+/**
+ * Shows an error a command threw. An error's cause, such as the Git error behind "Couldn’t delete
+ * the branch fix: …", goes to the output channel. A Git error that no sentence of Lineage's wraps
+ * shows Git's own first line.
+ */
+export function showFailure(error: unknown): void {
+  if (error instanceof Error && !(error instanceof GitError)) showError(error.message, error.cause);
+  else showError(gitErrorText(error), error);
 }

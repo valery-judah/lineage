@@ -64,7 +64,7 @@ const builds = [
 
 if (!production) {
   // Development tools, not part of the extension: the diff engine's command-line tool
-  // (`pnpm run diff`), and the engine, theme loader, merge helpers, graph helpers, and the File
+  // (`pnpm run diff`), and the engine, theme loaders, merge helpers, graph helpers, and the File
   // History Chart's data as modules for the viewer preview (`pnpm run preview`).
   builds.push(
     {
@@ -85,6 +85,13 @@ if (!production) {
       ...shared,
       entryPoints: ['src/extension/theme/theme-file.ts'],
       outfile: 'out/theme-file.mjs',
+      format: 'esm',
+      packages: 'external',
+    },
+    {
+      ...shared,
+      entryPoints: ['src/extension/theme/icon-theme.ts'],
+      outfile: 'out/icon-theme.mjs',
       format: 'esm',
       packages: 'external',
     },

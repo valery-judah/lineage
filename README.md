@@ -37,9 +37,10 @@ The [user guide](docs/user-guide.md) describes each feature in full.
 - Open the file in the editor from the diff, at the line you're on: the toolbar button (or **F4**, as in PyCharm) opens the working tree's file, also from an old commit's change, and the button after each side's name opens that side's version, read-only for a commit.
 - Edit the working tree's file in the diff, side by side: the edits go into the file in VS Code, and the diff updates as you type. Save with Ctrl+S or Cmd+S.
 
-### Staging
+### Staging and committing
 
-- The **Changes** view in the Lineage sidebar lists the staged and unstaged files in two groups, as PyCharm's Commit window does. Click a file to open its diff; **+** and **−** stage or unstage a file or a whole group, and **Discard Changes** undoes the unstaged changes of a file or of the whole Unstaged group.
+- The **Changes** view in the Lineage sidebar is arranged as VS Code's Source Control view: a message box, the commit button, and the staged and unstaged files. Click a file to open its diff; **+** and **−** stage or unstage a file or a whole group, and **Discard Changes** undoes the unstaged changes of a file or of all files. Select several files to act on all of them.
+- The commit button says what it commits: the staged files, or, when nothing is staged, the files you selected or all changes. So you can commit a few files without staging them. Its **⌄** menu has **Amend Last Commit**, **Commit & Push**, **Commit & Sync**, and **Undo Last Commit**.
 - **Lineage: Open Unstaged Changes** and **Open Staged Changes** open the diff viewer for the active file (also in the editor's "…" menu and the Source Control view's right-click menu).
 - Each changed block has buttons between the two sides, as in PyCharm: **«** stages it and **»** discards it, and in staged changes **»** unstages it. Moved code is staged or discarded at both places at once.
 - Select lines and use **Stage Lines**, **Discard Lines**, or **Unstage Lines** to act on those lines only. Discarding edits the file in the editor, so Undo brings the lines back.

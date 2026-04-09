@@ -99,7 +99,13 @@ export const FEATURE_SWITCHES: readonly FeatureSwitch[] = [
   {
     setting: 'lineage.staging.enabled',
     label: 'Staging diffs',
-    detail: 'Open Unstaged / Staged Changes, to stage, unstage, and discard lines',
+    detail:
+      'Open Unstaged / Staged Changes, to stage, unstage, and discard lines; also the Changes view and the commit commands',
+  },
+  {
+    setting: 'lineage.commitBox.enabled',
+    label: 'Commit box',
+    detail: 'The message box and the commit button at the top of the Changes view',
   },
   {
     setting: 'lineage.graph.enabled',

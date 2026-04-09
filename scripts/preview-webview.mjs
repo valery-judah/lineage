@@ -15,16 +15,16 @@
 // show the conflicts of the merge-conflict and rebase-conflict test repos ("&apply=false" opens
 // the merge tool without applying the non-conflicting changes). The commit graph shows the graph
 // and history test repos, and the File History Chart a file of the file-chart and history test
-// repos. The shared parts page shows the pills, hashes, file rows, notices, and buttons of
-// src/webview/shared in each of their states. The page stands in for the VS Code
-// webview API and sets the CSS variables VS Code would set. Colors come from VS Code's built-in
+// repos. The sidebar's Changes view shows made-up files. The shared parts page shows the pills,
+// hashes, file rows, notices, and buttons of src/webview/shared in each of their states. The page
+// stands in for the VS Code webview API and sets the CSS variables VS Code would set. Colors come from VS Code's built-in
 // themes when VS Code is installed in the usual place (pick one on the start page), read with the
 // extension's own theme loader.
 import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
-import { dirname, extname, join, resolve } from 'node:path';
+import { basename, dirname, extname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 const root = resolve(import.meta.dirname, '..');
@@ -40,6 +40,9 @@ const vscodeThemes =
 
 const { createEngine } = await import(pathToFileURL(join(root, 'out/engine.mjs')).href);
 const { loadThemeFile } = await import(pathToFileURL(join(root, 'out/theme-file.mjs')).href);
+const { iconCharacter, iconFor, parseIconTheme } = await import(
+  pathToFileURL(join(root, 'out/icon-theme.mjs')).href
+);
 const { mergeViewChunks, chunkCounts, withUnixEndings } = await import(
   pathToFileURL(join(root, 'out/merge-data.mjs')).href
 );
@@ -209,6 +212,14 @@ ${conflictRepos
       `<p><a href="/conflicts?repo=${repo}&theme=${encodeURIComponent(themeId)}">Conflicts page (${repo})</a> <span>the conflicted files of the ${repo} test repo; Merge… opens the merge tool</span></p>`,
   )
   .join('\n')}
+<p>Changes view: ${Object.keys(changesListStates)
+    .map(
+      (state) =>
+        `<a href="/changes-list?state=${state}&theme=${encodeURIComponent(themeId)}">${state}</a>`,
+    )
+    .join(
+      ' · ',
+    )} <span>the sidebar’s message box, commit button, and files, with made-up changes</span></p>
 <p><a href="/parts?theme=${encodeURIComponent(themeId)}">Shared parts</a> <span>pills, hashes, file rows, notices, and buttons in each of their states</span></p>
 <ul>${items}</ul></body></html>`;
 }
@@ -319,6 +330,9 @@ function webviewPage(title, view, theme, script) {
   --vscode-diffEditor-removedLineBackground: rgba(255, 0, 0, 0.2);
   --vscode-diffEditor-diagonalFill: rgba(204, 204, 204, 0.2);
   --vscode-charts-purple: #b180d7;
+  --vscode-list-activeSelectionBackground: #04395e;
+  --vscode-list-inactiveSelectionBackground: rgba(128, 128, 128, 0.25);
+  --vscode-list-hoverBackground: rgba(128, 128, 128, 0.15);
   ${themeVariables(theme)}
 }
 </style></head>
@@ -965,6 +979,139 @@ function onOtherMessage(message) {
   );
 }
 
+// --- The sidebar's Changes view: made-up files --------------------------------------------------
+
+const STAGED = ['M README.md', 'A src/textkit/slugs.py'];
+const UNSTAGED = [
+  'M src/textkit/strings.py',
+  'D src/textkit/old_helpers.py',
+  'R src/textkit/text/wrapping.py src/textkit/text/wrap.py',
+  'M package.json',
+  'U notes.txt',
+];
+
+/** The view in each state: [its files, other data, the message]. A file is "status path old-path". */
+const changesListStates = {
+  staged: [STAGED, UNSTAGED],
+  message: [STAGED, UNSTAGED, {}, 'feat(strings): add slugs\n\nUsed in the reports.'],
+  unstaged: [[], UNSTAGED],
+  clean: [[], []],
+  conflicts: [STAGED, UNSTAGED, { conflicts: 2 }, 'Merge branch feature/search'],
+  running: [STAGED, UNSTAGED, { running: true }, 'Fix typos'],
+  many: [[], Array.from({ length: 3000 }, (_, i) => `M src/generated/part${i % 40}/file${i}.ts`)],
+  'list-only': [STAGED, UNSTAGED, { commitBox: false }],
+  'no-repository': undefined,
+};
+
+/** VS Code's default file icon theme, whose files the preview serves at /file-icons. */
+const iconThemeDir = join(vscodeThemes, '../theme-seti/icons');
+/** Enough of VS Code's languages for the made-up files. */
+const iconLanguages = { '.py': 'python', '.ts': 'typescript', '.md': 'markdown', '.json': 'json' };
+
+async function fileIcons(paths, colors) {
+  const text = await readFile(join(iconThemeDir, 'vs-seti-icon-theme.json'), 'utf8').catch(
+    () => '',
+  );
+  const theme = parseIconTheme(text);
+  const icons = {};
+  const byPath = {};
+  if (!theme) return { byPath, icons: { icons, fonts: [] } };
+  for (const path of paths) {
+    const id = iconFor(theme, path, iconLanguages[extname(path)] ?? 'plaintext', colors);
+    const { fontCharacter, fontColor } = theme.definitions.get(id);
+    byPath[path] = id;
+    icons[id] = {
+      character: iconCharacter(fontCharacter),
+      color: fontColor,
+      font: 'file-icons-seti',
+      size: '150%',
+    };
+  }
+  const source = 'url("/file-icons/seti.woff") format("woff")';
+  const fonts = [{ name: 'file-icons-seti', source, weight: 'normal', style: 'normal' }];
+  return { byPath, icons: { icons, fonts } };
+}
+
+async function changesListPage(themeId, state) {
+  const theme = await loadTheme(themeId);
+  const [staged, unstaged, other, message = ''] = changesListStates[state] ?? [[], []];
+  const files = [
+    ...staged.map((row) => ['staged', row]),
+    ...unstaged.map((row) => ['unstaged', row]),
+  ].map(([kind, row]) => {
+    const [status, path, previousPath] = row.split(' ');
+    return { kind, status, path, ...(previousPath && { previousPath }) };
+  });
+  const { byPath, icons } = await fileIcons(
+    files.map((file) => file.path),
+    theme?.type === 'light' ? 'light' : 'dark',
+  );
+  const data = changesListStates[state] && {
+    root: '/repo',
+    files: files.map((file) => ({ ...file, icon: byPath[file.path] })),
+    icons,
+    commitBox: true,
+    branch: 'main',
+    trackedOnly: false,
+    conflicts: 0,
+    remote: true,
+    running: false,
+    lastCommit: {
+      sha: '142711e0c3b7f5a1d2e4968b7c5d3f1a0b9e8d7c',
+      subject: 'Add docstrings to the string helpers',
+    },
+    ...other,
+  };
+  return webviewPage(
+    `Changes view: ${state}`,
+    'changesList',
+    theme,
+    `const page = ${json(data ?? null)};
+// The size and color of a view in the sidebar.
+Object.assign(document.documentElement.style, {
+  width: '300px',
+  height: '420px',
+  background: 'var(--vscode-sideBar-background, #181818)',
+});
+let draft = { message: ${json(message)}, amend: false };
+const show = () => send(page ? { type: 'showChangesList', data: page, draft } : { type: 'showNoRepository' });
+const onReady = show;
+const onEngineOptionsChange = () => {};
+// VS Code opens a menu here; the preview says which one.
+addEventListener('contextmenu', (event) => {
+  const element = event.target.closest('[data-vscode-context]');
+  if (!element) return;
+  event.preventDefault();
+  console.log('Menu at', event.clientX, event.clientY, element.dataset.vscodeContext);
+});
+function onOtherMessage(message) {
+  if (message.type === 'commitDraft') {
+    // As the extension does: Amend with an empty box fills in the last commit's message.
+    const turned = message.draft.amend !== draft.amend;
+    draft = message.draft;
+    if (turned) {
+      const { subject } = page.lastCommit;
+      if (draft.amend && !draft.message.trim()) draft.message = subject;
+      else if (!draft.amend && draft.message === subject) draft.message = '';
+      show();
+    }
+  } else if (message.type === 'changesAction') {
+    console.log(message.action, message.files.join(', '));
+  } else if (message.type === 'commit') {
+    console.log('Commit', message.scope, message.files.join(', '), JSON.stringify(message.draft));
+  } else return false;
+  return true;
+}
+// For the menu's Amend Last Commit, which VS Code's menu sends: press A with Alt.
+addEventListener('keydown', (event) => {
+  if (event.altKey && event.code === 'KeyA') {
+    event.preventDefault();
+    onOtherMessage({ type: 'commitDraft', draft: { ...draft, amend: !draft.amend } });
+  }
+});`,
+  );
+}
+
 /** The engine options in a /data or /changes/file request. */
 function engineOptions(url) {
   const whitespace = url.searchParams.get('ignoreWhitespace');
@@ -1038,6 +1185,19 @@ createServer(async (request, response) => {
         'const onReady = () => {};\nconst onEngineOptionsChange = () => {};',
       );
       response.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }).end(page);
+      return;
+    }
+    if (url.pathname.startsWith('/file-icons/')) {
+      const font = await readFile(join(iconThemeDir, basename(url.pathname)));
+      response.writeHead(200, { 'content-type': 'font/woff' }).end(font);
+      return;
+    }
+    if (url.pathname === '/changes-list') {
+      const state = url.searchParams.get('state') ?? 'staged';
+      if (!(state in changesListStates)) throw new Error(`Unknown state: ${state}`);
+      response
+        .writeHead(200, { 'content-type': 'text/html; charset=utf-8' })
+        .end(await changesListPage(themeId, state));
       return;
     }
     if (url.pathname === '/history-chart') {

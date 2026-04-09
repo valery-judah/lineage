@@ -26,7 +26,7 @@ VS Code doesn't report clicks on labels, so Lineage treats a click that puts the
 
 ## Lineage sidebar
 
-- **Changes**: the files with staged and unstaged changes, in two groups, as PyCharm's Commit window shows them with its staging area on. See [Staging](#staging).
+- **Changes**: a message box, the commit button, and the files with staged and unstaged changes, arranged as in VS Code's Source Control view. See [Staging](#staging) and [Committing](#committing).
 - **Commits**: the current branch with its upstream status (`↑2 ↓1 · origin/main`, "not published", or "is gone" when its upstream branch was deleted on the remote), incoming commits, and the branch's commits (unpushed ones marked), 50 at a time. Tagged commits show a tag icon and their tags first, and an author with "*" means someone else made the commit (a cherry-pick or an applied patch; the tooltip says who). Expand a commit to list its changed files with their status in that commit; click a file to open its change.
 - **Branches**: the local branches with how far each is from its upstream branch. See [Branches](#branches).
 - **Worktrees**: the repository's worktrees, with each one's branch, changes, and the windows that have it open. See [Worktrees](#worktrees).
@@ -102,13 +102,49 @@ For a merge commit, **Compare with** switches between the merge's changes agains
 
 ## Staging
 
-The **Changes** view in the Lineage sidebar lists the files with staged changes under **Staged** and the files with unstaged changes (untracked ones too) under **Unstaged**. A file with staged and unstaged changes is in both. Each file shows its status letter and folder. Click a file to open its staged or unstaged diff; **+** stages a file and **−** unstages it, and the same buttons on a group stage or unstage all its files. **Discard Changes** (↶), on an unstaged file or on the **Unstaged** group, asks first, then puts each file back to its staged version, or to the last commit's version when nothing is staged; a deleted file comes back. This can't be undone. Untracked files move to the trash. Unsaved edits in an open editor stay. The view follows the repository of the active editor's file, and updates when VS Code's Git extension sees a change. **+** stages the file as it's saved.
+The **Changes** view in the Lineage sidebar lists the files with staged changes under **Staged Changes**, and the files with unstaged changes (untracked ones too) under **Changes**. A file with staged and unstaged changes is in both. Without staged files, only **Changes** shows. Each file has its icon, folder, and status letter. Click a file to open its staged or unstaged diff. The buttons of a row show when the mouse is on it: **+** stages a file, **−** unstages it, and the same buttons on a group act on all its files. **Discard Changes** (↶), on an unstaged file or on the **Changes** group, asks first, then puts each file back to its staged version, or to the last commit's version when nothing is staged; a deleted file comes back. This can't be undone. Untracked files move to the trash. Unsaved edits in an open editor stay. The view follows the repository of the active editor's file, and updates when VS Code's Git extension sees a change. **+** stages the file as it's saved.
+
+Select several files with Cmd or Ctrl and a click, or a range with Shift. The buttons and the right-click menu of a selected file then act on all the selected files they fit: **+** on one of them stages the unstaged ones. With the keyboard, the arrow keys move, Shift and an arrow key selects, Enter opens the diff, Left and Right close and open a group, and Cmd+A or Ctrl+A selects every file.
 
 **Lineage: Open Unstaged Changes** (Staged → Working Tree) and **Open Staged Changes** (HEAD → Staged) open the diff viewer for the active file; they're also in the editor's "…" menu and in the right-click menu of files in the Source Control view. **Staged** is the index, as PyCharm names it, and **Working Tree** is the files on disk.
 
 Each changed block has buttons between the two sides, as in PyCharm with its staging area on. Each one copies the block from one side to the other: in unstaged changes, **«** next to the new side's line numbers stages the block, and **»** next to the old side's numbers discards it (puts the staged version back in the file). In staged changes, **»** unstages it (puts HEAD's version back in the index). The inline view has **↶** (discard or unstage) on the block's first line and **✓** (stage) on its first new line. Moved code is staged, unstaged, or discarded at both places at once. Select lines in the diff and use **Stage Lines**, **Discard Lines**, or **Unstage Lines** to act on those lines only; picking a changed line in the side-by-side view picks its old and new version together. **Stage File**, **Discard File** (asks first), and **Unstage File** act on the whole file.
 
 Discarding edits the file in the editor, so Undo brings the lines back. Picking lines needs UTF-8 files; other encodings can only be staged as a whole file. The diff updates when the index or the file changes.
+
+## Committing
+
+The **Changes** view has a message box and a commit button above its files, as VS Code's Source Control view does. What the button commits depends on what's staged and selected, and its label says it:
+
+| Button                      | When                                            | What it commits                                                             |
+| --------------------------- | ----------------------------------------------- | --------------------------------------------------------------------------- |
+| **Commit**                  | Something is staged                             | The staged versions. Unstaged changes stay.                                 |
+| **Commit 3 Selected Files** | Nothing is staged, several files are selected   | Only those files, as they are on disk. No staging needed.                   |
+| **Commit All**              | Nothing is staged, at most one file is selected | Every changed file as it is on disk, untracked ones too. No staging needed. |
+
+Cmd+Enter or Ctrl+Enter in the box presses the button. Without a message, the button asks for one. The message can have several lines, and the box grows with it. It's kept until it's committed, for each repository, also when VS Code restarts.
+
+The **⌄** button next to it has the other ways to commit:
+
+- **Commit Staged Changes**, **Commit Selected Files**, and **Commit All Changes** commit just that, whatever the button says. Other staged files stay staged when you commit selected ones.
+- **Amend Last Commit** changes the last commit instead of making a new one. See below.
+- **Commit & Push** and **Commit & Sync** commit what the button says, then push, or pull and push, as VS Code's own commands do. They show when the repository has a remote.
+- **Undo Last Commit** takes the last commit off the branch, leaves its changes staged, and puts its message back in the box, unless you've written something there.
+
+A file selected under **Staged Changes** goes in with its staged version, and one selected under **Changes** goes in as it is on disk. So for a partly staged file, the row you pick decides. Right-click a file, a group, or a selection and choose **Commit Only These Files** to commit it, also when it's a single file.
+
+After **Amend Last Commit**, a line under the box names the commit, and an empty box gets its message to edit. The button then says **Amend Commit**. With nothing staged, it's **Amend Message**, which changes only the message, or **Amend with 3 Selected Files**. The **⌄** menu has **Amend with All Changes**. **×** goes back to making a new commit. Amend also turns itself off when another commit becomes the last one, such as after switching branches.
+
+The view's "…" menu and the Command Palette have **Commit Staged Changes**, **Commit All Changes**, and **Undo Last Commit** too. While the Changes view is closed or its message box is turned off, the commit commands ask for a message.
+
+Lineage asks first when:
+
+- A file to commit has unsaved edits, since Git commits the files on disk: **Save and Commit** or **Commit Without Saving**. Staged versions go in as they are, without asking.
+- The commit to amend or undo is already on a remote branch, or the commit to undo is a merge.
+
+Git makes the commits, so hooks, signing, and your Git settings work as in a terminal. When a hook refuses a commit, the message stays in the box and what was staged stays as it was. **Show Output** on the error has the hook's whole output. After a merge, a squash, or a cherry-pick that's waiting for a commit, the box has the message Git prepared. Files with unresolved conflicts have to be resolved first, and during a merge or a cherry-pick, only everything that's staged can be committed, not single files.
+
+These settings of VS Code's Git extension also apply here: `git.smartCommitChanges` (with `tracked`, Commit All leaves out untracked files), `git.promptToSaveFilesBeforeCommit` (`never` turns off the question about unsaved edits), `git.alwaysSignOff`, and `git.enableCommitSigning`. `lineage.commitBox.enabled` turns off the message box and the button, and leaves the list of files.
 
 ## Stashes
 
@@ -181,7 +217,8 @@ The two buttons at the top of the list open all of Lineage's settings in the Set
 | `lineage.views.functionHistory.enabled` | Function History view                |
 | `lineage.remotes.enabled`               | Links to remote services             |
 | `lineage.autolinks.enabled`             | Issue links                          |
-| `lineage.staging.enabled`               | Unstaged and staged changes          |
+| `lineage.staging.enabled`               | Staging and committing               |
+| `lineage.commitBox.enabled`             | Message box and commit button        |
 | `lineage.graph.enabled`                 | Commit Graph                         |
 | `lineage.fileHistoryChart.enabled`      | File History Chart                   |
 | `lineage.merge.enabled`                 | Conflicts page and merge tool        |

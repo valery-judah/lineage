@@ -6,7 +6,10 @@ All notable changes to Lineage are listed here.
 
 ### Added
 
-- **Discard Changes** (↶) on unstaged files and on the **Unstaged** group in the Changes view. It asks first, then puts tracked files back to their staged versions and moves untracked files to the trash.
+- Committing from the **Changes** view, which is now arranged as VS Code's Source Control view: a message box, the commit button, and the files. The button commits the staged files, or, when nothing is staged, the selected files or all changes; they don't need to be staged. Its **⌄** menu has **Commit Selected Files**, **Commit All Changes**, **Amend Last Commit**, **Commit & Push**, **Commit & Sync**, and **Undo Last Commit**. `lineage.commitBox.enabled` turns the message box and the button off.
+- **Commit Staged Changes**, **Commit All Changes**, and **Undo Last Commit** in the Command Palette, and **Commit Only These Files** in the right-click menu of the Changes view's files and groups.
+- Several files can be selected in the Changes view. Stage, unstage, discard, and commit then act on all of them.
+- **Discard Changes** (↶) on unstaged files and on their group in the Changes view. It asks first, then puts tracked files back to their staged versions and moves untracked files to the trash.
 
 ### Changed
 

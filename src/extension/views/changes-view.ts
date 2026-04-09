@@ -1,12 +1,23 @@
-// The Changes view: the files with staged and unstaged changes, in two groups, as in PyCharm's
-// Commit window with its staging area on. A partly staged file is in both. Clicking a file opens
-// its staged or unstaged diff; + and − stage or unstage a file or a whole group, and ↶ discards
-// the unstaged changes of a file or of the Unstaged group.
+// The Changes view at the top of the Lineage sidebar, arranged as VS Code's Source Control view: a
+// message box, the commit button with its menu, and the files with staged and unstaged changes in
+// two groups. A partly staged file is in both. Clicking a file opens its staged or unstaged diff;
+// the buttons and menus of a row act on its files, or on all selected ones. It's a webview, since a
+// tree view can't have a message box in it (src/webview/changes-list). CommitBox does the commits.
 import * as path from 'node:path';
 import * as vscode from 'vscode';
-import type { StagingKind } from '../../protocol/messages';
-import { plural } from '../../protocol/text';
+import type {
+  ChangesAction,
+  ChangesListData,
+  CommitScope,
+  ExtensionToWebview,
+  ListedFilesRef,
+  WebviewToExtension,
+} from '../../protocol/messages';
+import { listedFileId } from '../../protocol/text';
+import { isOn } from '../features';
 import type { Repository } from '../git/vscode-git';
+import { log, showFailure } from '../log';
+import { showConflicts } from '../merge/merge-tool';
 import type { RevisionDeps } from '../revisions/context';
 import { type ChangedFile, changedFiles, discardQuestion } from '../staging/changed-files';
 import {
@@ -16,84 +27,256 @@ import {
   stageFiles,
   unstageFiles,
 } from '../staging/staging';
-import { fileRow } from './items';
-import { rowTooltip } from './tooltip';
+import { FileIconTheme } from '../theme/file-icons';
+import { getWebviewHtml, webviewResourceRoots } from '../webviews/html';
+import { CommitBox, type CommitTarget, isTrackedOnly, type ShownChanges } from './commit-box';
 
-export type ChangesNode =
-  | { kind: 'group'; root: string; group: StagingKind; files: ChangedFile[] }
-  | { kind: 'file'; root: string; file: ChangedFile };
+export const CHANGES_VIEW_ID = 'lineage.changes';
 
-export const OPEN_CHANGED_FILE_COMMAND = 'lineage.changes.open';
+/** The switch of the message box and the commit button. */
+const COMMIT_BOX_SETTING = 'lineage.commitBox.enabled';
 
-const GROUP_NAMES: Record<StagingKind, string> = { staged: 'Staged', unstaged: 'Unstaged' };
+/** What the commit button's menu passes to its commands, from the page's data-vscode-context. */
+export interface CommitMenuRef extends ListedFilesRef {
+  /** What the commit button commits. */
+  scope: CommitScope;
+}
 
-export class ChangesView implements vscode.TreeDataProvider<ChangesNode>, vscode.Disposable {
-  private readonly changed = new vscode.EventEmitter<undefined>();
-  readonly onDidChangeTreeData = this.changed.event;
+export class ChangesView implements vscode.WebviewViewProvider, vscode.Disposable {
   private readonly disposables: vscode.Disposable[] = [];
   private readonly watched = new Set<string>();
-  private readonly view: vscode.TreeView<ChangesNode>;
+  private readonly box: CommitBox;
+  private readonly icons = new FileIconTheme(log);
+  private readonly iconsLoaded: Promise<void>;
+  private view: vscode.WebviewView | undefined;
   private repository: Repository | undefined;
-  /** The lists last shown, so a status change that leaves them the same doesn't redraw. */
-  private shownKey = '';
+  /** The repository whose draft the page shows. */
+  private sentRoot: string | undefined;
+  /** The page's message box is out of date. */
+  private draftDue = false;
+  /** Increases with every update, so a slow, outdated one can't replace a newer one. */
+  private version = 0;
 
-  constructor(private readonly deps: RevisionDeps) {
-    this.view = vscode.window.createTreeView('lineage.changes', { treeDataProvider: this });
-    for (const repository of deps.gitApi.repositories) this.watch(repository);
+  constructor(
+    private readonly deps: RevisionDeps,
+    storage: vscode.Memento,
+  ) {
+    const { gitApi } = deps;
+    this.box = new CommitBox(
+      deps,
+      {
+        shown: () => this.shown(),
+        boxVisible: () => this.view?.visible === true && isOn(COMMIT_BOX_SETTING),
+        update: (options) => this.update(options),
+      },
+      storage,
+    );
+    for (const repository of gitApi.repositories) this.watch(repository);
     this.disposables.push(
-      this.view,
-      this.changed,
-      deps.gitApi.onDidOpenRepository((repository) => {
+      this.box,
+      this.icons,
+      this.icons.onDidChange(() => {
+        this.allowIcons();
+        void this.update();
+      }),
+      gitApi.onDidOpenRepository((repository) => {
         this.watch(repository);
         this.pickRepository();
+        // With several repositories, the view's title names the one it shows.
+        void this.update();
+      }),
+      gitApi.onDidCloseRepository((repository) => {
+        if (repository.rootUri.fsPath === this.repository?.rootUri.fsPath) {
+          this.repository = undefined;
+          this.pickRepository();
+        }
+        void this.update();
       }),
       // Follow the repository of the file being edited.
       vscode.window.onDidChangeActiveTextEditor(() => this.pickRepository()),
+      vscode.workspace.onDidChangeConfiguration((event) => {
+        if (
+          event.affectsConfiguration('git.smartCommitChanges') ||
+          event.affectsConfiguration(COMMIT_BOX_SETTING)
+        ) {
+          void this.update();
+        }
+      }),
     );
+    const stateChanged = gitApi.onDidChangeState?.(() => void this.update());
+    if (stateChanged) this.disposables.push(stateChanged);
     this.pickRepository();
-  }
-
-  /** Reads the status again; the view follows when VS Code's Git extension reports it. */
-  async refresh(): Promise<void> {
-    await this.repository?.status();
-    this.redraw();
+    this.iconsLoaded = this.icons.load();
   }
 
   dispose(): void {
     for (const disposable of this.disposables) disposable.dispose();
   }
 
+  async resolveWebviewView(view: vscode.WebviewView): Promise<void> {
+    // Allowing the icon theme's folder later would load the page again.
+    await this.iconsLoaded;
+    this.view = view;
+    this.allowIcons();
+    view.webview.html = getWebviewHtml(view.webview, this.deps.extensionUri, 'changesList');
+    view.webview.onDidReceiveMessage((message: WebviewToExtension) => {
+      void this.receive(message).catch(showFailure);
+    });
+    view.onDidChangeVisibility(() => {
+      // The page missed the messages sent while it was hidden.
+      this.draftDue = true;
+      void this.update();
+    });
+    view.onDidDispose(() => {
+      if (this.view === view) this.view = undefined;
+    });
+  }
+
+  /** Reads the status again. */
+  async refresh(): Promise<void> {
+    await this.repository?.status();
+    await this.update();
+  }
+
+  /** Does what a row's button or menu says with its files. */
+  async act(action: ChangesAction, ref: ListedFilesRef | undefined): Promise<void> {
+    if (!ref) return;
+    const files = this.listed(ref);
+    switch (action) {
+      case 'open':
+        return this.open(ref.root, files[0]);
+      case 'openFile':
+        return this.openFile(ref.root, files[0]);
+      case 'stage':
+        return this.stage(ref.root, ofKind(files, 'unstaged'));
+      case 'unstage':
+        return this.unstage(ref.root, ofKind(files, 'staged'));
+      case 'discard':
+        return this.discard(ref.root, ofKind(files, 'unstaged'));
+    }
+  }
+
+  /** Commits the staged files, or every change. */
+  async commit(scope: 'staged' | 'all' | 'message'): Promise<void> {
+    await this.box.commit({ scope });
+  }
+
+  /** Commits only these files: staged versions of staged ones, the files on disk of unstaged ones. */
+  async commitFiles(ref: ListedFilesRef | undefined): Promise<void> {
+    if (ref) await this.box.commit({ scope: 'files', files: this.listed(ref) });
+  }
+
+  /**
+   * Commits what the commit button commits, then pushes or syncs with the command of VS Code's Git
+   * extension. It publishes a new branch, asks what needs asking, and shows Git's errors.
+   */
+  async commitAnd(command: 'git.push' | 'git.sync', ref: CommitMenuRef | undefined): Promise<void> {
+    const repository = this.repository;
+    if (!ref || !repository || !(await this.box.commit(this.target(ref)))) return;
+    await vscode.commands.executeCommand(command, repository.rootUri);
+  }
+
+  /** Turns Amend on or off: it changes what the commit button does. */
+  async setAmend(amend: boolean): Promise<void> {
+    await this.box.setAmend(amend);
+  }
+
+  async undoCommit(): Promise<void> {
+    await this.box.undo();
+  }
+
+  private async receive(message: WebviewToExtension): Promise<void> {
+    switch (message.type) {
+      case 'ready':
+        this.draftDue = true;
+        return this.update();
+      case 'changesAction':
+        return this.act(message.action, message);
+      case 'commitDraft':
+        return this.box.changeDraft(message.root, message.draft);
+      case 'commit':
+        // The view switched to another repository in the meantime: its button said something else.
+        if (this.shown()?.root !== message.root) return;
+        await this.box.commit(this.target(message), message.draft);
+        return;
+      case 'openConflicts': {
+        const root = this.shown()?.root;
+        if (root) await showConflicts(this.deps, root);
+        return;
+      }
+      case 'openFolder':
+        await vscode.commands.executeCommand('vscode.openFolder');
+    }
+  }
+
+  private target(ref: CommitMenuRef): CommitTarget {
+    const { scope } = ref;
+    return scope === 'selected' ? { scope: 'files', files: this.listed(ref) } : { scope };
+  }
+
+  /** The files a message or a menu names, as they're listed now. */
+  private listed(ref: ListedFilesRef): ChangedFile[] {
+    const shown = this.shown();
+    if (shown?.root !== ref.root) return [];
+    const ids = new Set(ref.files);
+    return [...shown.staged, ...shown.unstaged].filter((file) => ids.has(listedFileId(file)));
+  }
+
+  /** What's listed now; undefined without a repository. */
+  private shown(): ShownChanges | undefined {
+    const repository = this.repository;
+    if (!repository) return undefined;
+    const root = repository.rootUri.fsPath;
+    return {
+      repository,
+      root,
+      staged: changedFiles(repository.state, root, 'staged'),
+      unstaged: changedFiles(repository.state, root, 'unstaged'),
+    };
+  }
+
   /** Opens a file's staged or unstaged diff. */
-  async open(node: ChangesNode): Promise<void> {
-    if (node.kind !== 'file') return;
-    const uri = changedFileUri(node);
-    if (node.file.kind === 'staged') await showStagedChanges(this.deps, uri);
+  private async open(root: string, file: ChangedFile | undefined): Promise<void> {
+    if (!file) return;
+    const uri = vscode.Uri.file(path.join(root, file.path));
+    if (file.kind === 'staged') await showStagedChanges(this.deps, uri);
     else await showUnstagedChanges(this.deps, uri);
   }
 
   /** Opens the file in the editor. */
-  async openFile(node: ChangesNode): Promise<void> {
-    if (node.kind !== 'file') return;
-    if (node.file.status === 'D') {
-      void vscode.window.showInformationMessage(`${node.file.path} is deleted.`);
+  private async openFile(root: string, file: ChangedFile | undefined): Promise<void> {
+    if (!file) return;
+    if (file.status === 'D') {
+      void vscode.window.showInformationMessage(`${file.path} is deleted.`);
       return;
     }
-    await vscode.commands.executeCommand('vscode.open', changedFileUri(node));
+    await vscode.commands.executeCommand(
+      'vscode.open',
+      vscode.Uri.file(path.join(root, file.path)),
+    );
   }
 
-  /** Stages a file, or every file of the Unstaged group. */
-  async stage(node: ChangesNode): Promise<void> {
+  private async stage(root: string, files: readonly ChangedFile[]): Promise<void> {
     await stageFiles(
       this.deps,
-      node.root,
-      nodeFiles(node).map((file) => file.path),
+      root,
+      files.map((file) => file.path),
     );
     await this.refresh();
   }
 
-  /** Discards the unstaged changes of a file, or of every file of the Unstaged group, after asking. */
-  async discard(node: ChangesNode): Promise<void> {
-    const files = nodeFiles(node);
+  /** A renamed file's old path is unstaged too. */
+  private async unstage(root: string, files: readonly ChangedFile[]): Promise<void> {
+    await unstageFiles(
+      this.deps,
+      root,
+      files.flatMap((file) => (file.previousPath ? [file.path, file.previousPath] : [file.path])),
+    );
+    await this.refresh();
+  }
+
+  /** Discards the changes of unstaged files, after asking. */
+  private async discard(root: string, files: readonly ChangedFile[]): Promise<void> {
     if (files.length === 0) return;
     const question = discardQuestion(files);
     const choice = await vscode.window.showWarningMessage(
@@ -104,50 +287,76 @@ export class ChangesView implements vscode.TreeDataProvider<ChangesNode>, vscode
     if (choice !== question.button) return;
     await discardFiles(
       this.deps,
-      node.root,
+      root,
       files.filter((file) => file.status !== 'U').map((file) => file.path),
       files.filter((file) => file.status === 'U').map((file) => file.path),
     );
     await this.refresh();
   }
 
-  /** Unstages a file, or every file of the Staged group. A renamed file's old path goes too. */
-  async unstage(node: ChangesNode): Promise<void> {
-    const paths = nodeFiles(node).flatMap((file) =>
-      file.previousPath ? [file.path, file.previousPath] : [file.path],
-    );
-    await unstageFiles(this.deps, node.root, paths);
-    await this.refresh();
-  }
-
-  getTreeItem(node: ChangesNode): vscode.TreeItem {
-    return node.kind === 'group' ? groupItem(node) : fileItem(node);
-  }
-
-  getChildren(node?: ChangesNode): ChangesNode[] {
-    const repository = this.repository;
-    if (!repository) return [];
-    const root = repository.rootUri.fsPath;
-    if (node?.kind === 'group') return node.files.map((file) => ({ kind: 'file', root, file }));
-    if (node) return [];
-    const staged = changedFiles(repository.state, root, 'staged');
-    const unstaged = changedFiles(repository.state, root, 'unstaged');
-    this.shownKey = listKey(staged, unstaged);
+  /** Sends what's listed; also the draft, when the page's message box is out of date. */
+  private async update(options?: { draft: boolean }): Promise<void> {
+    if (options?.draft) this.draftDue = true;
+    const version = ++this.version;
+    if (!this.view?.visible) return;
+    const shown = this.shown();
+    if (!shown) {
+      this.sentRoot = undefined;
+      // Until VS Code has looked for repositories, there may be one.
+      if (this.deps.gitApi.state !== 'uninitialized') await this.post({ type: 'showNoRepository' });
+      return;
+    }
+    if (await this.box.follow(shown)) this.draftDue = true;
+    // A newer update sends everything.
+    if (version !== this.version || !this.view) return;
+    const { root } = shown;
+    const withDraft = this.draftDue || this.sentRoot !== root;
+    this.draftDue = false;
+    this.sentRoot = root;
     this.view.description =
       this.deps.gitApi.repositories.length > 1 ? path.basename(root) : undefined;
-    this.view.message =
-      staged.length + unstaged.length === 0 ? 'No staged or unstaged changes.' : undefined;
-    if (!this.view.message) {
-      return [
-        { kind: 'group', root, group: 'staged', files: staged },
-        { kind: 'group', root, group: 'unstaged', files: unstaged },
-      ];
-    }
-    return [];
+    await this.post({
+      type: 'showChangesList',
+      data: this.listData(shown, this.view.webview),
+      ...(withDraft && { draft: this.box.draftFor(root) }),
+    });
   }
 
-  private redraw(): void {
-    this.changed.fire(undefined);
+  private listData(shown: ShownChanges, webview: vscode.Webview): ChangesListData {
+    const { root, repository } = shown;
+    const { HEAD, mergeChanges, remotes } = repository.state;
+    const { lastCommit, running } = this.box.state(root);
+    const files = [...shown.staged, ...shown.unstaged];
+    const [iconOf, icons] = this.icons.iconsFor(
+      files.map((file) => file.path),
+      webview,
+    );
+    return {
+      root,
+      files: files.map((file) => {
+        const icon = iconOf.get(file.path);
+        return { ...file, ...(icon !== undefined && { icon }) };
+      }),
+      icons,
+      commitBox: isOn(COMMIT_BOX_SETTING),
+      ...(HEAD?.name && { branch: HEAD.name }),
+      trackedOnly: isTrackedOnly(repository),
+      conflicts: mergeChanges?.length ?? 0,
+      remote: remotes.length > 0,
+      ...(lastCommit && {
+        lastCommit: { sha: lastCommit.sha, subject: lastCommit.message.split('\n')[0] ?? '' },
+      }),
+      running,
+    };
+  }
+
+  /** Lets the page load the icon theme's files. VS Code loads the page again when this changes. */
+  private allowIcons(): void {
+    if (!this.view) return;
+    this.view.webview.options = {
+      enableScripts: true,
+      localResourceRoots: [...webviewResourceRoots(this.deps.extensionUri), ...this.icons.roots],
+    };
   }
 
   /** Shows the repository of the active editor's file, or the first open repository. */
@@ -160,77 +369,26 @@ export class ChangesView implements vscode.TreeDataProvider<ChangesNode>, vscode
     // The Git extension gives out a new object for a repository each time: compare folders.
     if (repository?.rootUri.fsPath === this.repository?.rootUri.fsPath) return;
     this.repository = repository;
-    this.redraw();
+    void this.update();
   }
 
-  /** Redraws when the shown repository's staged or unstaged files change. */
+  /** Updates the view when the shown repository changes: its files, or a commit made elsewhere. */
   private watch(repository: Repository): void {
     const root = repository.rootUri.fsPath;
     if (this.watched.has(root)) return;
     this.watched.add(root);
     this.disposables.push(
       repository.state.onDidChange(() => {
-        if (root !== this.repository?.rootUri.fsPath) return;
-        const key = listKey(
-          changedFiles(repository.state, root, 'staged'),
-          changedFiles(repository.state, root, 'unstaged'),
-        );
-        if (key !== this.shownKey) this.redraw();
+        if (root === this.repository?.rootUri.fsPath) void this.update();
       }),
     );
   }
+
+  private async post(message: ExtensionToWebview): Promise<void> {
+    await this.view?.webview.postMessage(message);
+  }
 }
 
-/** The working tree file a file node shows. */
-export function changedFileUri(node: ChangesNode & { kind: 'file' }): vscode.Uri {
-  return vscode.Uri.file(path.join(node.root, node.file.path));
-}
-
-function nodeFiles(node: ChangesNode): ChangedFile[] {
-  return node.kind === 'group' ? node.files : [node.file];
-}
-
-function listKey(staged: readonly ChangedFile[], unstaged: readonly ChangedFile[]): string {
-  return [...staged, ...unstaged]
-    .map((file) => `${file.kind}:${file.status}:${file.previousPath ?? ''}:${file.path}`)
-    .join('\n');
-}
-
-function groupItem(node: ChangesNode & { kind: 'group' }): vscode.TreeItem {
-  const count = node.files.length;
-  const item = new vscode.TreeItem(
-    GROUP_NAMES[node.group],
-    count > 0 ? vscode.TreeItemCollapsibleState.Expanded : vscode.TreeItemCollapsibleState.None,
-  );
-  // VS Code keeps an item's collapsed state by id: a group that was empty would stay collapsed
-  // when files come in, so an empty group has an id of its own.
-  item.id = `group:${node.group}${count > 0 ? '' : ':empty'}`;
-  item.description = count > 0 ? plural(count, 'file') : '';
-  item.tooltip = rowTooltip({
-    title: { name: GROUP_NAMES[node.group] },
-    lines: [
-      node.group === 'staged'
-        ? 'Changes in the index: what the next commit takes'
-        : 'Changes in the working tree that aren’t staged',
-    ],
-  });
-  // Only a group with files gets the Stage All or Unstage All button.
-  if (count > 0) item.contextValue = `${node.group}Group`;
-  return item;
-}
-
-function fileItem(node: ChangesNode & { kind: 'file' }): vscode.TreeItem {
-  const { file } = node;
-  const item = fileRow(file, {
-    id: `${file.kind}:${file.path}`,
-    status: file.status,
-    tooltipState: file.kind,
-    command: {
-      command: OPEN_CHANGED_FILE_COMMAND,
-      title: file.kind === 'staged' ? 'Open Staged Changes' : 'Open Unstaged Changes',
-      arguments: [node],
-    },
-  });
-  item.contextValue = `${file.kind}File`;
-  return item;
+function ofKind(files: readonly ChangedFile[], kind: ChangedFile['kind']): ChangedFile[] {
+  return files.filter((file) => file.kind === kind);
 }
