@@ -57,6 +57,16 @@ docker build --output type=local,dest=. .
 
 ## Installing a build locally
 
+To build the current checkout and install it in one step:
+
+```bash
+pnpm run install-local
+```
+
+It runs `pnpm run package` and then `code --install-extension` on the new `.vsix`. Uncommitted changes go into the build. Set `CODE_CLI` to install into another editor, such as `CODE_CLI=cursor`. In Claude Code, `/install-local` does the same; `/install-local check` runs lint, the type check, and the unit tests first.
+
+To install a `.vsix` you already have, such as one from a GitHub release:
+
 ```bash
 code --install-extension lineage-0.1.0.vsix --force
 ```

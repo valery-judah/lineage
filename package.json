@@ -2358,6 +2358,7 @@
     "test:integration": "node esbuild.mjs --tests && vite build && vscode-test",
     "vscode:prepublish": "npm run build:prod",
     "package": "vsce package --no-dependencies",
+    "install-local": "node scripts/install-local.mjs",
     "publish:marketplace": "vsce publish --no-dependencies --packagePath",
     "publish:openvsx": "ovsx publish --packagePath"
   },
