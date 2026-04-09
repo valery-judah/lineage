@@ -11,6 +11,7 @@ All notable changes to Lineage are listed here.
 
 ### Changed
 
+- In file lists, a file whose change is all staged has a green **●** after its name, and one that's partly staged **◐**; hover the mark for how much. In the list of changed functions, classes, and methods, **A**, **D**, **M**, **R**, and **⇅** at the end of a row say added, removed, modified, renamed, and moved, and a definition with only formatting changes has its name in gray. The marks take the place of words, which took more room. Links follow VS Code's **Underline Links** setting.
 - In Markdown, plain text, reStructuredText, AsciiDoc, and LaTeX files, word changes on one line that are only a few short words apart are joined into one, so a rewritten sentence shows as one colored piece. Before, words both versions share, such as "the" and "a", split it into many small pieces, each with a thin bar on the other side.
 
 ### Fixed

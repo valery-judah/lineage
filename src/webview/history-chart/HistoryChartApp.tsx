@@ -347,7 +347,7 @@ function Chart({ data, path }: { data: HistoryChartData; path: string }) {
                 >
                   <span className="hc-swatch" style={{ background: laneColor(index) }} />
                   <span className="hc-name">{row.name}</span>
-                  <span className="hc-count">{row.commits}</span>
+                  <span className="count">{row.commits}</span>
                 </div>
               ))}
             </div>

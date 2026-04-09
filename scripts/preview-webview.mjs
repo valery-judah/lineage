@@ -15,8 +15,8 @@
 // show the conflicts of the merge-conflict and rebase-conflict test repos ("&apply=false" opens
 // the merge tool without applying the non-conflicting changes). The commit graph shows the graph
 // and history test repos, and the File History Chart a file of the file-chart and history test
-// repos. The shared parts page shows the pills, hashes, file rows, notices, and buttons of
-// src/webview/shared in each of their states. The page stands in for the VS Code
+// repos. The shared parts page shows the pills, states, hashes, file rows, links, counts,
+// notices, and buttons of src/webview/shared in each of their states. The page stands in for the VS Code
 // webview API and sets the CSS variables VS Code would set. Colors come from VS Code's built-in
 // themes when VS Code is installed in the usual place (pick one on the start page), read with the
 // extension's own theme loader.
@@ -209,7 +209,7 @@ ${conflictRepos
       `<p><a href="/conflicts?repo=${repo}&theme=${encodeURIComponent(themeId)}">Conflicts page (${repo})</a> <span>the conflicted files of the ${repo} test repo; Merge… opens the merge tool</span></p>`,
   )
   .join('\n')}
-<p><a href="/parts?theme=${encodeURIComponent(themeId)}">Shared parts</a> <span>pills, hashes, file rows, notices, and buttons in each of their states</span></p>
+<p><a href="/parts?theme=${encodeURIComponent(themeId)}">Shared parts</a> <span>pills, states, hashes, file rows, links, counts, notices, and buttons in each of their states</span></p>
 <ul>${items}</ul></body></html>`;
 }
 

@@ -1,4 +1,4 @@
-// The tag that says how much of a file's uncommitted change is staged.
+// The mark that says how much of a file's uncommitted change is staged.
 import type { StagedCount } from '../../protocol/messages';
 import { plural } from '../../protocol/text';
 
@@ -6,10 +6,13 @@ function blocks(count: number): string {
   return plural(count, 'changed block');
 }
 
-/** "2 of 5 staged", "staged", or "partly staged", with a tooltip; undefined when nothing is. */
-export function stagedTag(
+/**
+ * ● when all of the change is staged, ◐ when part of it is, with how much in a sentence for the
+ * tooltip; undefined when nothing is.
+ */
+export function stagedMark(
   count: StagedCount | null | undefined,
-): { text: string; title: string } | undefined {
+): { mark: '●' | '◐'; title: string } | undefined {
   if (!count || (count.staged === 0 && count.partly === 0)) return undefined;
   const partly =
     count.partly === 0
@@ -19,7 +22,7 @@ export function stagedTag(
         : ` ${count.partly} blocks are partly staged.`;
   if (count.staged === count.blocks) {
     return {
-      text: 'staged',
+      mark: '●',
       title:
         count.blocks === 1
           ? 'The changed block is staged.'
@@ -28,12 +31,12 @@ export function stagedTag(
   }
   if (count.staged === 0) {
     return {
-      text: 'partly staged',
+      mark: '◐',
       title: `Of ${blocks(count.blocks)}, none is staged fully.${partly}`,
     };
   }
   return {
-    text: `${count.staged} of ${count.blocks} staged`,
+    mark: '◐',
     title: `${count.staged} of ${blocks(count.blocks)} are staged.${partly}`,
   };
 }

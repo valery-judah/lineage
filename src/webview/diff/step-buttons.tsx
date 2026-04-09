@@ -41,7 +41,7 @@ export function FileSteps({
         disabled={!previous.enabled}
         onClick={() => onStep(-1)}
       />
-      <span className="tool-count" title={listTitle}>
+      <span className="count tool-count" title={listTitle}>
         {index}/{plural(count, 'file')}
       </span>
       <IconButton

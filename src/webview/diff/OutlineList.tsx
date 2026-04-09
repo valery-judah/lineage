@@ -1,8 +1,16 @@
 import type { CSSProperties } from 'react';
 import type { OutlineChange } from '../../protocol/messages';
+import { capitalize } from '../../protocol/text';
 import { MenuTitle, PopupMenu } from '../shared/PopupMenu';
+import { StateMark } from '../shared/states';
 import { Icon } from '../shared/toolbar';
-import { outlineKey, outlineTag, outlineTitle, visibleOutline } from './outline-items';
+import {
+  OUTLINE_MARKS,
+  outlineKey,
+  outlineTag,
+  outlineTitle,
+  visibleOutline,
+} from './outline-items';
 
 const KIND_ICONS: Record<OutlineChange['kind'], string> = {
   function: 'symbol-function',
@@ -26,11 +34,12 @@ export function OutlineList({
     <ul className="outline-list">
       {items.map((item) => {
         const tag = outlineTag(item);
+        const mark = tag && OUTLINE_MARKS[tag];
         return (
           <li key={outlineKey(item)}>
             <button
               type="button"
-              className={`outline-row outline-${item.status}`}
+              className={`outline-row outline-${item.status}${tag === 'formatting' ? ' outline-formatting' : ''}`}
               style={{ '--depth': item.depth } as CSSProperties}
               title={outlineTitle(item)}
               onClick={() => onPick(item)}
@@ -42,7 +51,7 @@ export function OutlineList({
                 )}
                 {item.name}
               </span>
-              {tag && <span className="outline-tag">{tag}</span>}
+              {tag && mark && <StateMark mark={mark} tone={item.status} title={capitalize(tag)} />}
             </button>
           </li>
         );

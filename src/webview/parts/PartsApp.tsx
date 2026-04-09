@@ -3,10 +3,11 @@
 // so main.tsx loads it on its own.
 import type { CSSProperties, ReactNode } from 'react';
 import type { Version } from '../../protocol/messages';
-import { Button, LinkButton } from '../shared/buttons';
+import { Button, Link, LinkButton } from '../shared/buttons';
 import { LineCounts, PathLabel, StatusLetter } from '../shared/files';
 import { Notice } from '../shared/Notice';
 import { Hash, Person, RefPill, VersionLabel, When } from '../shared/names';
+import { StateMark, type StateMarkTone, StateTag } from '../shared/states';
 import { IconButton } from '../shared/toolbar';
 
 const SHA = '142711ea11308508b9497f4a48b1b9c5c52b5823';
@@ -62,6 +63,16 @@ const VERSIONS: Version[] = [
   { kind: 'none', reason: 'firstCommit' },
 ];
 
+const MARKS: [string, StateMarkTone, string][] = [
+  ['A', 'added', 'Added'],
+  ['D', 'removed', 'Removed'],
+  ['M', 'changed', 'Modified'],
+  ['R', 'changed', 'Renamed'],
+  ['⇅', 'moved', 'Moved'],
+  ['●', 'staged', 'Staged'],
+  ['◐', 'staged', 'Partly staged'],
+];
+
 const FILES: { status: string; path: string; previousPath?: string; counts?: [number, number] }[] =
   [
     { status: 'M', path: 'src/textkit/strings.py', counts: [12, 3] },
@@ -110,6 +121,35 @@ export function PartsApp() {
             Rebasing <RefPill kind="branch" name="feature/priority" /> onto{' '}
             <RefPill kind="branch" name="main" current />
           </span>
+        </div>
+      </Section>
+
+      <Section title="States">
+        <div style={column}>
+          <div style={row}>
+            {MARKS.map(([mark, tone, word]) => (
+              <span key={word}>
+                <StateMark mark={mark} tone={tone} title={word} />{' '}
+                <span className="muted">{word}</span>
+              </span>
+            ))}
+          </div>
+          <div style={fileRow}>
+            <StatusLetter status="M" />
+            <PathLabel path="src/textkit/strings.py" />
+            <StateMark mark="●" tone="staged" title="All 3 changed blocks are staged." />
+            <LineCounts added={12} deleted={3} />
+          </div>
+          <div style={fileRow}>
+            <StatusLetter status="M" />
+            <PathLabel path="src/textkit/cache.py" />
+            <StateMark mark="◐" tone="staged" title="2 of 5 changed blocks are staged." />
+            <LineCounts added={7} deleted={4} />
+          </div>
+          <div style={row}>
+            <StateTag title="Compared the code’s syntax trees.">Structure diff</StateTag>
+            <StateTag title="Compared lines, then words.">Line diff</StateTag>
+          </div>
         </div>
       </Section>
 
@@ -166,6 +206,27 @@ export function PartsApp() {
         </div>
       </Section>
 
+      <Section title="Links and counts">
+        <div style={column}>
+          <span>
+            Fix the total for empty input (
+            <Link href="https://example.com/issues/42" title="https://example.com/issues/42">
+              #42
+            </Link>
+            )
+          </span>
+          <div style={row}>
+            <LinkButton onClick={nothing}>Show all</LinkButton>
+            <Hash sha={SHA} onOpen={nothing} />
+          </div>
+          <div style={row}>
+            <span className="count">2/5 files</span>
+            <span className="count">12/40 commits</span>
+            <span className="count">128</span>
+          </div>
+        </div>
+      </Section>
+
       <Section title="Notices">
         <div style={column}>
           <Notice kind="info">
@@ -196,7 +257,6 @@ export function PartsApp() {
           <Button primary disabled title="Resolve every file first" onClick={nothing}>
             Continue Rebase
           </Button>
-          <LinkButton onClick={nothing}>Show all</LinkButton>
           <IconButton icon="refresh" title="Reload" onClick={nothing} />
         </div>
       </Section>

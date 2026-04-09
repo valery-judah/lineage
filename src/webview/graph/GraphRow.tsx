@@ -205,7 +205,7 @@ export function CommitRow({
         </div>
       )}
       {settings.showDateColumn && <div className="graph-date">{commit.date}</div>}
-      {settings.showHashColumn && <div className="graph-hash">{shortSha(commit.sha)}</div>}
+      {settings.showHashColumn && <div className="graph-hash hash">{shortSha(commit.sha)}</div>}
     </div>
   );
 }

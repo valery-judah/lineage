@@ -1,7 +1,8 @@
 import type { CommitFile, StagedCount } from '../../protocol/messages';
 import { parentName, versionLabel } from '../../protocol/text';
 import { LineCounts, PathLabel, StatusLetter } from '../shared/files';
-import { stagedTag } from './staged';
+import { StateMark } from '../shared/states';
+import { stagedMark } from './staged';
 
 /**
  * A key that tells the page's files apart, also when one file is listed once per parent, or a
@@ -26,26 +27,22 @@ export function FileLabel({
   /** For comparisons with the working tree: how much of its uncommitted change is staged. */
   staged?: StagedCount | null | undefined;
 }) {
-  const tag = stagedTag(staged);
+  const mark = stagedMark(staged);
   return (
     <>
       <StatusLetter status={file.status} />
       <PathLabel path={file.path} previousPath={file.previousPath} />
       {file.parentIndex !== undefined && (
         <span
-          className="file-tag"
+          className="file-state"
           title={`Compared with the ${parentName(file.parentIndex)}${file.before ? `, ${versionLabel(file.before)}` : ''}`}
         >
           vs {parentName(file.parentIndex)}
         </span>
       )}
-      {tag && (
-        <span className="file-tag staged" title={tag.title}>
-          {tag.text}
-        </span>
-      )}
+      {mark && <StateMark mark={mark.mark} tone="staged" title={mark.title} />}
       {file.resolved && (
-        <span className="file-tag resolved" title={RESOLVED_TITLE}>
+        <span className="file-state resolved" title={RESOLVED_TITLE}>
           resolved
         </span>
       )}
