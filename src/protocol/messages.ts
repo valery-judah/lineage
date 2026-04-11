@@ -170,6 +170,14 @@ export interface PaneSizes {
   graphDetailsWidth?: number;
   /** In the commit graph's details, the changed files' share of the height, from 0 to 1. */
   graphDetailsSplit?: number;
+  /** The most width the commit graph's lines take, in pixels. With few lines, they take less. */
+  graphLanesWidth?: number;
+  /** The width of the commit graph's Author column, in pixels. */
+  graphAuthorWidth?: number;
+  /** The width of the commit graph's Date column, in pixels. */
+  graphDateWidth?: number;
+  /** The width of the commit graph's Hash column, in pixels. */
+  graphHashWidth?: number;
 }
 
 /** The diff viewer's settings (lineage.diff.*), which its toolbar changes. */

@@ -5,8 +5,15 @@ import type {
   GraphRef,
   GraphViewData,
   GraphViewSettings,
+  PaneSizes,
 } from '../../protocol/messages';
-import { type GraphPanel, graphPanelWidth } from '../../protocol/pane-sizes';
+import {
+  GRAPH_MESSAGE_MIN,
+  type GraphColumn,
+  type GraphPanel,
+  graphColumnSizes,
+  graphPanelWidth,
+} from '../../protocol/pane-sizes';
 import { Button } from '../shared/buttons';
 import { Notice } from '../shared/Notice';
 import { MenuCheck, MenuTitle, PopupMenu } from '../shared/PopupMenu';
@@ -21,7 +28,7 @@ import { useGraphSettings } from './settings';
 
 /** Rows drawn above and below the visible ones, so fast scrolling doesn't show gaps. */
 const OVERSCAN = 20;
-/** Lanes shown before the graph column stops growing. */
+/** Lanes shown before the graph column stops growing, until its width is dragged. */
 const MAX_LANES = 16;
 /** Wait this long after typing before filtering. */
 const FILTER_DELAY_MS = 400;
@@ -33,6 +40,9 @@ const DATE_CHOICES = [
   { label: 'Last 30 days', since: '30 days ago' },
   { label: 'Last year', since: '1 year ago' },
 ];
+
+/** The width of a number of lanes, with a gap before the message. */
+const lanesWidth = (lanes: number) => lanes * LANE_WIDTH + 4;
 
 /** The commit graph: branches │ commits with their lines │ the selected commit. */
 export function GraphApp() {
@@ -94,10 +104,7 @@ export function GraphApp() {
   }, [path, data]);
 
   const rows = useMemo(() => (data?.lines ? layoutLanes(data.commits) : undefined), [data]);
-  const graphWidth = useMemo(() => {
-    const lanes = rows ? Math.max(1, ...rows.map((row) => row.width)) : 1;
-    return Math.min(lanes, MAX_LANES) * LANE_WIDTH + 4;
-  }, [rows]);
+  const lanes = useMemo(() => (rows ? Math.max(1, ...rows.map((row) => row.width)) : 1), [rows]);
   const refsBySha = useMemo(() => {
     const map = new Map<string, GraphRef[]>();
     const order = { branch: 0, remote: 1, tag: 2 };
@@ -198,12 +205,15 @@ export function GraphApp() {
     Math.ceil((scrollTop + viewHeight) / ROW_HEIGHT) + OVERSCAN,
   );
   const userEmail = data.userEmail?.toLowerCase();
-  // The message keeps 160px; the other columns give way first when the view is narrow.
+  // The message keeps its smallest width; the other columns give way first when the view is narrow.
+  // The lanes take the room they need, up to the width set by dragging. The variables are set by
+  // dragging the lines between the columns, which the named lines place (see styles.css).
   const columns = [
-    'minmax(160px, 1fr)',
-    settings.showAuthorColumn && 'minmax(0, 130px)',
-    settings.showDateColumn && 'minmax(0, 165px)',
-    settings.showHashColumn && 'minmax(0, 72px)',
+    `min(${lanesWidth(lanes)}px, var(--graph-lanes-width, ${lanesWidth(MAX_LANES)}px), 100% - ${GRAPH_MESSAGE_MIN}px)`,
+    `[message] minmax(${GRAPH_MESSAGE_MIN}px, 1fr)`,
+    settings.showAuthorColumn && '[author] minmax(0, var(--graph-author-width, 130px))',
+    settings.showDateColumn && '[date] minmax(0, var(--graph-date-width, 165px))',
+    settings.showHashColumn && '[hash] minmax(0, var(--graph-hash-width, 72px))',
   ].filter(Boolean);
   // The named lines place the lines to drag (see styles.css).
   const layout = [
@@ -220,7 +230,7 @@ export function GraphApp() {
       style={
         {
           gridTemplateColumns: layout.join(' '),
-          '--graph-columns': `${graphWidth}px ${columns.join(' ')}`,
+          '--graph-columns': columns.join(' '),
         } as React.CSSProperties
       }
     >
@@ -362,7 +372,7 @@ export function GraphApp() {
             onScroll={onScroll}
             onKeyDown={onKeyDown}
           >
-            <div style={{ height: data.commits.length * ROW_HEIGHT, position: 'relative' }}>
+            <div className="graph-rows" style={{ height: data.commits.length * ROW_HEIGHT }}>
               {data.commits.slice(first, last).map((commit, offset) => {
                 const index = first + offset;
                 return (
@@ -371,7 +381,6 @@ export function GraphApp() {
                     commit={commit}
                     index={index}
                     row={rows?.[index]}
-                    graphWidth={graphWidth}
                     refs={refsBySha.get(commit.sha) ?? []}
                     root={data.root}
                     selected={commit.sha === selected}
@@ -384,6 +393,18 @@ export function GraphApp() {
                   />
                 );
               })}
+              <div className="graph-column-sashes">
+                {rows && <ColumnSash column="graphLanesWidth" label="Graph width" />}
+                {settings.showAuthorColumn && (
+                  <ColumnSash column="graphAuthorWidth" label="Author column width" />
+                )}
+                {settings.showDateColumn && (
+                  <ColumnSash column="graphDateWidth" label="Date column width" />
+                )}
+                {settings.showHashColumn && (
+                  <ColumnSash column="graphHashWidth" label="Hash column width" />
+                )}
+              </div>
             </div>
           </div>
         )}
@@ -418,6 +439,44 @@ function panelWidth(sash: HTMLElement, panel: GraphPanel, x: number): number {
   const room = box.width - (other?.getBoundingClientRect().width ?? 0);
   const width = panel === 'graphBranchesWidth' ? x - box.left : box.right - x;
   return graphPanelWidth(panel, width, room);
+}
+
+/** Each column's cell in a row, and the line to drag at the column's inner edge. */
+const COLUMN_PARTS: Record<GraphColumn, { cell: string; sash: string }> = {
+  graphLanesWidth: { cell: '.graph-lanes', sash: 'graph-lanes-sash' },
+  graphAuthorWidth: { cell: '.graph-author', sash: 'graph-author-sash' },
+  graphDateWidth: { cell: '.graph-date', sash: 'graph-date-sash' },
+  graphHashWidth: { cell: '.graph-hash', sash: 'graph-hash-sash' },
+};
+
+/**
+ * The line between the message's side of a column and the column: after the lanes, and before the
+ * author, date, and hash. Dragging it changes that column, and the message takes the rest.
+ */
+function ColumnSash({ column, label }: { column: GraphColumn; label: string }) {
+  return (
+    <Sash
+      className={COLUMN_PARTS[column].sash}
+      size={column}
+      label={label}
+      measure={(x, sash) => columnSizes(sash, column, x)}
+    />
+  );
+}
+
+/** The sizes for a drag of a column's line to `x`, from the widths of the cells on screen. */
+function columnSizes(sash: HTMLElement, column: GraphColumn, x: number): PaneSizes {
+  const row = sash.closest('.graph-rows')?.querySelector('.graph-row');
+  const box = (cell: string) => row?.querySelector(cell)?.getBoundingClientRect();
+  const dragged = box(COLUMN_PARTS[column].cell);
+  const message = box('.graph-subject');
+  if (!dragged || !message) return {};
+  const width = column === 'graphLanesWidth' ? x - dragged.left : dragged.right - x;
+  const shown: Parameters<typeof graphColumnSizes>[2] = { message: message.width };
+  for (const key of Object.keys(COLUMN_PARTS) as GraphColumn[]) {
+    shown[key] = box(COLUMN_PARTS[key].cell)?.width;
+  }
+  return graphColumnSizes(column, width, shown);
 }
 
 function ViewMenu({

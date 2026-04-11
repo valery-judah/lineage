@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   diffSplit,
   fileListWidth,
+  graphColumnSizes,
   graphDetailsSplit,
   graphPanelWidth,
   paneSizeStyles,
@@ -54,6 +55,44 @@ describe('graphPanelWidth', () => {
   });
 });
 
+describe('graphColumnSizes', () => {
+  const wide = { graphLanesWidth: 60, message: 400, graphAuthorWidth: 130, graphDateWidth: 165 };
+  // The message has its smallest width, so the author and the date are cut.
+  const narrow = { graphLanesWidth: 60, message: 160, graphAuthorWidth: 90.4, graphDateWidth: 98 };
+
+  it('changes only the dragged column while the message has room', () => {
+    expect(graphColumnSizes('graphAuthorWidth', 180.4, wide)).toEqual({ graphAuthorWidth: 180 });
+    expect(graphColumnSizes('graphDateWidth', 100, wide)).toEqual({ graphDateWidth: 100 });
+    expect(graphColumnSizes('graphLanesWidth', 90, wide)).toEqual({ graphLanesWidth: 90 });
+  });
+
+  it('stops where the message has 160px left', () => {
+    expect(graphColumnSizes('graphAuthorWidth', 900, wide)).toEqual({ graphAuthorWidth: 370 });
+    expect(graphColumnSizes('graphLanesWidth', 900, wide)).toEqual({ graphLanesWidth: 300 });
+  });
+
+  it('keeps each column at its smallest width', () => {
+    expect(graphColumnSizes('graphAuthorWidth', -20, wide)).toEqual({ graphAuthorWidth: 40 });
+    expect(graphColumnSizes('graphLanesWidth', 2, wide)).toEqual({ graphLanesWidth: 18 });
+  });
+
+  it('keeps the other columns as they are on screen in a narrow view', () => {
+    expect(graphColumnSizes('graphAuthorWidth', 70, narrow)).toEqual({
+      graphAuthorWidth: 70,
+      graphDateWidth: 98,
+    });
+    expect(graphColumnSizes('graphLanesWidth', 40, narrow)).toEqual({
+      graphLanesWidth: 40,
+      graphAuthorWidth: 90,
+      graphDateWidth: 98,
+    });
+  });
+
+  it('changes nothing when a column is made wider in a narrow view', () => {
+    expect(graphColumnSizes('graphDateWidth', 120, narrow)).toEqual({});
+  });
+});
+
 describe('validPaneSizes', () => {
   it('keeps sizes within the limits', () => {
     expect(
@@ -63,6 +102,10 @@ describe('validPaneSizes', () => {
         graphBranchesWidth: 210.4,
         graphDetailsWidth: 400,
         graphDetailsSplit: 0.3,
+        graphLanesWidth: 18,
+        graphAuthorWidth: 99.6,
+        graphDateWidth: 120,
+        graphHashWidth: 60,
       }),
     ).toEqual({
       fileListWidth: 320,
@@ -70,6 +113,10 @@ describe('validPaneSizes', () => {
       graphBranchesWidth: 210,
       graphDetailsWidth: 400,
       graphDetailsSplit: 0.3,
+      graphLanesWidth: 18,
+      graphAuthorWidth: 100,
+      graphDateWidth: 120,
+      graphHashWidth: 60,
     });
   });
 
@@ -79,6 +126,9 @@ describe('validPaneSizes', () => {
     expect(validPaneSizes({ fileListWidth: 50, diffSplit: Number.NaN })).toEqual({});
     expect(
       validPaneSizes({ graphBranchesWidth: 90, graphDetailsWidth: 150, graphDetailsSplit: 0.9 }),
+    ).toEqual({});
+    expect(
+      validPaneSizes({ graphLanesWidth: 10, graphAuthorWidth: 39, graphDateWidth: '100' }),
     ).toEqual({});
   });
 });
@@ -92,6 +142,10 @@ describe('paneSizeStyles', () => {
         graphBranchesWidth: 200,
         graphDetailsWidth: 350,
         graphDetailsSplit: 0.25,
+        graphLanesWidth: 60,
+        graphAuthorWidth: 100,
+        graphDateWidth: 120,
+        graphHashWidth: 70,
       }),
     ).toEqual({
       '--file-list-width': '300px',
@@ -99,6 +153,10 @@ describe('paneSizeStyles', () => {
       '--graph-branches-width': '200px',
       '--graph-details-width': '350px',
       '--graph-details-split': '25%',
+      '--graph-lanes-width': '60px',
+      '--graph-author-width': '100px',
+      '--graph-date-width': '120px',
+      '--graph-hash-width': '70px',
     });
     expect(paneSizeStyles({})).toEqual({
       '--file-list-width': undefined,
@@ -106,6 +164,10 @@ describe('paneSizeStyles', () => {
       '--graph-branches-width': undefined,
       '--graph-details-width': undefined,
       '--graph-details-split': undefined,
+      '--graph-lanes-width': undefined,
+      '--graph-author-width': undefined,
+      '--graph-date-width': undefined,
+      '--graph-hash-width': undefined,
     });
   });
 });

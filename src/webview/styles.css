@@ -2072,6 +2072,43 @@ button.hash {
   outline: none;
 }
 
+/* At least as tall as the list, so the lines between the columns reach its bottom. */
+.graph-rows {
+  position: relative;
+  min-height: 100%;
+}
+
+/* The lines to drag between the columns, over the rows and placed by the same columns. */
+.graph-column-sashes {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: var(--graph-columns);
+  pointer-events: none;
+}
+
+.graph-column-sashes > .sash {
+  left: 0;
+  grid-column-end: auto;
+  pointer-events: auto;
+}
+
+.graph-lanes-sash {
+  grid-column-start: message;
+}
+
+.graph-author-sash {
+  grid-column-start: author;
+}
+
+.graph-date-sash {
+  grid-column-start: date;
+}
+
+.graph-hash-sash {
+  grid-column-start: hash;
+}
+
 .graph-row {
   position: absolute;
   user-select: none;
@@ -2127,6 +2164,12 @@ button.hash {
 
 .graph-row.mine .graph-summary {
   font-weight: 600;
+}
+
+/* As wide as its column. Lanes past the edge are cut, 4px before the message. */
+.graph-lanes {
+  width: 100%;
+  clip-path: inset(0 4px 0 0);
 }
 
 .graph-lanes line {
