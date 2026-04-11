@@ -166,6 +166,37 @@ export async function worktreeGitDir(worktree: string): Promise<string | undefin
   }
 }
 
+/** True when both folders are worktrees of one repository, or the same worktree. */
+export async function sameRepository(git: GitRunner, a: string, b: string): Promise<boolean> {
+  if (samePath(a, b)) return true;
+  const [first, second] = await Promise.all([sharedGitDir(git, a), sharedGitDir(git, b)]);
+  return first !== undefined && second !== undefined && samePath(first, second);
+}
+
+/**
+ * Of the worktrees at `folders`, the one that belongs to the repository with the worktree `root`:
+ * `root` itself when it's among them, else the first. Undefined when there's none.
+ */
+export async function worktreeAmong(
+  git: GitRunner,
+  folders: readonly string[],
+  root: string,
+): Promise<string | undefined> {
+  if (folders.some((folder) => samePath(folder, root))) return root;
+  for (const folder of folders) {
+    if (await sameRepository(git, folder, root)) return folder;
+  }
+  return undefined;
+}
+
+/** The Git folder that the repository's worktrees share; missing when the worktree's folder is. */
+async function sharedGitDir(git: GitRunner, worktree: string): Promise<string | undefined> {
+  const output = await git
+    .run(['rev-parse', '--git-common-dir'], { cwd: worktree })
+    .catch(() => '');
+  return output.trim() ? path.resolve(worktree, output.trim()) : undefined;
+}
+
 /** The merge, rebase, cherry-pick, revert, or bisect that the worktree is in the middle of. */
 export async function operationInProgress(gitDir: string): Promise<Operation | undefined> {
   for (const [file, operation] of OPERATION_FILES) {

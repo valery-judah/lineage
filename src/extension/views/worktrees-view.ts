@@ -1,12 +1,14 @@
 // The Worktrees view: the repository's worktrees, the ones this window has open first, with each
 // one's branch, uncommitted changes, an operation in progress, and the windows that have it open.
-// Expanding a worktree lists its changed files. Its buttons and right-click menu open, lock, and
-// delete worktrees. The view reads Git again when files change in the repository's .git folder,
-// and when another window's file says what it has open changed (see open-windows.ts).
+// Clicking a worktree shows its commits in the Commits view, and expanding it lists its changed
+// files. Its buttons and right-click menu open, lock, and delete worktrees. The view reads Git
+// again when files change in the repository's .git folder, and when another window's file says
+// what it has open changed (see open-windows.ts).
 import * as path from 'node:path';
 import * as vscode from 'vscode';
 import { plural } from '../../protocol/text';
 import { dateSource } from '../blame/settings';
+import { isOn } from '../features';
 import { gitErrorText } from '../git/runner';
 import type { Repository } from '../git/vscode-git';
 import {
@@ -44,9 +46,17 @@ const CHECK_DELAY_MS = 500;
 const STATE_FILES =
   '{HEAD,index,locked,MERGE_HEAD,CHERRY_PICK_HEAD,REVERT_HEAD,BISECT_LOG,rebase-merge,rebase-apply}';
 
+export const SHOW_WORKTREE_COMMITS_COMMAND = 'lineage.worktrees.showCommits';
+
 export class WorktreesView implements vscode.TreeDataProvider<WorktreesNode>, vscode.Disposable {
   private readonly changed = new vscode.EventEmitter<WorktreesNode | undefined>();
   readonly onDidChangeTreeData = this.changed.event;
+  private readonly changedInGit = new vscode.EventEmitter<void>();
+  /**
+   * Fires when something may have changed in any of the repository's worktrees, or on any branch,
+   * also while the view is hidden.
+   */
+  readonly onDidChangeInGit = this.changedInGit.event;
   private readonly disposables: vscode.Disposable[] = [];
   /** The .git folders watched, by pathKey. */
   private readonly watched = new Set<string>();
@@ -80,6 +90,7 @@ export class WorktreesView implements vscode.TreeDataProvider<WorktreesNode>, vs
     this.disposables.push(
       this.view,
       this.changed,
+      this.changedInGit,
       deps.gitApi.onDidOpenRepository((repository) => {
         this.watch(repository);
         this.pickRepository();
@@ -117,7 +128,7 @@ export class WorktreesView implements vscode.TreeDataProvider<WorktreesNode>, vs
   }
 
   getTreeItem(node: WorktreesNode): vscode.TreeItem {
-    return node.kind === 'worktree' ? worktreeItem(node.root, node.info) : fileItem(node);
+    return node.kind === 'worktree' ? worktreeItem(node) : fileItem(node);
   }
 
   async getChildren(node?: WorktreesNode): Promise<WorktreesNode[]> {
@@ -342,6 +353,7 @@ export class WorktreesView implements vscode.TreeDataProvider<WorktreesNode>, vs
 
   private changedOutside(): void {
     if (this.disposed) return;
+    this.changedInGit.fire();
     if (!this.view.visible) {
       this.stale = true;
       return;
@@ -366,7 +378,8 @@ function infosKey(infos: readonly WorktreeInfo[]): string {
   return JSON.stringify(infos);
 }
 
-function worktreeItem(root: string, info: WorktreeInfo): vscode.TreeItem {
+function worktreeItem(node: WorktreesNode & { kind: 'worktree' }): vscode.TreeItem {
+  const { root, info } = node;
   const expandable = !info.missing && info.changes !== 0;
   const item = new vscode.TreeItem(
     info.name,
@@ -378,7 +391,16 @@ function worktreeItem(root: string, info: WorktreeInfo): vscode.TreeItem {
     info.missing ? new vscode.ThemeColor('list.warningForeground') : undefined,
   );
   item.description = worktreeDescription(info);
-  item.tooltip = worktreeTooltip(root, info);
+  // With the Commits view off, a click expands the worktree.
+  const showsCommits = !info.missing && isOn('lineage.views.commits.enabled');
+  item.tooltip = worktreeTooltip(root, info, showsCommits);
+  if (showsCommits) {
+    item.command = {
+      command: SHOW_WORKTREE_COMMITS_COMMAND,
+      title: 'Show Commits',
+      arguments: [node],
+    };
+  }
   // Menus pick their items by these words: worktree:main:here:missing:locked:branch.
   item.contextValue = [
     'worktree',
@@ -393,7 +415,11 @@ function worktreeItem(root: string, info: WorktreeInfo): vscode.TreeItem {
   return item;
 }
 
-function worktreeTooltip(root: string, info: WorktreeInfo): vscode.MarkdownString {
+function worktreeTooltip(
+  root: string,
+  info: WorktreeInfo,
+  showsCommits: boolean,
+): vscode.MarkdownString {
   const { worktree, branch } = info;
   const lines: string[] = [];
   if (info.missing) {
@@ -426,6 +452,7 @@ function worktreeTooltip(root: string, info: WorktreeInfo): vscode.MarkdownStrin
     const unsaved = window.unsaved > 0 ? `, with ${plural(window.unsaved, 'unsaved file')}` : '';
     lines.push(`Open in ${name}${unsaved}.`);
   }
+  if (showsCommits) lines.push('Click to show its commits in the Commits view.');
   return rowTooltip({
     title: {
       icon: commands.worktreeIcon(info),

@@ -52,7 +52,7 @@ export const FEATURE_SWITCHES: readonly FeatureSwitch[] = [
   {
     setting: 'lineage.views.commits.enabled',
     label: 'Commits view',
-    detail: 'The current branch’s commits in the Lineage sidebar',
+    detail: 'The commits of the current branch, or of a worktree you click, in the Lineage sidebar',
   },
   {
     setting: 'lineage.views.branches.enabled',

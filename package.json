@@ -193,6 +193,30 @@
         "icon": "$(refresh)"
       },
       {
+        "command": "lineage.commits.showOwn",
+        "title": "Show Only This Branch’s Commits",
+        "category": "Lineage",
+        "icon": "$(filter)"
+      },
+      {
+        "command": "lineage.commits.showAll",
+        "title": "Show All Commits",
+        "category": "Lineage",
+        "icon": "$(filter-filled)"
+      },
+      {
+        "command": "lineage.commits.showThisWindow",
+        "title": "Show This Window’s Commits",
+        "category": "Lineage",
+        "icon": "$(home)"
+      },
+      {
+        "command": "lineage.commits.openFile",
+        "title": "Open File",
+        "category": "Lineage",
+        "icon": "$(go-to-file)"
+      },
+      {
         "command": "lineage.commits.loadMore",
         "title": "Load More Commits",
         "category": "Lineage"
@@ -286,6 +310,11 @@
       {
         "command": "lineage.worktrees.switch",
         "title": "Switch Worktree…",
+        "category": "Lineage"
+      },
+      {
+        "command": "lineage.worktrees.showCommits",
+        "title": "Show Commits",
         "category": "Lineage"
       },
       {
@@ -764,6 +793,22 @@
           "when": "false"
         },
         {
+          "command": "lineage.commits.showOwn",
+          "when": "false"
+        },
+        {
+          "command": "lineage.commits.showAll",
+          "when": "false"
+        },
+        {
+          "command": "lineage.commits.showThisWindow",
+          "when": "false"
+        },
+        {
+          "command": "lineage.commits.openFile",
+          "when": "false"
+        },
+        {
           "command": "lineage.commits.loadMore",
           "when": "false"
         },
@@ -833,6 +878,10 @@
         },
         {
           "command": "lineage.worktrees.refresh",
+          "when": "false"
+        },
+        {
+          "command": "lineage.worktrees.showCommits",
           "when": "false"
         },
         {
@@ -1202,6 +1251,21 @@
           "group": "1_compare@1"
         },
         {
+          "command": "lineage.commits.showThisWindow",
+          "when": "view == lineage.commits && lineage.commits.otherWorktree",
+          "group": "navigation@0"
+        },
+        {
+          "command": "lineage.commits.showOwn",
+          "when": "view == lineage.commits && lineage.commits.mode == all",
+          "group": "navigation@4"
+        },
+        {
+          "command": "lineage.commits.showAll",
+          "when": "view == lineage.commits && lineage.commits.mode == own",
+          "group": "navigation@4"
+        },
+        {
           "command": "lineage.commits.refresh",
           "when": "view == lineage.commits",
           "group": "navigation"
@@ -1419,6 +1483,16 @@
           "group": "1_open@3"
         },
         {
+          "command": "lineage.commits.openFile",
+          "when": "view == lineage.commits && viewItem == branchFile",
+          "group": "inline"
+        },
+        {
+          "command": "lineage.commits.openFile",
+          "when": "view == lineage.commits && viewItem == branchFile",
+          "group": "1_open@1"
+        },
+        {
           "command": "lineage.branches.checkOut",
           "when": "view == lineage.branches && viewItem =~ /^(branch|worktreeBranch)$/",
           "group": "inline@1"
@@ -1517,6 +1591,11 @@
           "command": "lineage.worktrees.openContainingFolder",
           "when": "isLinux && view == lineage.worktrees && viewItem =~ /^worktree(?!.*:missing)/",
           "group": "2_folder@2"
+        },
+        {
+          "command": "lineage.worktrees.showCommits",
+          "when": "config.lineage.views.commits.enabled && view == lineage.worktrees && viewItem =~ /^worktree(?!.*:missing)/",
+          "group": "3_compare@0"
         },
         {
           "command": "lineage.worktrees.compareWithCurrent",
@@ -1899,6 +1978,12 @@
           "default": true,
           "markdownDescription": "Show the **Commits** view in the Lineage sidebar."
         },
+        "lineage.views.commits.baseBranch": {
+          "type": "string",
+          "scope": "resource",
+          "default": "",
+          "markdownDescription": "The branch that the **Commits** view compares with when it shows only a branch’s own commits, such as `develop` or `origin/develop`. Empty: the repository’s default branch, the one `origin` points to, or else `main` or `master`."
+        },
         "lineage.views.branches.enabled": {
           "type": "boolean",
           "default": true,
@@ -2138,6 +2223,11 @@
           "type": "boolean",
           "default": true,
           "markdownDescription": "The Commit Graph view in the panel: every branch’s commits with the lines between them, filters, and the selected commit’s files."
+        },
+        "lineage.graph.followWorktree": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "When you click a worktree in the **Worktrees** view, highlight its branch in the Commit Graph and select its last commit. The graph doesn’t open on its own."
         },
         "lineage.graph.showBranchesPanel": {
           "type": "boolean",

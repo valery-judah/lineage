@@ -123,7 +123,8 @@ export async function readGraphRefs(git: GitRunner, root: string): Promise<Graph
 
 /**
  * Commits HEAD contains among the newest `limit` of its history: enough to mark the current
- * branch's commits among the graph's newest `limit` commits.
+ * branch's commits among the graph's newest `limit` commits. `root` can be another worktree's
+ * folder, for the branch checked out there.
  */
 export async function headCommits(git: GitRunner, root: string, limit: number): Promise<string[]> {
   const output = await git

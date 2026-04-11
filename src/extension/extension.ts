@@ -54,7 +54,12 @@ import { REVISION_SCHEME, RevisionDocumentProvider } from './revisions/revision-
 import { showStagedChanges, showUnstagedChanges } from './staging/staging';
 import { type BranchesNode, BranchesView } from './views/branches-view';
 import { type ChangesNode, ChangesView, OPEN_CHANGED_FILE_COMMAND } from './views/changes-view';
-import { CommitsView } from './views/commits-view';
+import type { CommitsNode } from './views/commits-contents';
+import {
+  CommitsView,
+  OPEN_BRANCH_CHANGES_COMMAND,
+  OPEN_BRANCH_FILE_COMMAND,
+} from './views/commits-view';
 import { FILE_HISTORY_CHART_VIEW_ID, FileHistoryChartView } from './views/file-history-chart';
 import { type FileHistoryNode, FileHistoryView } from './views/file-history-view';
 import { type FunctionHistoryNode, FunctionHistoryView } from './views/function-history-view';
@@ -72,7 +77,11 @@ import {
   type StashesNode,
   StashesView,
 } from './views/stashes-view';
-import { type WorktreesNode, WorktreesView } from './views/worktrees-view';
+import {
+  SHOW_WORKTREE_COMMITS_COMMAND,
+  type WorktreesNode,
+  WorktreesView,
+} from './views/worktrees-view';
 import { DiffPanel } from './webviews/diff-panel';
 import { storePaneSizesIn } from './webviews/pane-sizes';
 import { OpenWindows } from './worktrees/open-windows';
@@ -93,7 +102,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   const fileBlame = new FileBlameAnnotations(blame, gitApi);
   const toggleFileBlame = () => fileBlame.toggle(vscode.window.activeTextEditor);
   const authorLens = new AuthorCodeLens(blame, engine);
-  const commitsView = new CommitsView(git, gitApi);
+  const commitsView = new CommitsView(revisions, context.workspaceState);
   const branchesView = new BranchesView(revisions);
   // Each window's file of the worktrees it has open, in a folder all windows share.
   const openWindows = new OpenWindows(
@@ -214,6 +223,25 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
       stashesView.refresh();
     }),
     registerCommand('lineage.commits.loadMore', async () => commitsView.loadMore()),
+    registerCommand('lineage.commits.showOwn', () => commitsView.setMode('own')),
+    registerCommand('lineage.commits.showAll', () => commitsView.setMode('all')),
+    registerCommand('lineage.commits.showThisWindow', () => commitsView.showThisWindow()),
+    registerCommand(OPEN_BRANCH_CHANGES_COMMAND, (node) =>
+      commitsView.openChanges(node as CommitsNode),
+    ),
+    registerCommand(OPEN_BRANCH_FILE_COMMAND, (node) =>
+      commitsView.openChangedFile(node as CommitsNode),
+    ),
+    registerCommand('lineage.commits.openFile', (node) =>
+      commitsView.openFile(node as CommitsNode),
+    ),
+    worktreesView.onDidChangeInGit(() => commitsView.changedOutside()),
+    registerCommand(SHOW_WORKTREE_COMMITS_COMMAND, (arg) => {
+      const { root, info } = arg as WorktreesNode;
+      return commitsView.showWorktree({ root, folder: info.worktree.path });
+    }),
+    commitsView.onDidPickWorktree((worktree) => void graphView.follow(worktree)),
+    worktreesView.onDidChangeInGit(() => void graphView.checkFollowed()),
     registerCommand('lineage.branches.refresh', async () => branchesView.refresh()),
     registerCommand('lineage.branches.loadMore', async (node) =>
       branchesView.loadMore(node as BranchesNode),

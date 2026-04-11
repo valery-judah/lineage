@@ -26,9 +26,11 @@ import {
   parseWorktrees,
   removeWorktree,
   repairWorktree,
+  sameRepository,
   statusLetter,
   unlockWorktree,
   type Worktree,
+  worktreeAmong,
   worktreeFiles,
   worktreeGitDir,
 } from '../../../src/extension/git/worktrees';
@@ -228,6 +230,40 @@ describe('worktreeGitDir and operationInProgress', () => {
     expect(await operationInProgress(gitDir)).toBe('merge');
     run(folder, 'merge', '--abort');
     expect(await operationInProgress(gitDir)).toBeUndefined();
+  });
+});
+
+describe('sameRepository and worktreeAmong', () => {
+  const other = () => at('other-repo');
+  beforeAll(() => {
+    mkdirSync(other());
+    run(other(), 'init', '-q', '-b', 'main');
+  });
+
+  it('tells worktrees of one repository from another repository', async () => {
+    // Another repository's folder inside a worktree isn't the worktree's repository.
+    const nested = join(at('wt-feature'), 'nested');
+    mkdirSync(nested);
+    run(nested, 'init', '-q', '-b', 'main');
+
+    expect(await sameRepository(git, root, root)).toBe(true);
+    expect(await sameRepository(git, root, at('wt-feature'))).toBe(true);
+    expect(await sameRepository(git, at('wt-detached'), at('wt-feature'))).toBe(true);
+    expect(await sameRepository(git, root, other())).toBe(false);
+    expect(await sameRepository(git, at('wt-feature'), nested)).toBe(false);
+    expect(await sameRepository(git, root, at('wt-gone'))).toBe(false);
+
+    rmSync(nested, { recursive: true, force: true });
+  });
+
+  it('finds the worktree that a window has open', async () => {
+    const feature = at('wt-feature');
+    // A file of the feature worktree is open in the main worktree's window.
+    expect(await worktreeAmong(git, [other(), root], feature)).toBe(root);
+    // The window has both open as folders.
+    expect(await worktreeAmong(git, [root, feature], feature)).toBe(feature);
+    expect(await worktreeAmong(git, [other()], feature)).toBeUndefined();
+    expect(await worktreeAmong(git, [], feature)).toBeUndefined();
   });
 });
 

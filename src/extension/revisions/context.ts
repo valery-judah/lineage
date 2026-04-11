@@ -1,11 +1,13 @@
 // The file a revision command works on: the active editor's file, either the working copy or a
 // read-only copy at a commit.
+import { existsSync } from 'node:fs';
 import * as path from 'node:path';
 import * as vscode from 'vscode';
 import type { EngineClient } from '../engine-client';
 import { type FileRevision, fileAtRevision, fileHistory } from '../git/log';
 import type { GitRunner } from '../git/runner';
 import type { GitApi } from '../git/vscode-git';
+import { worktreeAmong } from '../git/worktrees';
 import { parseRevisionUri, type RevisionRef } from './revision-documents';
 
 export interface RevisionDeps {
@@ -39,6 +41,34 @@ export function currentRepositoryRoot(gitApi: GitApi): string | undefined {
   if (!repository)
     void vscode.window.showInformationMessage('Open a folder with a Git repository first.');
   return repository?.rootUri.fsPath;
+}
+
+/**
+ * The worktree this window has open as a folder, for the repository with the worktree at `root`,
+ * or else `root`. VS Code's Git extension also opens the repository of every file opened in an
+ * editor, so `root` can be a worktree that only has a file open here.
+ */
+export async function windowWorktree(
+  { git, gitApi }: Pick<RevisionDeps, 'git' | 'gitApi'>,
+  root: string,
+): Promise<string> {
+  return (await worktreeAmong(git, folderRoots(gitApi), root)) ?? root;
+}
+
+/**
+ * The repository to show when no file says which: the first that this window has open as a folder,
+ * or else any open one. Leaves out worktrees whose folder was deleted.
+ */
+export function firstRepositoryRoot(gitApi: GitApi): string | undefined {
+  const open = gitApi.repositories.map(({ rootUri }) => rootUri.fsPath);
+  return [...folderRoots(gitApi), ...open].find((folder) => existsSync(folder));
+}
+
+/** The worktrees that the window's folders are in. */
+function folderRoots(gitApi: GitApi): string[] {
+  return (vscode.workspace.workspaceFolders ?? []).flatMap(
+    ({ uri }) => gitApi.getRepository(uri)?.rootUri.fsPath ?? [],
+  );
 }
 
 /** The active editor's file. Shows a message and returns undefined when there's none. */

@@ -1,73 +1,101 @@
-// The Commits view: the current branch's commits, its status against the upstream branch, and
-// incoming commits. Expanding a commit lists its changed files.
+// The Commits view: a branch's commits, its status against the upstream branch, and incoming
+// commits. Expanding a commit lists its changed files. The branch is the current one, or that of
+// the worktree clicked in the Worktrees view. The view lists all the branch's commits, or only
+// its own: those the base branch, such as main, doesn't have, with all the files that differ.
+import { existsSync } from 'node:fs';
 import * as path from 'node:path';
 import * as vscode from 'vscode';
-import {
-  capitalize,
-  joinFacts,
-  operationHeading,
-  operationStep,
-  plural,
-} from '../../protocol/text';
+import { capitalize, joinFacts, plural } from '../../protocol/text';
 import { isOn } from '../features';
-import {
-  type BranchStatus,
-  branchStatus,
-  type ChangedFile,
-  type Commit,
-  commitDetails,
-  listCommits,
-  revList,
-} from '../git/commits';
+import type { BranchFile } from '../git/base-branch';
+import { commitDetails, listCommits } from '../git/commits';
 import { tagsByCommit } from '../git/log';
-import type { GitRunner } from '../git/runner';
-import type { GitApi, Repository } from '../git/vscode-git';
-import { readConflictedFiles, readOperation } from '../merge/conflict-state';
+import { gitErrorText } from '../git/runner';
+import type { Repository } from '../git/vscode-git';
+import { samePath, sameRepository } from '../git/worktrees';
 import { autolinksFor } from '../remotes/issue-links';
+import { showComparedFile, showComparison } from '../revisions/compare-refs';
+import { firstRepositoryRoot, type RevisionDeps, windowWorktree } from '../revisions/context';
+import { WORKING_TREE } from '../revisions/pick';
 import { detachedLabel, detachedSentence } from '../text/refs';
 import { trackingDescription, trackingSentence } from '../text/tracking';
-import { changedFileItem, commitItem } from './items';
+import {
+  type BaseCounts,
+  type CommitsContents,
+  type CommitsMode,
+  type CommitsNode,
+  readCommitsContents,
+} from './commits-contents';
+import { changedFileItem, commitItem, fileRow } from './items';
 import { rowTooltip } from './tooltip';
 
 const PAGE_SIZE = 50;
 
-type Node =
-  | { kind: 'status'; root: string; status: BranchStatus }
-  /** A merge, rebase, cherry-pick, or revert in progress. */
-  | { kind: 'operation'; root: string; title: string; step?: string; conflicts: number }
-  | { kind: 'incoming'; root: string; count: number }
-  | {
-      kind: 'commit';
-      root: string;
-      commit: Commit;
-      unpushed: boolean;
-      incoming: boolean;
-      tags: string[];
-    }
-  | {
-      kind: 'file';
-      root: string;
-      commit: Commit;
-      index: number;
-      file: ChangedFile;
-      /** All files of the commit, so the diff viewer can step through them. */
-      files: ChangedFile[];
-    }
-  | { kind: 'more'; root: string };
+/** Waits for a burst of changes to end before reading the commits again. */
+const CHECK_DELAY_MS = 500;
 
-export class CommitsView implements vscode.TreeDataProvider<Node>, vscode.Disposable {
-  private readonly changed = new vscode.EventEmitter<Node | undefined>();
+/** The branch that the view compares with; empty for the repository's default branch. */
+const BASE_BRANCH_SETTING = 'lineage.views.commits.baseBranch';
+
+/**
+ * The commits listed until the title bar's switch changes them, and where the workspace keeps the
+ * change. A worktree picked in the Worktrees view has a switch of its own: it's picked to see how
+ * it differs, whatever the window's own branch shows.
+ */
+const MODES = {
+  window: { key: 'lineage.commits.mode', initial: 'all' },
+  picked: { key: 'lineage.commits.pickedMode', initial: 'own' },
+} as const;
+
+export const OPEN_BRANCH_CHANGES_COMMAND = 'lineage.commits.openBranchChanges';
+export const OPEN_BRANCH_FILE_COMMAND = 'lineage.commits.openBranchFile';
+
+/** A worktree picked in the Worktrees view. */
+export interface PickedWorktree {
+  /** The repository's active worktree. */
+  root: string;
+  /** The picked worktree's folder. */
+  folder: string;
+}
+
+/** What the view shows. */
+interface Shown extends CommitsContents {
+  /** Another worktree than this window's own, which the title bar has a button to go back to. */
+  otherWorktree: boolean;
+}
+
+export class CommitsView implements vscode.TreeDataProvider<CommitsNode>, vscode.Disposable {
+  private readonly changed = new vscode.EventEmitter<CommitsNode | undefined>();
   readonly onDidChangeTreeData = this.changed.event;
+  private readonly pickedChanged = new vscode.EventEmitter<{
+    root: string;
+    folder: string | undefined;
+  }>();
+  /** Fires when a worktree is picked, or without a `folder` when the view is back to `root`. */
+  readonly onDidPickWorktree = this.pickedChanged.event;
   private readonly disposables: vscode.Disposable[] = [];
   private readonly watched = new Set<string>();
-  private readonly view: vscode.TreeView<Node>;
+  private readonly view: vscode.TreeView<CommitsNode>;
+  /** What the view shows while no worktree is picked, and where commands on commits work. */
   private root: string | undefined;
+  /** The folder of the worktree picked in the Worktrees view. */
+  private picked: string | undefined;
   private limit = PAGE_SIZE;
+  /** Contents a check read, for the redraw it starts to show. */
+  private loaded: Shown | undefined;
+  private shown: Shown | undefined;
+  /** Increases with every read for the view, so a slow, outdated one is dropped. */
+  private version = 0;
+  /** Set when the contents may have changed while the view was hidden. */
+  private stale = false;
+  private timer: ReturnType<typeof setTimeout> | undefined;
+  private disposed = false;
 
   constructor(
-    private readonly git: GitRunner,
-    private readonly gitApi: GitApi,
+    private readonly deps: RevisionDeps,
+    private readonly state: vscode.Memento,
   ) {
+    const { gitApi } = deps;
     this.view = vscode.window.createTreeView('lineage.commits', {
       treeDataProvider: this,
       showCollapseAll: true,
@@ -76,34 +104,103 @@ export class CommitsView implements vscode.TreeDataProvider<Node>, vscode.Dispos
     this.disposables.push(
       this.view,
       this.changed,
+      this.pickedChanged,
       gitApi.onDidOpenRepository((repository) => {
         this.watch(repository);
-        this.pickRepository();
+        void this.pickRepository();
       }),
       // Follow the repository of the file being edited.
-      vscode.window.onDidChangeActiveTextEditor(() => this.pickRepository()),
+      vscode.window.onDidChangeActiveTextEditor(() => void this.pickRepository()),
+      this.view.onDidChangeVisibility(({ visible }) => {
+        if (visible && this.stale) void this.check();
+      }),
+      vscode.workspace.onDidChangeConfiguration((event) => {
+        if (event.affectsConfiguration(BASE_BRANCH_SETTING)) this.refresh();
+      }),
     );
-    this.pickRepository();
+    void this.pickRepository();
   }
 
   refresh(): void {
     this.limit = PAGE_SIZE;
-    this.changed.fire(undefined);
+    this.redraw();
   }
 
   loadMore(): void {
     this.limit += PAGE_SIZE;
-    this.changed.fire(undefined);
+    this.redraw();
   }
 
   dispose(): void {
+    this.disposed = true;
+    clearTimeout(this.timer);
     for (const disposable of this.disposables) disposable.dispose();
   }
 
-  getTreeItem(node: Node): vscode.TreeItem {
+  /** Shows the commits of a worktree, and opens the view when it's collapsed. */
+  async showWorktree({ root, folder }: PickedWorktree): Promise<void> {
+    this.picked = folder;
+    const own = await windowWorktree(this.deps, root);
+    // Another worktree was picked meanwhile.
+    if (this.picked !== folder) return;
+    this.root = own;
+    this.pick(folder);
+    if (!this.view.visible) await vscode.commands.executeCommand('lineage.commits.focus');
+  }
+
+  /** Goes back from another worktree to this window's own. */
+  async showThisWindow(): Promise<void> {
+    const root = this.activeRoot() ?? this.root;
+    if (!root) return;
+    this.root = await windowWorktree(this.deps, root);
+    this.pick(undefined);
+  }
+
+  private pick(folder: string | undefined): void {
+    this.picked = folder;
+    if (this.root) this.pickedChanged.fire({ root: this.root, folder });
+    this.refresh();
+  }
+
+  /** The title bar's switch: the branch's own commits, or all of them. */
+  async setMode(mode: CommitsMode): Promise<void> {
+    await this.state.update(MODES[this.picked ? 'picked' : 'window'].key, mode);
+    this.refresh();
+  }
+
+  /** Opens every file that differs from the base branch on one page. */
+  async openChanges(node: CommitsNode): Promise<void> {
+    if (node.kind !== 'changes') return;
+    const { files, from } = node.since;
+    await showComparison(this.deps, node.folder, from, WORKING_TREE, {
+      title: changesSince(node.base),
+      baseBranch: node.base,
+      untracked: files.filter((file) => file.status === 'U'),
+    });
+  }
+
+  /** Opens one of those files in the diff viewer, which steps through the others. */
+  async openChangedFile(node: CommitsNode): Promise<void> {
+    if (node.kind !== 'changedFile') return;
+    const { files, from } = node.since;
+    await showComparedFile(this.deps, node.folder, from, WORKING_TREE, {
+      title: changesSince(node.base),
+      files,
+      index: node.index,
+    });
+  }
+
+  async openFile(node: CommitsNode): Promise<void> {
+    const file = node.kind === 'changedFile' && node.since.files[node.index];
+    if (!file) return;
+    const uri = vscode.Uri.file(path.join(node.folder, file.path));
+    await vscode.commands.executeCommand('vscode.open', uri);
+  }
+
+  getTreeItem(node: CommitsNode): vscode.TreeItem {
     switch (node.kind) {
       case 'status':
-        return statusItem(node.status);
+        return statusItem(node);
       case 'operation':
         return operationItem(node);
       case 'incoming': {
@@ -120,15 +217,34 @@ export class CommitsView implements vscode.TreeDataProvider<Node>, vscode.Dispos
         });
         return item;
       }
+      case 'changes':
+        return changesItem(node);
+      case 'changedFile':
+        return branchFileItem(node, node.since.files[node.index] as BranchFile);
+      case 'newOnBase': {
+        const { name } = node.base;
+        const item = new vscode.TreeItem(
+          `New on ${name}`,
+          vscode.TreeItemCollapsibleState.Collapsed,
+        );
+        item.id = 'newOnBase';
+        item.description = plural(node.count, 'commit');
+        item.iconPath = new vscode.ThemeIcon('arrow-circle-down');
+        item.tooltip = rowTooltip({
+          title: { icon: 'arrow-circle-down', name: `New on ${name}` },
+          lines: [`Commits on ${name} that this branch doesn’t have yet`],
+        });
+        return item;
+      }
       case 'commit': {
         const item = commitItem(node.root, node.commit, {
-          id: `${node.incoming ? 'incoming' : 'commit'}:${node.commit.sha}`,
+          id: `${node.list}:${node.commit.sha}`,
           collapsible: true,
           highlight: node.unpushed,
           tags: node.tags,
-          autolinks: autolinksFor(this.gitApi, node.root),
+          autolinks: autolinksFor(this.deps.gitApi, node.root),
           ...(node.unpushed && { note: 'Not pushed yet' }),
-          ...(node.incoming && { note: 'Not on this branch yet' }),
+          ...(node.list !== 'branch' && { note: 'Not on this branch yet' }),
         });
         item.contextValue = 'commit';
         return item;
@@ -142,7 +258,7 @@ export class CommitsView implements vscode.TreeDataProvider<Node>, vscode.Dispos
             file: node.file,
             files: node.files,
           },
-          `file:${node.commit.sha}:${node.index}`,
+          `file:${node.list}:${node.commit.sha}:${node.index}`,
         );
       case 'more': {
         const item = new vscode.TreeItem(
@@ -157,94 +273,168 @@ export class CommitsView implements vscode.TreeDataProvider<Node>, vscode.Dispos
     }
   }
 
-  async getChildren(node?: Node): Promise<Node[]> {
+  async getChildren(node?: CommitsNode): Promise<CommitsNode[]> {
+    if (!node) return this.topLevel();
+    switch (node.kind) {
+      case 'incoming':
+        return this.missingCommits(node, 'HEAD..@{upstream}');
+      case 'newOnBase':
+        return this.missingCommits(node, `HEAD..${node.base.ref}`);
+      case 'changes':
+        return node.since.files.map((_, index) => ({
+          kind: 'changedFile',
+          folder: node.folder,
+          base: node.base,
+          since: node.since,
+          index,
+        }));
+      case 'commit': {
+        const details = await commitDetails(this.deps.git, node.root, node.commit.sha);
+        return details.files.map((file, index) => ({
+          kind: 'file',
+          root: node.root,
+          commit: node.commit,
+          list: node.list,
+          index,
+          file,
+          files: details.files,
+        }));
+      }
+      default:
+        return [];
+    }
+  }
+
+  /** The commits in `range`, for a group of commits that the branch doesn't have. */
+  private async missingCommits(
+    node: CommitsNode & { kind: 'incoming' | 'newOnBase' },
+    range: string,
+  ): Promise<CommitsNode[]> {
+    const [commits, tags] = await Promise.all([
+      listCommits(this.deps.git, node.folder, { revision: range, limit: 200 }),
+      tagsByCommit(this.deps.git, node.root),
+    ]);
+    return commits.map((commit) => ({
+      kind: 'commit',
+      root: node.root,
+      commit,
+      unpushed: false,
+      list: node.kind,
+      tags: tags.get(commit.sha) ?? [],
+    }));
+  }
+
+  private async topLevel(): Promise<CommitsNode[]> {
+    this.leaveDeleted();
     const root = this.root;
     if (!root) return [];
-    if (!node) return this.topLevel(root);
-    if (node.kind === 'incoming') {
-      const [commits, tags] = await Promise.all([
-        listCommits(this.git, root, { revision: 'HEAD..@{upstream}', limit: 200 }),
-        tagsByCommit(this.git, root),
-      ]);
-      return commits.map((commit) => ({
-        kind: 'commit',
-        root,
-        commit,
-        unpushed: false,
-        incoming: true,
-        tags: tags.get(commit.sha) ?? [],
-      }));
-    }
-    if (node.kind === 'commit') {
-      const details = await commitDetails(this.git, root, node.commit.sha);
-      return details.files.map((file, index) => ({
-        kind: 'file',
-        root,
-        commit: node.commit,
-        index,
-        file,
-        files: details.files,
-      }));
-    }
-    return [];
+    const version = ++this.version;
+    const { loaded } = this;
+    this.loaded = undefined;
+    const contents = loaded ?? (await this.load(root, this.picked));
+    // Something else is to be shown by now.
+    if (version !== this.version) return contents.nodes;
+    this.shown = contents;
+    this.view.description = contents.description;
+    this.view.message = contents.message;
+    setContext('lineage.commits.mode', contents.mode);
+    setContext('lineage.commits.otherWorktree', contents.otherWorktree);
+    return contents.nodes;
   }
 
-  private async topLevel(root: string): Promise<Node[]> {
-    const status = await branchStatus(this.git, root);
-    this.view.description = path.basename(root);
-    if (!status.head) {
-      this.view.message = 'This repository has no commits yet.';
-      return [];
-    }
-    this.view.message = undefined;
-
-    const [commits, unpushed, tags] = await Promise.all([
-      listCommits(this.git, root, { revision: 'HEAD', limit: this.limit + 1 }),
-      status.upstream && status.ahead > 0
-        ? revList(this.git, root, '@{upstream}..HEAD').then((shas) => new Set(shas))
-        : Promise.resolve(new Set<string>()),
-      tagsByCommit(this.git, root),
-    ]);
-    const nodes: Node[] = [];
-    const operation = isOn('lineage.merge.enabled')
-      ? await readOperation(this.git, root)
-      : undefined;
-    if (operation) {
-      const conflicts = (await readConflictedFiles(this.git, root)).length;
-      nodes.push({
-        kind: 'operation',
-        root,
-        title: operationHeading(operation),
-        step: operationStep(operation),
-        conflicts,
-      });
-    }
-    nodes.push({ kind: 'status', root, status });
-    if (status.behind > 0) nodes.push({ kind: 'incoming', root, count: status.behind });
-    for (const commit of commits.slice(0, this.limit)) {
-      nodes.push({
-        kind: 'commit',
-        root,
-        commit,
-        unpushed: unpushed.has(commit.sha),
-        incoming: false,
-        tags: tags.get(commit.sha) ?? [],
-      });
-    }
-    if (commits.length > this.limit) nodes.push({ kind: 'more', root });
-    return nodes;
+  /** Goes back to this window's worktree when the one shown was deleted. */
+  private leaveDeleted(): void {
+    const { root, picked } = this;
+    if (!root || existsSync(picked ?? root)) return;
+    if (!picked) this.root = firstRepositoryRoot(this.deps.gitApi);
+    this.picked = undefined;
+    this.loaded = undefined;
+    if (this.root) this.pickedChanged.fire({ root: this.root, folder: undefined });
   }
 
-  /** Shows the repository of the active editor's file, or the first open repository. */
-  private pickRepository(): void {
+  private async load(root: string, picked: string | undefined): Promise<Shown> {
+    const folder = picked ?? root;
+    const otherWorktree = !samePath(folder, await windowWorktree(this.deps, root));
+    const { key, initial } = MODES[picked ? 'picked' : 'window'];
+    try {
+      const contents = await readCommitsContents(this.deps.git, {
+        root,
+        folder,
+        otherWorktree,
+        mode: this.state.get<CommitsMode>(key, initial),
+        baseBranch: baseBranchSetting(root),
+        limit: this.limit,
+        operations: isOn('lineage.merge.enabled'),
+      });
+      return { ...contents, otherWorktree };
+    } catch (error) {
+      const message = `Couldn’t read the commits: ${gitErrorText(error)}`;
+      return { nodes: [], description: path.basename(folder), message, otherWorktree };
+    }
+  }
+
+  private redraw(): void {
+    this.version++;
+    this.loaded = undefined;
+    this.changed.fire(undefined);
+  }
+
+  /**
+   * Something changed in the repository, in any of its worktrees. Reads again what `watch` doesn't
+   * tell about: another worktree's commits, the files that differ, and the base branch.
+   */
+  changedOutside(): void {
+    if (this.disposed || (!this.picked && this.shown?.mode !== 'own')) return;
+    if (!this.view.visible) {
+      this.stale = true;
+      return;
+    }
+    clearTimeout(this.timer);
+    this.timer = setTimeout(() => void this.check(), CHECK_DELAY_MS);
+  }
+
+  /** Redraws when the contents differ from the shown ones. */
+  private async check(): Promise<void> {
+    this.stale = false;
+    const { root, picked, version } = this;
+    if (!root) return;
+    if (!existsSync(picked ?? root)) {
+      this.redraw();
+      return;
+    }
+    const contents = await this.load(root, picked);
+    if (version !== this.version) return;
+    if (JSON.stringify(contents) === JSON.stringify(this.shown)) return;
+    this.loaded = contents;
+    this.changed.fire(undefined);
+  }
+
+  /** The repository of the active editor's file, when it's in one. */
+  private activeRoot(): string | undefined {
     const uri = vscode.window.activeTextEditor?.document.uri;
-    const repository =
-      (uri?.scheme === 'file' ? this.gitApi.getRepository(uri) : null) ??
-      this.gitApi.repositories[0];
-    const root = repository?.rootUri.fsPath;
+    const repository = uri?.scheme === 'file' ? this.deps.gitApi.getRepository(uri) : null;
+    return repository?.rootUri.fsPath;
+  }
+
+  /**
+   * Shows the repository of the active editor's file. Stays on it while no file is active, such as
+   * on a commit's page.
+   */
+  private async pickRepository(): Promise<void> {
+    const { git, gitApi } = this.deps;
+    const active = this.activeRoot();
+    const { picked } = this;
+    if (picked) {
+      // It stays for the repository's other files too.
+      if (!active || (await sameRepository(git, active, picked))) return;
+      // Another file or worktree was picked meanwhile.
+      if (this.picked !== picked || this.activeRoot() !== active) return;
+    }
+    const root = active ?? this.root ?? firstRepositoryRoot(gitApi);
     if (root === this.root) return;
     this.root = root;
-    this.refresh();
+    if (picked) this.pick(undefined);
+    else this.refresh();
   }
 
   /** Refreshes when the repository's HEAD, branch, or upstream changes. */
@@ -270,8 +460,66 @@ function stateKey(repository: Repository): string {
   return `${head?.name}|${head?.commit}|${head?.upstream?.name}|${head?.ahead}|${head?.behind}|${conflicts}`;
 }
 
+/** The branch that the settings name for the repository; empty when they leave it to Lineage. */
+function baseBranchSetting(root: string): string {
+  const config = vscode.workspace.getConfiguration(undefined, vscode.Uri.file(root));
+  const value = config.get<unknown>(BASE_BRANCH_SETTING);
+  return typeof value === 'string' ? value.trim() : '';
+}
+
+const contexts = new Map<string, unknown>();
+
+/** Sets a key that the view's buttons in package.json check. */
+function setContext(key: string, value: unknown): void {
+  if (contexts.has(key) && contexts.get(key) === value) return;
+  contexts.set(key, value);
+  void vscode.commands.executeCommand('setContext', key, value);
+}
+
+/** What the row, the page it opens, and the diff viewer's list of files are called. */
+function changesSince(base: string): string {
+  return `Changes since ${base}`;
+}
+
+function changesItem(node: CommitsNode & { kind: 'changes' }): vscode.TreeItem {
+  const { base, since } = node;
+  const label = changesSince(base);
+  const item = new vscode.TreeItem(label, vscode.TreeItemCollapsibleState.Collapsed);
+  // The same for every worktree, so the files stay listed when another worktree is picked.
+  item.id = 'changes';
+  const uncommitted = since.files.filter((file) => file.state).length;
+  item.description = joinFacts(
+    plural(since.files.length, 'file'),
+    uncommitted > 0 && `${uncommitted} uncommitted`,
+  );
+  item.iconPath = new vscode.ThemeIcon('diff-multiple');
+  item.tooltip = rowTooltip({
+    title: { icon: 'diff-multiple', name: label },
+    lines: [`Files that differ from where the branch left ${base}, also the uncommitted ones`],
+    facts: ['Click to see all the changes on one page.'],
+  });
+  item.command = {
+    command: OPEN_BRANCH_CHANGES_COMMAND,
+    title: 'Open All Changes',
+    arguments: [node],
+  };
+  return item;
+}
+
+function branchFileItem(node: CommitsNode, file: BranchFile): vscode.TreeItem {
+  const item = fileRow(file, {
+    id: `change:${file.path}`,
+    status: file.state === 'conflict' ? '!' : file.status,
+    counts: { added: file.added, deleted: file.deleted },
+    state: file.state,
+    command: { command: OPEN_BRANCH_FILE_COMMAND, title: 'Open Changes', arguments: [node] },
+  });
+  item.contextValue = file.status === 'D' ? 'deletedBranchFile' : 'branchFile';
+  return item;
+}
+
 function operationItem(node: {
-  root: string;
+  folder: string;
   title: string;
   step?: string | undefined;
   conflicts: number;
@@ -299,18 +547,21 @@ function operationItem(node: {
   item.command = {
     command: 'lineage.showConflicts',
     title: 'Show Merge Conflicts',
-    arguments: [node.root],
+    arguments: [node.folder],
   };
   return item;
 }
 
-function statusItem(status: BranchStatus): vscode.TreeItem {
+function statusItem(node: CommitsNode & { kind: 'status' }): vscode.TreeItem {
+  const { status, worktree, since } = node;
   const label = status.branch ?? detachedLabel(status.head ?? '');
   const item = new vscode.TreeItem(label, vscode.TreeItemCollapsibleState.None);
   item.id = 'status';
   item.iconPath = new vscode.ThemeIcon(status.branch ? 'git-branch' : 'debug-disconnect');
   if (!status.branch) {
-    item.tooltip = rowTooltip({ facts: [detachedSentence(status.head)] });
+    item.tooltip = rowTooltip({
+      facts: [detachedSentence(status.head), since && sinceSentence(since)],
+    });
     return item;
   }
   const tracking = status.goneUpstream
@@ -318,8 +569,20 @@ function statusItem(status: BranchStatus): vscode.TreeItem {
     : status;
   item.description = trackingDescription(tracking);
   item.tooltip = rowTooltip({
-    title: { icon: 'git-branch', name: status.branch, after: ', the current branch' },
-    facts: [trackingSentence(tracking)],
+    title: {
+      icon: 'git-branch',
+      name: status.branch,
+      after: worktree ? `, checked out in ${worktree}` : ', the current branch',
+    },
+    facts: [trackingSentence(tracking), since && sinceSentence(since)],
   });
   return item;
+}
+
+/** "3 commits that main doesn’t have. main has 2 commits that this branch doesn’t." */
+function sinceSentence({ base, ahead, behind }: BaseCounts): string {
+  const own = `${ahead === 0 ? 'No commits' : plural(ahead, 'commit')} that ${base} doesn’t have.`;
+  return behind === 0
+    ? own
+    : `${own} ${base} has ${plural(behind, 'commit')} that this branch doesn’t.`;
 }

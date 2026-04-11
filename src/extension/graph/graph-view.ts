@@ -1,6 +1,7 @@
 // The Commit Graph view in VS Code's panel: every branch's commits with the lines between them,
 // the branches and tags, and the selected commit's details. Follows the repository of the
-// active editor, as the Commits view does.
+// active editor, and the worktree picked in the Worktrees view, as the Commits view does.
+import { existsSync } from 'node:fs';
 import * as path from 'node:path';
 import * as vscode from 'vscode';
 import type {
@@ -13,12 +14,13 @@ import type {
 } from '../../protocol/messages';
 import { COPY_SHA_COMMAND } from '../blame/hover';
 import { dateFormat, dateSource } from '../blame/settings';
+import { isOn } from '../features';
 import { type Commit, commitDetails, refsContaining } from '../git/commits';
 import { errorDetails, gitErrorText } from '../git/runner';
 import { log, showError, showLog } from '../log';
 import { autolinksFor, messageLinks } from '../remotes/issue-links';
 import { showCommitDetails, showFileInCommits } from '../revisions/commit-changes';
-import type { RevisionDeps } from '../revisions/context';
+import { firstRepositoryRoot, type RevisionDeps } from '../revisions/context';
 import { absoluteDate, relativeTime, shownTime } from '../text/dates';
 import { separateCommitNote } from '../text/people';
 import { getWebviewHtml, webviewResourceRoots } from '../webviews/html';
@@ -33,6 +35,8 @@ const PAGE_SIZE = 500;
 
 /** Wait this long after the repository changes before reading the graph again. */
 const REFRESH_DELAY_MS = 400;
+
+const FOLLOW_SETTING = 'lineage.graph.followWorktree';
 
 function graphCommit(commit: Commit, locale: string): GraphCommit {
   const separate = commit.committer && commit.committer !== commit.author;
@@ -60,6 +64,13 @@ export class GraphView implements vscode.WebviewViewProvider, vscode.Disposable 
   private selected: string | undefined;
   /** A commit to select once the graph is shown (Show in Commit Graph). */
   private pendingSelect: string | undefined;
+  /**
+   * The folder of the worktree picked in the Worktrees view. The graph highlights its branch
+   * instead of the window's. Commands still work on the window's repository.
+   */
+  private followed: string | undefined;
+  /** The commit checked out there, as last read. */
+  private followedHead: string | undefined;
 
   constructor(private readonly deps: RevisionDeps) {
     for (const repository of deps.gitApi.repositories) this.watch(repository.rootUri.fsPath);
@@ -71,6 +82,10 @@ export class GraphView implements vscode.WebviewViewProvider, vscode.Disposable 
       vscode.window.onDidChangeActiveTextEditor(() => this.pickRepository()),
       vscode.workspace.onDidChangeConfiguration((event) => {
         if (event.affectsConfiguration('lineage.dates')) this.scheduleRefresh();
+        if (event.affectsConfiguration(FOLLOW_SETTING) && this.followed && !isOn(FOLLOW_SETTING)) {
+          this.followed = undefined;
+          this.scheduleRefresh();
+        }
       }),
       onPaneSizesChange((sizes) => void this.post({ type: 'paneSizes', sizes })),
       onGraphSettingsChange(
@@ -119,6 +134,59 @@ export class GraphView implements vscode.WebviewViewProvider, vscode.Disposable 
     await this.refresh();
   }
 
+  /**
+   * Follows the worktree picked in the Worktrees view, at `folder`: highlights its branch and
+   * selects its last commit. Without one, goes back to the branch of `root`. Doesn't open the
+   * graph.
+   */
+  async follow({ root, folder }: { root: string; folder: string | undefined }): Promise<void> {
+    if (!isOn(FOLLOW_SETTING)) return;
+    this.showRepository(root);
+    this.followed = folder;
+    this.followedHead = undefined;
+    this.pendingSelect = undefined;
+    if (folder) {
+      const head = await this.headOf(folder);
+      if (this.followed !== folder) return;
+      this.followedHead = head;
+      this.pendingSelect = head;
+    }
+    if (this.view?.visible) await this.refresh();
+  }
+
+  /** Reads the graph again when the followed worktree has another commit checked out. */
+  async checkFollowed(): Promise<void> {
+    const folder = this.followed;
+    if (!folder || !this.view?.visible) return;
+    const head = await this.headOf(folder);
+    if (this.followed !== folder || head === this.followedHead) return;
+    this.followedHead = head;
+    this.scheduleRefresh();
+  }
+
+  private async headOf(folder: string): Promise<string | undefined> {
+    const output = await this.deps.git
+      .run(['rev-parse', '--verify', '--quiet', 'HEAD'], { cwd: folder })
+      .catch(() => '');
+    return output.trim() || undefined;
+  }
+
+  private showRepository(root: string): void {
+    if (root === this.root) return;
+    this.root = root;
+    this.filters = {};
+    this.limit = PAGE_SIZE;
+    this.selected = undefined;
+  }
+
+  /** Goes back to this window's repository when the worktree shown or followed was deleted. */
+  private leaveDeleted(): void {
+    if (this.followed && !existsSync(this.followed)) this.followed = undefined;
+    if (!this.root || existsSync(this.root)) return;
+    const root = firstRepositoryRoot(this.deps.gitApi);
+    if (root) this.showRepository(root);
+  }
+
   private pickRepository(): void {
     const uri = vscode.window.activeTextEditor?.document.uri;
     const repository =
@@ -126,10 +194,7 @@ export class GraphView implements vscode.WebviewViewProvider, vscode.Disposable 
       (this.root ? null : this.deps.gitApi.repositories[0]);
     const root = repository?.rootUri.fsPath;
     if (!root || root === this.root) return;
-    this.root = root;
-    this.filters = {};
-    this.limit = PAGE_SIZE;
-    this.selected = undefined;
+    this.showRepository(root);
     this.scheduleRefresh();
   }
 
@@ -159,6 +224,7 @@ export class GraphView implements vscode.WebviewViewProvider, vscode.Disposable 
 
   async refresh(): Promise<void> {
     clearTimeout(this.timer);
+    this.leaveDeleted();
     const root = this.root;
     if (!this.view || !root) return;
     const version = ++this.version;
@@ -187,7 +253,7 @@ export class GraphView implements vscode.WebviewViewProvider, vscode.Disposable 
       const [{ commits, hasMore }, refs, inHead, userEmail] = await Promise.all([
         readGraphCommits(git, root, filters, this.limit),
         readGraphRefs(git, root),
-        headCommits(git, root, this.limit + 1),
+        headCommits(git, this.followed ?? root, this.limit + 1),
         git
           .run(['config', 'user.email'], { cwd: root })
           .then((output) => output.trim())

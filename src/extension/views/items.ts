@@ -104,7 +104,7 @@ export function fileRow(
     status: string;
     command: vscode.Command;
     counts?: { added: number | undefined; deleted: number | undefined };
-    /** "staged", "partly staged", or "conflict", after the folder and counts. */
+    /** "uncommitted", "staged", "partly staged", or "conflict", after the folder and counts. */
     state?: string | undefined;
     /** A state for the tooltip only, where the row's group already says it. */
     tooltipState?: string | undefined;

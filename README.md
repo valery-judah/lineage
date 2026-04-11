@@ -16,9 +16,9 @@ The [user guide](docs/user-guide.md) describes each feature in full.
 
 ### History
 
-- **Commits view** (in the Lineage sidebar): the current branch with its upstream status (`↑2 ↓1 · origin/main`), incoming commits, and the branch's commits, 50 at a time, with unpushed ones marked. Expand a commit to list its changed files; click a file to open its change.
+- **Commits view** (in the Lineage sidebar): the current branch with its upstream status (`↑2 ↓1 · origin/main`), incoming commits, and the branch's commits, 50 at a time, with unpushed ones marked. Expand a commit to list its changed files; click a file to open its change. The filter button lists only the commits that the default branch, such as `main`, doesn't have. **Changes since main** then opens every file that differs on one page, uncommitted changes included.
 - **Branches view**: the local branches, the current one first, with how far each is from its upstream branch (`↑2 ↓1 · origin/main`). Expand a branch to list its commits. Check out, compare, merge, rebase, rename, and delete branches; **Restore** brings a deleted branch back.
-- **Worktrees view**: the repository's worktrees, with each one's branch, uncommitted changes, and the VS Code windows that have it open. Open a worktree in a new window, make one from a branch or with a new branch at the current commit (taking your uncommitted changes along if you want), and delete worktrees. **Switch Worktree…** lists them in a quick pick.
+- **Worktrees view**: the repository's worktrees, with each one's branch, uncommitted changes, and the VS Code windows that have it open. Click a worktree to see in the Commits view what it has that `main` doesn't: its commits and all its changed files. Open a worktree in a new window, make one from a branch or with a new branch at the current commit (taking your uncommitted changes along if you want), and delete worktrees. **Switch Worktree…** lists them in a quick pick.
 - **File History view**: the commits that changed the active file, following renames. Click a commit to open its change, or use the inline button to open the file at that commit.
 - **Line History view**: the commits that changed the selected lines, following them back through older versions of the file. Click a commit to open its change at those lines, with Older / Newer through the same commits.
 - **Function History view**: the commits that changed the function, method, or class at the cursor, following it when it moves or its name changes, in TypeScript, JavaScript, Python, and Scala files.
@@ -54,7 +54,7 @@ The [user guide](docs/user-guide.md) describes each feature in full.
 ### Commit Graph
 
 - The Lineage tab in the bottom panel (**Lineage: Show Commit Graph**, or the graph button in the Commits view) shows every branch's commits with the lines between them, newest first.
-- Branch, remote branch, and tag labels sit next to each commit message. The current commit has a ring, merge commits are dimmed, the current branch's commits are highlighted, and your own commits are bold.
+- Branch, remote branch, and tag labels sit next to each commit message. The current commit has a ring, merge commits are dimmed, the current branch's commits are highlighted, and your own commits are bold. Click a worktree in the Worktrees view to highlight its branch instead.
 - On the left, branches and tags in folders with a search box; clicking one shows only its commits. Above the list: filters by text or hash (with regular expressions and match case), branch, user, date, and paths.
 - On the right, the selected commit's changed files and its message, people, and the branches that contain it. Drag the lines next to the side panels, between the files and the message, or between the list's columns (graph, message, author, date, and hash), to change their sizes.
 - Right-click a commit to compare it, switch to it, create a branch or tag there, cherry-pick or revert it, or reset the current branch to it. Right-click a branch to check it out, merge it into the current branch, rebase the current branch onto it, compare it, or delete it.
@@ -97,6 +97,7 @@ Every setting is under **Lineage** in the Settings editor. **Lineage Settings…
 | `lineage.merge.*`     | What the merge tool applies when it opens                                                                                       |
 | `lineage.remotes.*`   | Whether file links point to a commit or a branch, and self-hosted servers                                                       |
 | `lineage.autolinks.*` | Issue links in commit messages                                                                                                  |
+| `lineage.views.*`     | Which views the sidebar shows, and the branch that the Commits view compares with                                               |
 
 ### Turning features off
 
