@@ -120,13 +120,17 @@ export function GraphApp() {
     [data],
   );
 
+  // The list is on the page only while there are commits to show. A new one starts at the top.
+  const hasList = Boolean(data && !data.error && data.commits.length > 0);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: runs again when the list appears.
   useEffect(() => {
     const element = list.current;
     if (!element) return;
+    setScrollTop(element.scrollTop);
     const observer = new ResizeObserver(() => setViewHeight(element.clientHeight));
     observer.observe(element);
     return () => observer.disconnect();
-  }, []);
+  }, [hasList]);
 
   const select = useCallback((sha: string | undefined) => {
     setSelected(sha);
