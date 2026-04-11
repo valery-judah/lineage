@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { dragPanes } from '../../../src/webview/diff/pane-drag';
+import { syncScrollTops } from '../../../src/webview/shared/scroll-together';
+import { FakePane } from './fake-pane';
 
-/** A pane that scrolls up and down between 0 and `max`. */
-class Pane extends EventTarget {
-  private top = 0;
+/** A pane with 1600 pixels of text in a box 600 high, that gets pointer events. */
+class Pane extends FakePane {
   readonly classes = new Set<string>();
   readonly classList = {
     toggle: (token: string, force?: boolean) => {
@@ -13,18 +14,6 @@ class Pane extends EventTarget {
       return on;
     },
   };
-
-  constructor(readonly max: number) {
-    super();
-  }
-
-  get scrollTop(): number {
-    return this.top;
-  }
-
-  set scrollTop(value: number) {
-    this.top = Math.min(this.max, Math.max(0, value));
-  }
 
   pointer(type: string, clientY: number, button = 2): void {
     const event = new Event(type);
@@ -41,13 +30,14 @@ class Pane extends EventTarget {
 }
 
 function setUp() {
-  const panes = [new Pane(1000), new Pane(1000)];
+  const panes = [new Pane(1600, 600), new Pane(1600, 600)];
   const realigned: number[] = [];
+  const synced = syncScrollTops(panes);
   const sync = {
-    shifts: [0, 0],
+    ...synced,
     realign: (from: number) => {
       realigned.push(from);
-      sync.shifts.fill(0);
+      synced.realign(from);
     },
   };
   const stop = dragPanes(panes, sync);
@@ -61,25 +51,28 @@ describe('dragPanes', () => {
     left.scrollTop = 200;
     left.pointer('pointerdown', 300);
     left.pointer('pointermove', 260);
-    expect(left.scrollTop).toBe(240);
+    expect(left.textTop).toBe(-240);
     expect(left.classes.has('pane-dragging')).toBe(true);
     left.pointer('pointermove', 350);
     left.pointer('pointerup', 350);
-    expect(left.scrollTop).toBe(150);
+    expect(left.textTop).toBe(-150);
     expect(sync.shifts).toEqual([-50, 0]);
     expect(right.scrollTop).toBe(0);
     expect(left.classes.has('pane-dragging')).toBe(false);
   });
 
-  it('counts only how far the pane could move at its ends', () => {
+  it('moves the pane past the top of its text, and back with the pointer', () => {
     const { panes, sync } = setUp();
     const left = panes[0] as Pane;
     left.scrollTop = 20;
     left.pointer('pointerdown', 100);
     left.pointer('pointermove', 200);
-    left.pointer('pointerup', 200);
-    expect(left.scrollTop).toBe(0);
-    expect(sync.shifts).toEqual([-20, 0]);
+    expect(left.textTop).toBe(80);
+    expect(sync.shifts).toEqual([-100, 0]);
+    left.pointer('pointermove', 130);
+    left.pointer('pointerup', 130);
+    expect(left.textTop).toBe(10);
+    expect(sync.shifts).toEqual([-30, 0]);
   });
 
   it('ignores small moves and other buttons', () => {

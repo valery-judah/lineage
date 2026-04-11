@@ -7,7 +7,7 @@ All notable changes to Lineage are listed here.
 ### Added
 
 - **Discard Changes** (↶) on unstaged files and on the **Unstaged** group in the Changes view. It asks first, then puts tracked files back to their staged versions and moves untracked files to the trash.
-- In a side by side diff, dragging a side up or down with the right mouse button scrolls that side on its own, so you can line up code that isn't level. The sides keep that distance while they scroll together, until a right-click without dragging, F7, or Shift+F7 lines them up again. On macOS, the right-click menu no longer opens over the code of a diff.
+- In a side by side diff, dragging a side up or down with the right mouse button scrolls that side on its own, so you can line up code that isn't level. It moves past the top and bottom of the file too, so the diff of a short file can be dragged as well. The sides keep that distance while they scroll together, until a right-click without dragging, F7, or Shift+F7 lines them up again. On macOS, the right-click menu no longer opens over the code of a diff.
 
 ### Changed
 

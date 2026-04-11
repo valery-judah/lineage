@@ -818,6 +818,19 @@ button.hash {
   cursor: grabbing;
 }
 
+/* Blank space above and below a side's text, which lets it be dragged past its ends (see
+   `editorPane`). 4px is CodeMirror's own padding. The negative margin keeps a box on a page as tall
+   as its text. More specific than CodeMirror's own rule, which comes later. */
+.code-pane .cm-scroller > .cm-content {
+  padding-top: calc(4px + var(--blank-above, 0px));
+  padding-bottom: calc(4px + var(--blank-below, 0px));
+}
+
+.code-pane .cm-scroller > .cm-content,
+.code-pane .cm-scroller > .cm-gutters {
+  margin-bottom: calc(-1 * (var(--blank-above, 0px) + var(--blank-below, 0px)));
+}
+
 /* While dragging, the pointer keeps its shape and text isn't selected. */
 :root:has(.sash.dragging),
 :root:has(.sash.dragging) * {
