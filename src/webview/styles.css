@@ -13,15 +13,17 @@ body {
   background: var(--vscode-editor-background);
 
   /*
-   * Diff colors, as PyCharm uses them: added code green (VS Code's own color), changed code blue,
-   * removed code gray. Taken from the VS Code theme, with fallbacks for themes that don't set them.
+   * Diff colors, as PyCharm uses them: added code green, changed code blue, removed code gray.
+   * The green and the blue are Lineage's own, not the theme's: VS Code's default for added code is
+   * a yellow green that looks brown on a dark background, and most themes don't set another. Light
+   * themes have darker ones, below.
    */
-  --diff-added-color: var(--vscode-editorGutter-addedBackground, #2ea043);
-  --diff-added-text: var(--vscode-diffEditor-insertedTextBackground, rgba(156, 204, 44, 0.25));
-  --diff-added-line: var(--vscode-diffEditor-insertedLineBackground, rgba(155, 185, 85, 0.15));
-  --diff-changed-color: var(--vscode-editorGutter-modifiedBackground, #0078d4);
-  --diff-changed-text: color-mix(in srgb, var(--diff-changed-color) 40%, transparent);
-  --diff-changed-line: color-mix(in srgb, var(--diff-changed-color) 18%, transparent);
+  --diff-added-color: #1fb855;
+  --diff-added-text: color-mix(in srgb, var(--diff-added-color) 30%, transparent);
+  --diff-added-line: color-mix(in srgb, var(--diff-added-color) 24%, transparent);
+  --diff-changed-color: #2f74ff;
+  --diff-changed-text: color-mix(in srgb, var(--diff-changed-color) 36%, transparent);
+  --diff-changed-line: color-mix(in srgb, var(--diff-changed-color) 20%, transparent);
   --diff-removed-color: color-mix(
     in srgb,
     var(--vscode-editor-foreground, #cccccc) 45%,
@@ -57,6 +59,13 @@ body {
   --diff-strip: 28px;
   --diff-columns: minmax(0, calc(var(--diff-split, 50%) - var(--diff-strip) / 2)) var(--diff-strip)
     minmax(0, 1fr);
+}
+
+/* Darker, so letters and icons in these colors can be read on white. */
+body.vscode-light,
+body.vscode-high-contrast-light {
+  --diff-added-color: #1a9f45;
+  --diff-changed-color: #1f6feb;
 }
 
 /*
