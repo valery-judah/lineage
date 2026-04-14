@@ -1,6 +1,7 @@
 import { lazy, StrictMode, Suspense } from 'react';
 import { createRoot } from 'react-dom/client';
 import { ChangesApp } from './changes/ChangesApp';
+import { ChangesListApp } from './changes-list/ChangesListApp';
 import { DiffApp } from './diff/DiffApp';
 import { GraphApp } from './graph/GraphApp';
 import { HistoryChartApp } from './history-chart/HistoryChartApp';
@@ -27,6 +28,8 @@ createRoot(root).render(
       <DiffApp />
     ) : view === 'changes' ? (
       <ChangesApp />
+    ) : view === 'changesList' ? (
+      <ChangesListApp />
     ) : view === 'conflicts' ? (
       <ConflictsApp />
     ) : view === 'merge' ? (

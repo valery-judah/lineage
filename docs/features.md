@@ -158,13 +158,14 @@ In Python, indentation is part of the code: changing it can move a line into or 
 
 ## 12. Staging and committing
 
-| Feature                  | What it does                                                                | Seen in                               | P   |
-| ------------------------ | --------------------------------------------------------------------------- | ------------------------------------- | --- |
-| Stage lines and hunks    | Click lines or hunks in the diff to stage, unstage, or discard them.        | Sublime Merge, Fork, Tower, JetBrains | P0  |
-| Edit hunk before staging | Change the text that goes into the index without changing the file on disk. | Sublime Merge                         | P2  |
-| Changelists              | Group uncommitted changes into named sets and commit each set separately.   | JetBrains                             | P2  |
-| Shelve                   | Set aside single files or hunks, with finer control than `git stash`.       | JetBrains                             | P2  |
-| Absorb fixes             | Fold staged fixes into the earlier commits they belong to.                  | git-absorb (free)                     | P2  |
+| Feature                  | What it does                                                                                                  | Seen in                               | P   |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------- | ------------------------------------- | --- |
+| Stage lines and hunks    | Click lines or hunks in the diff to stage, unstage, or discard them.                                          | Sublime Merge, Fork, Tower, JetBrains | P0  |
+| Edit hunk before staging | Change the text that goes into the index without changing the file on disk.                                   | Sublime Merge                         | P2  |
+| Commit                   | Commit the staged files, all changes, or only picked files; amend the last commit. Done (work queue item 23). | VS Code, JetBrains                    | P1  |
+| Changelists              | Group uncommitted changes into named sets and commit each set separately.                                     | JetBrains                             | P2  |
+| Shelve                   | Set aside single files or hunks, with finer control than `git stash`.                                         | JetBrains                             | P2  |
+| Absorb fixes             | Fold staged fixes into the earlier commits they belong to.                                                    | git-absorb (free)                     | P2  |
 
 ## 13. Merge conflicts
 
@@ -179,10 +180,10 @@ VS Code has a built-in 3-way merge editor. We replace it only if our diff viewer
 
 ## 14. Undo and recovery
 
-| Feature          | What it does                                                                              | Seen in                  | P   |
-| ---------------- | ----------------------------------------------------------------------------------------- | ------------------------ | --- |
-| Undo Git actions | Undo the last commit, branch delete, merge, rebase, reset, or checkout, using the reflog. | Tower, GitKraken Desktop | P1  |
-| Safe discard     | Discarded changes are kept in a hidden stash for a while so they can be restored.         | —                        | P2  |
+| Feature          | What it does                                                                                                                            | Seen in                  | P   |
+| ---------------- | --------------------------------------------------------------------------------------------------------------------------------------- | ------------------------ | --- |
+| Undo Git actions | Undo the last commit, branch delete, merge, rebase, reset, or checkout, using the reflog. The last commit is done (work queue item 23). | Tower, GitKraken Desktop | P1  |
+| Safe discard     | Discarded changes are kept in a hidden stash for a while so they can be restored.                                                       | —                        | P2  |
 
 ## 15. Branch workflows and search
 
@@ -363,6 +364,14 @@ Items found while comparing with PyCharm (see [pycharm-review.md](pycharm-review
 - **Settings:** `lineage.views.commits.baseBranch` (empty: the default branch) and `lineage.graph.followWorktree` (on).
 - **Done when:** with the `history` test repo open, clicking `history-worktree` shows `feature/search` with its two commits, **Changes since main** with `search.py`, and **New on main** with `main`'s two commits; an edited file and a new file in that worktree join the list, marked "uncommitted"; a commit made there, or on `main`, shows without a refresh; the home button goes back to `main`; with the graph open, the branch is highlighted there and its last commit is selected.
 - **Notes:** the default branch is the one `refs/remotes/origin/HEAD` points to, or else `main` or `master`. A local branch that is only behind its upstream branch gives way to the upstream branch. The files come from `git diff` between the merge base and the files on disk, so `main`'s later changes don't show as undone, and untracked files are added from `git status`, with their lines counted by Lineage. A worktree row's click runs a command, so only its arrow expands it. VS Code's Git extension opens the repository of every file that an editor shows, so a file opened from another worktree makes that worktree one of the window's repositories; the window's own worktree is the one of its workspace folders. The picked worktree is kept for any file of the same repository, which worktrees of one repository show by sharing `git rev-parse --git-common-dir`. The view reads the commits and files again when the Worktrees view sees a change: in the shared `.git` folder, in a repository open in this window, in another window's file, or when this window gets focus. It redraws only when what it read differs. Commands on commits run in this window's worktree, also while the view shows another. Not built yet: a base branch for each branch, such as the branch it was made from, and the same two rows in the Branches view.
+
+### 23. Committing (P1, section 12) — done
+
+- **What:** commit from the Lineage sidebar as from VS Code's Source Control view: the staged files, or all changes when nothing is staged. Also only the files picked in the Changes view, staged or not, which VS Code can't do. Amend the last commit, and undo it.
+- **Where:** the Changes view, arranged as VS Code's Source Control view: the message box, the commit button with its **⌄** menu, and the right-click menu of the files. Also the Command Palette.
+- **Settings:** `lineage.commitBox.enabled` (on), and VS Code's `git.smartCommitChanges`, `git.promptToSaveFilesBeforeCommit`, `git.alwaysSignOff`, and `git.enableCommitSigning`.
+- **Done when:** committing one file of the `history` repo leaves the other staged files staged, and picking the partly staged `src/textkit/__init__.py` under Staged Changes commits only its staged lines.
+- **Notes:** `git commit --only` takes whole files from disk, so Lineage puts a commit of picked files together in a temporary index. A hook that refuses the commit leaves the real index as it was. A tree view can't have a message box in it, so the Changes view is a webview; it draws only the rows in view, and reads the icons of VS Code's file icon theme itself. Commit & Push and Commit & Sync run VS Code's `git.push` and `git.sync` after the commit. Left out: empty commits, and skipping hooks.
 
 ## Out of scope
 

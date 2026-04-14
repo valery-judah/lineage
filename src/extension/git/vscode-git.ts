@@ -5,6 +5,9 @@ import * as vscode from 'vscode';
 
 export interface GitApi {
   readonly git: { readonly path: string };
+  /** "uninitialized" until the repositories in the workspace were looked for. */
+  readonly state?: 'uninitialized' | 'initialized';
+  readonly onDidChangeState?: vscode.Event<'uninitialized' | 'initialized'>;
   readonly repositories: readonly Repository[];
   readonly onDidOpenRepository: vscode.Event<Repository>;
   readonly onDidCloseRepository: vscode.Event<Repository>;

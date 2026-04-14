@@ -1,5 +1,7 @@
 // How pages show files: the status letter, the name and folder, and the line counts, in the
 // letters and colors of VS Code's own file lists.
+import type { CSSProperties } from 'react';
+import type { FileIcon } from '../../protocol/messages';
 import { lineCountsText, renamedFrom, splitPath } from '../../protocol/text';
 
 const STATUS_WORDS: Record<string, string> = {
@@ -26,6 +28,25 @@ export function StatusLetter({ status }: { status: string }) {
       title={statusWord(status)}
     >
       {status}
+    </span>
+  );
+}
+
+/** A file's icon from VS Code's file icon theme; without one, its room stays empty. */
+export function FileIconMark({ icon }: { icon: FileIcon | undefined }) {
+  if (!icon) return <span className="file-icon" aria-hidden="true" />;
+  let style: CSSProperties;
+  if ('character' in icon) {
+    style = { fontFamily: icon.font, fontSize: icon.size, color: icon.color };
+  } else if (icon.mask) {
+    const mask = `url("${icon.image}") left center / 16px no-repeat`;
+    style = { mask, background: 'var(--vscode-icon-foreground, currentColor)' };
+  } else {
+    style = { background: `url("${icon.image}") left center / 16px no-repeat` };
+  }
+  return (
+    <span className="file-icon" style={style} aria-hidden="true">
+      {'character' in icon && icon.character}
     </span>
   );
 }

@@ -3,7 +3,7 @@
 // so main.tsx loads it on its own.
 import type { CSSProperties, ReactNode } from 'react';
 import type { Version } from '../../protocol/messages';
-import { Button, Link, LinkButton } from '../shared/buttons';
+import { Button, Link, LinkButton, SplitButton } from '../shared/buttons';
 import { LineCounts, PathLabel, StatusLetter } from '../shared/files';
 import { Notice } from '../shared/Notice';
 import { Hash, Person, RefPill, VersionLabel, When } from '../shared/names';
@@ -13,6 +13,7 @@ import { IconButton } from '../shared/toolbar';
 const SHA = '142711ea11308508b9497f4a48b1b9c5c52b5823';
 const PARENT = 'b25af39d0c6a8f2e4b1d3c5a7e9f0b2d4c6e8a01';
 const nothing = () => {};
+const nothingObject = () => ({});
 
 const page: CSSProperties = {
   maxWidth: 760,
@@ -258,6 +259,28 @@ export function PartsApp() {
             Continue Rebase
           </Button>
           <IconButton icon="refresh" title="Reload" onClick={nothing} />
+          <div style={{ width: 220 }}>
+            <SplitButton
+              icon="check"
+              menuTitle="More"
+              menuContext={nothingObject}
+              onClick={nothing}
+            >
+              Commit
+            </SplitButton>
+          </div>
+          <div style={{ width: 220 }}>
+            <SplitButton
+              icon="loading"
+              spinning
+              disabled
+              menuTitle="More"
+              menuContext={nothingObject}
+              onClick={nothing}
+            >
+              Committing…
+            </SplitButton>
+          </div>
         </div>
       </Section>
     </main>

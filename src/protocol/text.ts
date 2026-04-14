@@ -184,3 +184,8 @@ export function conflictsHeadingParts(
   if (data.applied) return [files === 1 ? 'Conflicted file' : 'Conflicted files'];
   return undefined;
 }
+
+/** What names a file in the Changes view: a partly staged file is listed in both groups. */
+export function listedFileId(file: { kind: string; path: string }): string {
+  return `${file.kind}:${file.path}`;
+}

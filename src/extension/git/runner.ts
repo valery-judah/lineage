@@ -82,6 +82,18 @@ export interface RunOptions {
   env?: Record<string, string>;
 }
 
+/** Git runs this many paths at a time, to keep command lines short. */
+const PATHS_PER_RUN = 100;
+
+/** Splits the paths of a command into runs that fit on a command line. */
+export function pathRuns(paths: readonly string[]): string[][] {
+  const runs: string[][] = [];
+  for (let at = 0; at < paths.length; at += PATHS_PER_RUN) {
+    runs.push(paths.slice(at, at + PATHS_PER_RUN));
+  }
+  return runs;
+}
+
 /** Runs the git command and returns its standard output. */
 export class GitRunner {
   constructor(private readonly gitPath: string) {}

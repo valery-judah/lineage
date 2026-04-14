@@ -627,6 +627,78 @@ export interface HistoryChartData {
   error?: string;
 }
 
+/** A file in the sidebar's Changes view. A partly staged file is listed in both groups. */
+export interface ListedFile {
+  kind: StagingKind;
+  /** Relative to the root, with forward slashes. */
+  path: string;
+  /** The old path of a renamed file. */
+  previousPath?: string;
+  /** A, M, D, R, C, T, or U (untracked). */
+  status: string;
+  /** The file's icon, a key of `FileIcons.icons`; missing when the icon theme has none for it. */
+  icon?: string;
+}
+
+/** How to draw an icon of VS Code's file icon theme: an image, or a character of a font. */
+export type FileIcon =
+  | {
+      image: string;
+      /** The image gives only the shape; it's drawn in the color of the theme's icons. */
+      mask: boolean;
+    }
+  | { character: string; font?: string; color?: string; size?: string };
+
+/** The file icon theme's icons that the listed files use, and the fonts they come from. */
+export interface FileIcons {
+  icons: Record<string, FileIcon>;
+  fonts: { name: string; source: string; weight: string; style: string }[];
+}
+
+/**
+ * What a commit takes: the staged changes, all changes, the files selected in the Changes view, or
+ * nothing, to change only the last commit's message.
+ */
+export type CommitScope = 'staged' | 'all' | 'selected' | 'message';
+
+/** What's in the message box of the Changes view, and whether the commit amends the last one. */
+export interface CommitDraft {
+  message: string;
+  amend: boolean;
+}
+
+/** The sidebar's Changes view: the changed files, and what the commit button needs to know. */
+export interface ChangesListData {
+  /** The repository's folder; messages from the page name it, since the view can switch. */
+  root: string;
+  /** The staged files, then the unstaged ones. */
+  files: ListedFile[];
+  icons: FileIcons;
+  /** Show the message box and the commit button (lineage.commitBox.enabled). */
+  commitBox: boolean;
+  /** The branch a commit goes on; undefined on a detached HEAD. */
+  branch?: string;
+  /** Commit All leaves out untracked files (VS Code's git.smartCommitChanges). */
+  trackedOnly: boolean;
+  /** Files with unresolved conflicts: nothing can be committed until they're resolved. */
+  conflicts: number;
+  /** The repository has a remote to push to. */
+  remote: boolean;
+  /** Missing while the repository has no commits. */
+  lastCommit?: { sha: string; subject: string };
+  /** A commit is being made, which takes time when hooks run. */
+  running: boolean;
+}
+
+/** What the buttons of a row in the Changes view do with its files. */
+export type ChangesAction = 'open' | 'openFile' | 'stage' | 'unstage' | 'discard';
+
+/** The files a row's buttons and menu act on, as `listedFileId` names them. */
+export interface ListedFilesRef {
+  root: string;
+  files: string[];
+}
+
 /** One file's diff on a changes page. The extension sends them one by one. */
 export type FileDiffState =
   | { status: 'loading' }
@@ -653,6 +725,13 @@ export type ExtensionToWebview =
   /** Graph: select a commit and scroll to it, such as after a command made it the new HEAD. */
   | { type: 'graphSelect'; sha: string }
   | { type: 'showHistoryChart'; data: HistoryChartData }
+  /**
+   * Changes view: the changed files. `draft` replaces what's in the message box; without it, the
+   * box stays as it is.
+   */
+  | { type: 'showChangesList'; data: ChangesListData; draft?: CommitDraft }
+  /** Changes view: no folder or no Git repository is open. */
+  | { type: 'showNoRepository' }
   /**
    * Diff viewer: open a version in the editor at the line the viewer shows (F4). The viewer
    * answers with openInEditor, which carries the line.
@@ -726,4 +805,14 @@ export type WebviewToExtension =
   /** Graph: copy a commit's full hash. */
   | { type: 'graphCopySha'; sha: string }
   /** File History Chart: open what the commit changed in the file. */
-  | { type: 'historyChartOpen'; sha: string };
+  | { type: 'historyChartOpen'; sha: string }
+  /** Changes view: a button of a row or a group. */
+  | ({ type: 'changesAction'; action: ChangesAction } & ListedFilesRef)
+  /** Changes view: the message or Amend changed. */
+  | { type: 'commitDraft'; root: string; draft: CommitDraft }
+  /** Changes view: the commit button. `files` are the selected ones. */
+  | ({ type: 'commit'; scope: CommitScope; draft: CommitDraft } & ListedFilesRef)
+  /** Changes view: open the conflicts page. */
+  | { type: 'openConflicts' }
+  /** Changes view: pick a folder to open. */
+  | { type: 'openFolder' };

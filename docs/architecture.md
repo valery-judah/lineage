@@ -48,6 +48,13 @@ Opening a diff:
 3. The extension host sends the texts and the changes to the webview, which draws them. It sends each side's version as data, such as a commit's hash, subject, and author, and the webview words it with the helpers in `src/protocol/text.ts`, so all pages name versions the same way.
 4. When the user stages a change, the webview sends the change back. The extension host turns it into the lines it covers and runs `git apply --cached` with a patch for those lines.
 
+Committing picked files:
+
+1. The Changes view (`src/extension/views/changes-view.ts`) lists what VS Code's Git extension reports. It's a webview, since a tree view can't have a message box in it. Its page (`src/webview/changes-list`) keeps the selection and sends the picked files; its menus are VS Code's own, opened through `data-vscode-context`, and `CommitBox` makes the commit.
+2. `src/extension/git/commit.ts` copies the index to a temporary file in the `.git` folder, and sets it back to HEAD there. It adds the picked files: a staged version from the real index, or the file from disk.
+3. It runs `git commit` with `GIT_INDEX_FILE` set to that file, so hooks see exactly what's committed.
+4. After the commit, it sets only the committed files to HEAD in the real index. When the commit fails, the real index hasn't changed.
+
 Showing the worktrees that other windows have open:
 
 1. Each VS Code window with the Worktrees view on writes a JSON file to `windows/` in Lineage's global storage folder (`context.globalStorageUri`): its process ID, its name, and the worktrees it has open, with their changed and unsaved files. It writes to a temporary file and renames it, so other windows never read half a file. It writes when what it has open changes and once a minute, and deletes the file when it closes.
@@ -77,14 +84,14 @@ One package, with each part in its own folder and its own `tsconfig.json`. The e
 │   │   ├── git/              runs git, parses its output, repo state, file watchers, cache
 │   │   ├── blame/            line blame, hover, status bar, file blame, author CodeLens
 │   │   ├── revisions/        previous/next revision, compare with..., comparisons of branches
-│   │   ├── views/            sidebar views (changes, commits, branches, worktrees, stashes, and file, line, and function history) and the File History Chart
+│   │   ├── views/            sidebar views (changes with its commit box, commits, branches, worktrees, stashes, and file, line, and function history) and the File History Chart
 │   │   ├── worktrees/        worktree commands, and the files that tell each window which worktrees the others have open
-│   │   ├── staging/          stage, unstage, and discard blocks and lines
+│   │   ├── staging/          stage, unstage, and discard blocks and lines; which files a commit takes
 │   │   ├── graph/            commit graph view and its right-click commands
 │   │   ├── merge/            conflicts page, three-way merge, merge tool
 │   │   ├── remotes/          links for GitHub, GitLab, Bitbucket, Azure DevOps, Gitea; issue links
 │   │   ├── text/             text that several views share: dates, people, a detached HEAD, upstream status, operations in progress
-│   │   ├── theme/            reads the current color theme for the webviews
+│   │   ├── theme/            reads the current color theme and file icon theme for the webviews
 │   │   └── webviews/         opens the diff viewer, commit page, and other webview panels
 │   ├── engine/               diff engine; no VS Code imports
 │   │   ├── parse/            loads web-tree-sitter and grammars
@@ -95,6 +102,7 @@ One package, with each part in its own folder and its own `tsconfig.json`. The e
 │   ├── webview/              React app; runs in the webview
 │   │   ├── diff/             diff viewer: CodeMirror panes, move links, toolbar, settings menu
 │   │   ├── changes/          commit page and comparison page: every changed file on one page
+│   │   ├── changes-list/     Changes view in the sidebar: message box, commit button, and files
 │   │   ├── graph/            commit graph: lanes, rows, branches panel, details
 │   │   ├── history-chart/    File History Chart: rows by author, time axis, zoom
 │   │   ├── merge/            conflicts page and three-pane merge tool

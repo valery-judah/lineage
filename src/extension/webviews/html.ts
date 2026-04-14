@@ -1,7 +1,14 @@
 import { randomBytes } from 'node:crypto';
 import * as vscode from 'vscode';
 
-export type WebviewKind = 'diff' | 'changes' | 'conflicts' | 'merge' | 'graph' | 'historyChart';
+export type WebviewKind =
+  | 'diff'
+  | 'changes'
+  | 'changesList'
+  | 'conflicts'
+  | 'merge'
+  | 'graph'
+  | 'historyChart';
 
 /** HTML page that loads the webview bundle (dist/webview) and tells it which view to show. */
 export function getWebviewHtml(
@@ -20,6 +27,8 @@ export function getWebviewHtml(
     // The nonce allows the entry script; cspSource allows the grammar files it loads on demand.
     `script-src 'nonce-${nonce}' ${webview.cspSource}`,
     `font-src ${webview.cspSource}`,
+    // Icons of the file icon theme.
+    `img-src ${webview.cspSource}`,
   ].join('; ');
 
   return `<!DOCTYPE html>
