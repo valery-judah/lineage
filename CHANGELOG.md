@@ -2,6 +2,12 @@
 
 All notable changes to Lineage are listed here.
 
+## Unreleased
+
+### Changed
+
+- The green and blue of added and changed code in diffs are softer, with some gray in them. They were too bright.
+
 ## 0.8.0 (2026-04-11)
 
 ### Added

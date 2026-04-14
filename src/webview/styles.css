@@ -15,13 +15,13 @@ body {
   /*
    * Diff colors, as PyCharm uses them: added code green, changed code blue, removed code gray.
    * The green and the blue are Lineage's own, not the theme's: VS Code's default for added code is
-   * a yellow green that looks brown on a dark background, and most themes don't set another. Light
-   * themes have darker ones, below.
+   * a yellow green that looks brown on a dark background, and most themes don't set another. Both
+   * have some gray in them, so they don't glare. Light themes have darker ones, below.
    */
-  --diff-added-color: #1fb855;
+  --diff-added-color: #4c9a67;
   --diff-added-text: color-mix(in srgb, var(--diff-added-color) 30%, transparent);
   --diff-added-line: color-mix(in srgb, var(--diff-added-color) 24%, transparent);
-  --diff-changed-color: #2f74ff;
+  --diff-changed-color: #5d80c6;
   --diff-changed-text: color-mix(in srgb, var(--diff-changed-color) 36%, transparent);
   --diff-changed-line: color-mix(in srgb, var(--diff-changed-color) 20%, transparent);
   --diff-removed-color: color-mix(
@@ -64,8 +64,8 @@ body {
 /* Darker, so letters and icons in these colors can be read on white. */
 body.vscode-light,
 body.vscode-high-contrast-light {
-  --diff-added-color: #1a9f45;
-  --diff-changed-color: #1f6feb;
+  --diff-added-color: #3e7e54;
+  --diff-changed-color: #3e69b1;
 }
 
 /*
