@@ -1,10 +1,11 @@
-import { forwardRef } from 'react';
+import { forwardRef, useEffect } from 'react';
 import type {
   DiffViewData,
   DiffViewSettings,
   SyntaxTheme,
   TextEdit,
 } from '../../protocol/messages';
+import { setHoverTheme } from './code-hover';
 import { InlineDiff } from './InlineDiff';
 import type { Side } from './layout';
 import { SideBySideDiff } from './SideBySideDiff';
@@ -60,6 +61,14 @@ export interface DiffViewProps {
    * view can edit.
    */
   onEdit?: ((changes: TextEdit[]) => void) | undefined;
+  /** Set for VS Code's language features in the code: hover, Go to Definition, and others. */
+  code?: CodeOptions | undefined;
+}
+
+/** Turns on the language features of a diff's code. */
+export interface CodeOptions {
+  /** On a page of several diffs: the file's index, which the extension finds the file by. */
+  file?: number;
 }
 
 interface Props {
@@ -70,14 +79,17 @@ interface Props {
   fill: boolean;
   staging?: StagingControls | undefined;
   onEdit?: ((changes: TextEdit[]) => void) | undefined;
+  code?: CodeOptions | undefined;
 }
 
 /** One file's diff, side by side or inline, as the settings say. */
 export const FileDiff = forwardRef<FileDiffHandle, Props>(function FileDiff(
-  { data, settings, theme, fill, staging, onEdit },
+  { data, settings, theme, fill, staging, onEdit, code },
   ref,
 ) {
   const runs = useSyntaxRuns(data, theme);
+  // Code blocks in hovers are colored as the diff is.
+  useEffect(() => setHoverTheme(theme), [theme]);
   const View = settings.layout === 'inline' ? InlineDiff : SideBySideDiff;
   return (
     <View
@@ -88,6 +100,7 @@ export const FileDiff = forwardRef<FileDiffHandle, Props>(function FileDiff(
       fill={fill}
       staging={staging}
       onEdit={onEdit}
+      code={code}
     />
   );
 });

@@ -364,7 +364,93 @@ if (typeof settings.ignoreWhitespace === 'boolean') {
 if (typeof settings.wordWrap === 'boolean') settings.wordWrap = settings.wordWrap ? 'on' : 'off';
 // The sizes set by dragging the lines between columns.
 let paneSizes = JSON.parse(localStorage.getItem('lineage.paneSizes') ?? '{}');
-const send = (message) => window.postMessage(message, '*');
+// The diffs shown, by file index (the diff viewer's under "viewer"), for the code answers below.
+const shownDiffs = new Map();
+const send = (message) => {
+  if (message.type === 'showDiff') shownDiffs.set('viewer', message.data);
+  if (message.type === 'fileDiff' && message.diff.status === 'ready') {
+    shownDiffs.set(message.index, message.diff.data);
+  }
+  window.postMessage(message, '*');
+};
+/** Each word of a line, with where it starts and ends. */
+const wordsOf = (text) =>
+  [...text.matchAll(/[\\w$]+/g)].map((match) => ({
+    word: match[0],
+    start: match.index,
+    end: match.index + match[0].length,
+  }));
+const span = (line, word) => ({
+  start: { line, character: word.start },
+  end: { line, character: word.end },
+});
+/** The word at a place of a shown diff, with its range and the side's lines. */
+function wordAt(place) {
+  const data = shownDiffs.get(place.file ?? 'viewer');
+  const lines = (data?.[place.side]?.text ?? '').split(/\\r\\n|\\r|\\n/);
+  const word = wordsOf(lines[place.line] ?? '').find(
+    (each) => each.start <= place.character && place.character <= each.end,
+  );
+  return word && { word: word.word, span: span(place.line, word), lines };
+}
+/** Every place of a word in a side's lines. */
+const placesOf = (word, lines) =>
+  lines.flatMap((text, line) =>
+    wordsOf(text)
+      .filter((each) => each.word === word)
+      .map((each) => span(line, each)),
+  );
+const FENCE = '\\x60\\x60\\x60';
+/**
+ * Stands in for VS Code's language features: a hover for any word, its other places as
+ * highlights, and Go to Definition to its first place in the same side. Other commands find nothing.
+ */
+function answerCode(message) {
+  const found = wordAt(message.place);
+  let answer = {};
+  if (message.type === 'codeQuery' && found) {
+    if (message.query === 'hover') {
+      const code = FENCE + 'typescript\\n(preview) const ' + found.word + ': Map<string, number[]>\\n' + FENCE;
+      const docs =
+        'A preview hover for *' + found.word + '*, with \\x60code\\x60, **bold**, a ' +
+        '[link](https://example.com), and $(symbol-variable) an icon.\\n\\n' +
+        '*@param* \\x60text\\x60 — what to split';
+      answer = {
+        hover: {
+          parts: [{ value: code }, { value: docs, supportThemeIcons: true }],
+          range: found.span,
+        },
+      };
+    } else if (message.query === 'highlights') {
+      answer = {
+        highlights: placesOf(found.word, found.lines).map((place, index) => ({
+          ...place,
+          kind: index === 0 ? 'write' : 'read',
+        })),
+      };
+    } else if (message.query === 'link') {
+      answer = { link: found.span };
+    }
+  } else if (message.type === 'codeCommand') {
+    if (!found) answer = { note: 'No definition found.' };
+    else if (message.command === 'definition') {
+      const first = placesOf(found.word, found.lines)[0];
+      answer = first ? { show: { side: message.place.side, range: first } } : {};
+    } else answer = { note: 'No ' + message.command + ' found for “' + found.word + '” in the preview.' };
+  }
+  setTimeout(() => send({ type: 'codeAnswer', id: message.id, answer }), 30);
+}
+// VS Code's keybindings of the code commands: F12, Ctrl+F12 (Cmd+F12), and Shift+F12.
+window.addEventListener('keydown', (event) => {
+  if (event.key !== 'F12') return;
+  event.preventDefault();
+  const command = event.shiftKey
+    ? 'references'
+    : event.metaKey || event.ctrlKey
+      ? 'implementation'
+      : 'definition';
+  send({ type: 'requestCodeCommand', command });
+});
 const engineQuery = () =>
   \`&ignoreWhitespace=\${settings.ignoreWhitespace}&ignoreCase=\${settings.ignoreCase}\` +
   \`&ignoreBlankLines=\${settings.ignoreBlankLines}\`;
@@ -391,6 +477,8 @@ window.acquireVsCodeApi = () => ({
       paneSizes = message.sizes;
       localStorage.setItem('lineage.paneSizes', JSON.stringify(paneSizes));
       send({ type: 'paneSizes', sizes: paneSizes });
+    } else if (message.type === 'codeQuery' || message.type === 'codeCommand') {
+      answerCode(message);
     } else if (typeof onOtherMessage === 'function' && onOtherMessage(message)) {
       // Handled by the page's script.
     } else {

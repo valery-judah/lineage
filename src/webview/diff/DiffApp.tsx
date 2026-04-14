@@ -18,7 +18,8 @@ import { usePaneSizes } from '../shared/Sash';
 import { StateTag } from '../shared/states';
 import { IconButton, TextButton, ToolGroup, ToolSeparator } from '../shared/toolbar';
 import { onMessage, postMessage } from '../shared/vscode-api';
-import { FileDiff, type FileDiffHandle } from './FileDiff';
+import { runCodeCommand } from './code-features';
+import { type CodeOptions, FileDiff, type FileDiffHandle } from './FileDiff';
 import { type Direction, stepPastEnd } from './file-steps';
 import { OutlineMenu } from './OutlineList';
 import {
@@ -35,6 +36,9 @@ import type { StagingControls } from './staging-ui';
 import { ChangeSteps, FileSteps } from './step-buttons';
 import { lineEndingNote, modeLabel, modeTooltip, summarize } from './summary';
 import { wrapsLines } from './wrap';
+
+/** The viewer's code has VS Code's language features. */
+const CODE: CodeOptions = {};
 
 /** The diff viewer for one file. */
 export function DiffApp() {
@@ -120,6 +124,9 @@ export function DiffApp() {
       } else if (message.type === 'theme') setTheme(message.theme);
       // F4, a VS Code keybinding, so it wins over F4's other uses only here.
       else if (message.type === 'requestOpenInEditor') openRef.current(message.target);
+      // F12 and the other code commands, from their keybindings or the right-click menu.
+      else if (message.type === 'requestCodeCommand')
+        runCodeCommand(message.command, message.place);
     });
     postMessage({ type: 'ready' });
     return stop;
@@ -254,6 +261,7 @@ export function DiffApp() {
         fill
         staging={staging}
         onEdit={sendEdit}
+        code={CODE}
       />
     </div>
   );

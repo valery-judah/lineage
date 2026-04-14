@@ -1,8 +1,9 @@
 import { EditorState, type Extension } from '@codemirror/state';
 import { EditorView, gutter } from '@codemirror/view';
 import { forwardRef, useEffect, useImperativeHandle, useRef } from 'react';
-import type { DiffViewData } from '../../protocol/messages';
+import type { DiffViewData, TextPosition } from '../../protocol/messages';
 import { vscodeTheme } from '../shared/theme';
+import { type CodeTarget, codeFeatures, docPosition, selectRange } from './code-features';
 import { cursorLine, middleLine } from './current-line';
 import { flashExtension, flashRange, inlineDecorations } from './decorations';
 import type { DiffViewProps, FileDiffHandle } from './FileDiff';
@@ -68,9 +69,12 @@ interface Inline {
 
 /** One column: unchanged lines once, and each changed block as its old lines, then its new lines. */
 export const InlineDiff = forwardRef<FileDiffHandle, DiffViewProps>(function InlineDiff(
-  { data, settings, runs, fill, staging },
+  { data, settings, runs, fill, staging, code },
   ref,
 ) {
+  /** Language features: on, and the file's index on a page of several diffs. */
+  const codeOn = code !== undefined;
+  const codeFile = code?.file;
   const parent = useRef<HTMLDivElement>(null);
   const stagingRef = useRef(staging);
   stagingRef.current = staging;
@@ -147,6 +151,46 @@ export const InlineDiff = forwardRef<FileDiffHandle, DiffViewProps>(function Inl
           ]
         : [];
 
+    const inlinePosition = (shown: EditorView, side: Side, position: TextPosition) => {
+      const index = inlineIndex(inline, side, position.line, (line) =>
+        current.current?.newSideLine(line),
+      );
+      return index === undefined
+        ? undefined
+        : docPosition(shown.state.doc, { line: index, character: position.character });
+    };
+    // Each line of the view is a line of one side: removed lines of the old side, the others of
+    // the new side.
+    const codeTarget: CodeTarget | undefined = codeOn
+      ? {
+          ...(codeFile !== undefined && { file: codeFile }),
+          placeAt: (shown, pos) => {
+            const docLine = shown.state.doc.lineAt(pos);
+            const info = lines[docLine.number - 1];
+            const side: Side = info?.kind === 'removed' ? 'before' : 'after';
+            const line = info?.[side];
+            if (line === undefined) return undefined;
+            return {
+              ...(codeFile !== undefined && { file: codeFile }),
+              side,
+              line,
+              character: pos - docLine.from,
+            };
+          },
+          posOf: (shown, side, position) => inlinePosition(shown, side, position),
+          show: (side, range) => {
+            const shown = current.current;
+            if (!shown) return;
+            const from = inlinePosition(view, side, range.start);
+            const to = inlinePosition(view, side, range.end);
+            if (from === undefined) return;
+            showLine(shown, side, range.start.line);
+            selectRange(view, from, Math.max(from, to ?? from));
+            shown.clicked = true;
+          },
+        }
+      : undefined;
+
     const view: EditorView = new EditorView({
       parent: parent.current,
       state: EditorState.create({
@@ -166,9 +210,12 @@ export const InlineDiff = forwardRef<FileDiffHandle, DiffViewProps>(function Inl
           foldExtension(folds, (id) => expandFoldIn(view, id)),
           flashExtension,
           syntaxExtension,
+          codeTarget ? codeFeatures(codeTarget) : [],
           EditorView.domEventHandlers({
-            // Clicking moved code shows its other end.
+            // Clicking moved code shows its other end. Ctrl+click (Cmd+click) goes to a
+            // definition instead.
             click(event, clicked) {
+              if (event.ctrlKey || event.metaKey) return false;
               const position = clicked.posAtCoords({ x: event.clientX, y: event.clientY });
               if (position === null) return false;
               const move = moves.find((m) => m.range.from <= position && position < m.range.to);
@@ -219,7 +266,17 @@ export const InlineDiff = forwardRef<FileDiffHandle, DiffViewProps>(function Inl
       view.destroy();
       current.current = null;
     };
-  }, [data, fill, collapseUnchanged, contextLines, showFormatting, ignoreLineEndings, stagingKind]);
+  }, [
+    data,
+    fill,
+    collapseUnchanged,
+    contextLines,
+    showFormatting,
+    ignoreLineEndings,
+    stagingKind,
+    codeOn,
+    codeFile,
+  ]);
 
   useEffect(() => {
     if (current.current) applyRuns(current.current, data, runs);
@@ -246,6 +303,22 @@ function currentLines(current: Inline): Record<Side, number> | undefined {
   if (!line) return undefined;
   if (line.after !== undefined) return current.linesAt('after', line.after);
   return current.linesAt('before', line.before ?? 0);
+}
+
+/**
+ * The line of the view (0-based) that shows a side's line. Unchanged lines are shown once, from
+ * the new side, so an unchanged line of the old side is the new side's line next to it.
+ */
+function inlineIndex(
+  inline: InlineDoc,
+  side: Side,
+  line: number,
+  newSideLine: (line: number) => number | undefined,
+): number | undefined {
+  const shown = inline.lineOf[side].get(line);
+  if (shown !== undefined || side === 'after') return shown;
+  const next = newSideLine(line);
+  return next === undefined ? undefined : inline.lineOf.after.get(next);
 }
 
 /**

@@ -12,6 +12,7 @@ import type {
 } from '../../protocol/messages';
 import { fileListWidth } from '../../protocol/pane-sizes';
 import { changesTitle, plural, versionName } from '../../protocol/text';
+import { runCodeCommand } from '../diff/code-features';
 import { OutlineList } from '../diff/OutlineList';
 import { visibleOutline } from '../diff/outline-items';
 import {
@@ -88,6 +89,9 @@ export function ChangesApp() {
         setStaged(message.counts);
       } else if (message.type === 'theme') {
         setTheme(message.theme);
+      } else if (message.type === 'requestCodeCommand') {
+        // F12 and the other code commands, from their keybindings or the right-click menu.
+        runCodeCommand(message.command, message.place);
       }
     });
     postMessage({ type: 'ready' });
@@ -349,6 +353,7 @@ export function ChangesApp() {
                 blocks.current[index] = block;
               }}
               file={file}
+              index={index}
               diff={diffs[index] ?? { status: 'loading' }}
               settings={settings}
               theme={theme}

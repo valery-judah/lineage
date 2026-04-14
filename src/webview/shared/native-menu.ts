@@ -15,3 +15,17 @@ export function openMenu(element: HTMLElement, context: object, x: number, y: nu
     new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: x, clientY: y }),
   );
 }
+
+/** Opens the right-click menu of what is at a point in the page, as a right-click there would. */
+export function openMenuAt(element: Element, x: number, y: number): void {
+  const target = element.ownerDocument.elementFromPoint(x, y) ?? element;
+  target.dispatchEvent(
+    new MouseEvent('contextmenu', {
+      bubbles: true,
+      cancelable: true,
+      clientX: x,
+      clientY: y,
+      button: 2,
+    }),
+  );
+}

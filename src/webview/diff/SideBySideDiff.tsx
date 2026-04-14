@@ -3,10 +3,12 @@ import { EditorView, GutterMarker, gutter } from '@codemirror/view';
 import { forwardRef, useEffect, useImperativeHandle, useRef } from 'react';
 import type { DiffViewData } from '../../protocol/messages';
 import { diffSplit } from '../../protocol/pane-sizes';
+import { openMenuAt } from '../shared/native-menu';
 import { Sash } from '../shared/Sash';
 import { syncSideways } from '../shared/scroll-sideways';
 import { type PaneSync, syncScrollTops } from '../shared/scroll-together';
 import { vscodeTheme } from '../shared/theme';
+import { type CodeTarget, codeFeatures, docPosition, selectRange } from './code-features';
 import { ConnectorStrip, editorPane, forwardWheel, syncByLines } from './connectors';
 import { cursorLine, middleLine, scrollToPlace, type TopPlace, topPlace } from './current-line';
 import {
@@ -109,9 +111,12 @@ function realign(panes: Panes): void {
  * padded: the blank lines are counted in lines, and a wrapped line is taller than one.
  */
 export const SideBySideDiff = forwardRef<FileDiffHandle, DiffViewProps>(function SideBySideDiff(
-  { data, settings, runs, fill, staging, onEdit },
+  { data, settings, runs, fill, staging, onEdit, code },
   ref,
 ) {
+  /** Language features: on, and the file's index on a page of several diffs. */
+  const codeOn = code !== undefined;
+  const codeFile = code?.file;
   const onEditRef = useRef(onEdit);
   onEditRef.current = onEdit;
   /** Only in the viewer: the new side when it's the working tree's file. */
@@ -208,6 +213,35 @@ export const SideBySideDiff = forwardRef<FileDiffHandle, DiffViewProps>(function
 
     const views = {} as Record<Side, EditorView>;
     let strip: ConnectorStrip | undefined;
+    const codeTarget: CodeTarget | undefined = codeOn
+      ? {
+          ...(codeFile !== undefined && { file: codeFile }),
+          placeAt: (view, pos) => {
+            const side: Side = view === views.before ? 'before' : 'after';
+            if (data[side].missing) return undefined;
+            const line = view.state.doc.lineAt(pos);
+            return {
+              ...(codeFile !== undefined && { file: codeFile }),
+              side,
+              line: line.number - 1,
+              character: pos - line.from,
+            };
+          },
+          posOf: (view, side, position) =>
+            view === views[side] ? docPosition(view.state.doc, position) : undefined,
+          show: (side, range) => {
+            const current = panes.current;
+            if (!current) return;
+            const view = current.views[side];
+            const from = docPosition(view.state.doc, range.start);
+            const to = docPosition(view.state.doc, range.end);
+            if (from === undefined || to === undefined) return;
+            showLine(current, side, range.start.line, boxScroller(current, boxed));
+            selectRange(view, from, Math.max(from, to));
+            current.clicked = side;
+          },
+        }
+      : undefined;
     const redraw = EditorView.updateListener.of((update) => {
       if (update.geometryChanged || update.heightChanged || update.viewportChanged) {
         strip?.schedule();
@@ -234,6 +268,7 @@ export const SideBySideDiff = forwardRef<FileDiffHandle, DiffViewProps>(function
         expand,
         scrolls,
         wrap: wordWrapRef.current,
+        code: codeTarget,
         editing:
           side === 'after' && editable
             ? {
@@ -300,11 +335,12 @@ export const SideBySideDiff = forwardRef<FileDiffHandle, DiffViewProps>(function
         ? syncScrollTops([editorPane(views.before), editorPane(views.after)])
         : syncByLines(views, syncPoints(data.result.alignment, lineCounts));
     created.sync = sync;
+    const scrollers = SIDES.map((side) => views[side].scrollDOM);
     const stopDrag = sync
-      ? dragPanes(
-          SIDES.map((side) => views[side].scrollDOM),
-          sync,
-        )
+      ? dragPanes(scrollers, sync, (pane, x, y) => {
+          const scroller = scrollers[pane];
+          if (scroller) openMenuAt(scroller, x, y);
+        })
       : undefined;
     const stopWheel = scrolls
       ? forwardWheel(views.before.scrollDOM, views.after.scrollDOM, { passAtEnds: boxed })
@@ -353,6 +389,8 @@ export const SideBySideDiff = forwardRef<FileDiffHandle, DiffViewProps>(function
     ignoreLineEndings,
     stagingKind,
     editable,
+    codeOn,
+    codeFile,
   ]);
 
   useEffect(() => {
@@ -579,6 +617,8 @@ interface ViewOptions {
   staging: { gutter: Extension; listener: Extension } | undefined;
   /** For the new side when the user can edit it: what makes it editable, and its kept state. */
   editing: { extension: Extension; saved: SavedEditor | undefined } | undefined;
+  /** Hover, Go to Definition, and VS Code's other language features. */
+  code: CodeTarget | undefined;
 }
 
 function createView({
@@ -598,6 +638,7 @@ function createView({
   wrap,
   staging,
   editing,
+  code,
 }: ViewOptions): EditorView {
   const layout = layouts[side];
   // Reordered imports count as formatting, so they don't jump.
@@ -643,9 +684,12 @@ function createView({
         foldExtension(folds, expand),
         flashExtension,
         syntaxExtension,
+        code ? codeFeatures(code) : [],
         EditorView.domEventHandlers({
-          // Clicking moved code shows where it went (or came from) on the other side.
+          // Clicking moved code shows where it went (or came from) on the other side. Ctrl+click
+          // (Cmd+click) goes to a definition instead.
           click(event, view) {
+            if (event.ctrlKey || event.metaKey) return false;
             const position = view.posAtCoords({ x: event.clientX, y: event.clientY });
             if (position === null) return false;
             const move = moves.find((m) => m.range.from <= position && position < m.range.to);

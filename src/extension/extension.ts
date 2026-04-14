@@ -8,6 +8,7 @@ import { CurrentLineBlame } from './blame/current-line';
 import { FileBlameAnnotations } from './blame/file-blame';
 import { COPY_SHA_COMMAND, OPEN_CHANGES_COMMAND, type OpenChangesArgs } from './blame/hover';
 import { affectsDates } from './blame/settings';
+import { registerCodeCommands } from './code/code-commands';
 import { EngineClient } from './engine-client';
 import { chooseFeatures, showEditorSettings } from './features';
 import { GitRunner } from './git/runner';
@@ -200,6 +201,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
       DiffPanel.requestOpenInEditor('workingTree'),
     ),
     registerCommand('lineage.diff.save', () => DiffPanel.save()),
+    ...registerCodeCommands(),
     registerCommand(OPEN_CHANGES_COMMAND, (args) =>
       showCommitChanges(revisions, args as OpenChangesArgs),
     ),

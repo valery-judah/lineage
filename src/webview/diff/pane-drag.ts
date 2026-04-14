@@ -2,7 +2,8 @@
 // can line up code that the panes scroll past at different speeds, such as a block next to a
 // long hidden block on the other side. It also moves past the top and bottom of its text, so a
 // short file can be dragged as far as a long one. The panes keep the new distance while they
-// scroll together (see `PaneSync`). A right-click without dragging lines them up again.
+// scroll together (see `PaneSync`). A right-click without dragging lines them up again, and
+// opens the right-click menu.
 import type { PaneSync } from '../shared/scroll-together';
 
 /** What `dragPanes` needs of a pane's scroll element. */
@@ -19,6 +20,7 @@ const RIGHT_BUTTON = 2;
 /** What `dragPanes` reads of a pointer event. */
 interface Pointer {
   button: number;
+  clientX: number;
   clientY: number;
   pointerId: number;
   pointerType: string;
@@ -26,11 +28,14 @@ interface Pointer {
 
 /**
  * Lets the user drag each of `scrollers` (in the order of `sync`'s panes) with the right mouse
- * button. The other panes stay where they are. Returns a function that stops it.
+ * button. The other panes stay where they are. `openMenu` opens the right-click menu at a point
+ * in a pane, for a right-click whose menu had to wait for the button to come up. Returns a
+ * function that stops it.
  */
 export function dragPanes(
   scrollers: readonly DragScroller[],
   sync: Pick<PaneSync, 'shifts' | 'drag' | 'realign'>,
+  openMenu: (pane: number, x: number, y: number) => void,
 ): () => void {
   let drag: { pane: number; y: number; shift: number; moved: boolean } | undefined;
   /**
@@ -38,6 +43,11 @@ export function dragPanes(
    * drag; on Windows and Linux it opens after the button goes up, so it's stopped then.
    */
   let draggedLast = false;
+  /**
+   * Set when the menu was stopped while the button was down, as on macOS. When the button comes
+   * up without a drag, the menu opens then, as it does on Windows and Linux.
+   */
+  let menuHeld = false;
 
   const end = () => {
     if (!drag) return;
@@ -53,6 +63,7 @@ export function dragPanes(
       const pointer = event as Event & Pointer;
       if (pointer.button !== RIGHT_BUTTON || pointer.pointerType === 'touch') return;
       draggedLast = false;
+      menuHeld = false;
       drag = { pane, y: pointer.clientY, shift: sync.shifts[pane] ?? 0, moved: false };
       // Moves outside the pane still drag it.
       scroller.setPointerCapture?.(pointer.pointerId);
@@ -67,10 +78,16 @@ export function dragPanes(
       sync.drag(pane, drag.shift - distance);
     };
     const up = (event: Event) => {
-      if ((event as Event & Pointer).button === RIGHT_BUTTON && drag?.pane === pane) end();
+      const pointer = event as Event & Pointer;
+      if (pointer.button !== RIGHT_BUTTON || drag?.pane !== pane) return;
+      const reopen = menuHeld && !drag.moved;
+      menuHeld = false;
+      end();
+      if (reopen) openMenu(pane, pointer.clientX, pointer.clientY);
     };
     const menu = (event: Event) => {
       if (drag || draggedLast) event.preventDefault();
+      if (drag) menuHeld = true;
       draggedLast = false;
     };
     const handlers: [string, (event: Event) => void][] = [

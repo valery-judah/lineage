@@ -15,6 +15,9 @@ import type {
 } from '../../protocol/messages';
 import { changesTitle, shortSha } from '../../protocol/text';
 import { dateFormat, dateSource } from '../blame/settings';
+import { registerCodePanel } from '../code/code-commands';
+import type { CodeDiff } from '../code/code-documents';
+import { CodeFeatures } from '../code/code-features';
 import type { CommitDetails } from '../git/commits';
 import { gitErrorText } from '../git/runner';
 import { languageIdForPath } from '../languages';
@@ -40,6 +43,8 @@ const MAX_PAGE_FILE_CHARS = 5_000_000;
 export interface ChangesSource {
   /** The tab's title; by default, what the page compares. */
   title?: string;
+  /** The repository's folder (a worktree's folder, for a worktree's changes). */
+  root: string;
   data: ChangesViewData;
   /** The file's two versions; undefined when the file doesn't exist in that version. */
   readFile(file: CommitFile): Promise<{ before: string | undefined; after: string | undefined }>;
@@ -83,6 +88,8 @@ export class ChangesPanel {
   /** Follows the repository for the staged counts of the page shown. */
   private stagedWatch: vscode.Disposable | undefined;
   private stagedTimer: ReturnType<typeof setTimeout> | undefined;
+  /** Hover, Go to Definition, and the other language features of the code shown. */
+  private readonly code: CodeFeatures;
 
   static show(deps: DiffPanelDeps, source: ChangesSource): void {
     const kind: PanelKind = source.data.commit ? 'commit' : 'comparison';
@@ -135,7 +142,17 @@ export class ChangesPanel {
       },
     );
     this.panel.webview.html = getWebviewHtml(this.panel.webview, deps.extensionUri, 'changes');
+    this.code = new CodeFeatures(deps.git);
+    const panel = this.panel;
     this.disposables.push(
+      registerCodePanel({
+        get active() {
+          return panel.active;
+        },
+        requestCommand: (command, place) => {
+          this.post({ type: 'requestCodeCommand', command, ...(place && { place }) });
+        },
+      }),
       this.panel.webview.onDidReceiveMessage((message: WebviewToExtension) =>
         this.onMessage(message),
       ),
@@ -185,11 +202,26 @@ export class ChangesPanel {
       await source?.openCommit?.(message.sha).catch((error: unknown) => {
         showError(`Couldn’t open the commit: ${gitErrorText(error)}`, error);
       });
+    } else if (message.type === 'codeQuery' || message.type === 'codeCommand') {
+      const answer = await this.code.answer(this.codeDiff(message.place.file), message);
+      this.post({ type: 'codeAnswer', id: message.id, answer });
+    } else if (message.type === 'openHoverLink') {
+      await this.code.openHoverLink(message.href).catch((error: unknown) => {
+        showError(`Couldn’t open the link: ${gitErrorText(error)}`, error);
+      });
     } else if (message.type === 'openFile') {
       await source?.openFile(message.index).catch((error: unknown) => {
         showError(`Couldn’t open the file’s change: ${gitErrorText(error)}`, error);
       });
     }
+  }
+
+  /** A file of the page, as the language features need it. */
+  private codeDiff(index: number | undefined): CodeDiff | undefined {
+    const input = index === undefined ? undefined : this.inputs[index];
+    const root = this.source?.root;
+    if (!input || !root) return undefined;
+    return { root, workingPath: input.path, input };
   }
 
   /** Compares every file, in order, sending each result as it's ready. */

@@ -109,6 +109,73 @@ export interface TextPosition {
   character: number;
 }
 
+/** A range of a text, from `start` up to `end`. */
+export interface TextSpan {
+  start: TextPosition;
+  end: TextPosition;
+}
+
+/** One version of a diff's file: the old side or the new side. */
+export type DiffSideName = 'before' | 'after';
+
+/**
+ * A place in the code a diff shows, where VS Code's language features (hover, Go to Definition)
+ * are asked about. The position is in the side's text, as the pane shows it.
+ */
+export interface CodePlace extends TextPosition {
+  /** On a page of several diffs: the file's index. */
+  file?: number;
+  side: DiffSideName;
+}
+
+/** What a pane asks about the code under the mouse or at the cursor, as it happens. */
+export type CodeQuery =
+  /** The hover: type, signature, docs. */
+  | 'hover'
+  /** The other places the symbol is in the side's text, to highlight them. */
+  | 'highlights'
+  /** The symbol's range, when it has a definition: underlined while Ctrl or Cmd is down. */
+  | 'link';
+
+/** The navigation commands of VS Code's editor, run on a place in a diff. */
+export type CodeCommand =
+  | 'definition'
+  | 'declaration'
+  | 'typeDefinition'
+  | 'implementation'
+  | 'references'
+  | 'findAllReferences'
+  | 'findAllImplementations'
+  | 'callHierarchy'
+  | 'typeHierarchy';
+
+/** Markdown from a hover provider, with VS Code's flags for what it may contain. */
+export interface HoverMarkdown {
+  value: string;
+  /** `$(icon)` is a codicon. */
+  supportThemeIcons?: boolean;
+  /** Some HTML tags are kept. */
+  supportHtml?: boolean;
+}
+
+/** A highlighted place of the symbol: `write` where it's assigned. */
+export interface CodeHighlight extends TextSpan {
+  kind: 'text' | 'read' | 'write';
+}
+
+/** The answer to a code query or command; empty when there's nothing to show. */
+export interface CodeAnswer {
+  /** hover: the parts, in order, and the range of the word they're about, in the side's text. */
+  hover?: { parts: HoverMarkdown[]; range?: TextSpan };
+  highlights?: CodeHighlight[];
+  /** link: the range to underline. */
+  link?: TextSpan;
+  /** A command's result in the same diff: show this range of a side. */
+  show?: { side: DiffSideName; range: TextSpan };
+  /** A command found nothing, or can't run here: say so next to the place. */
+  note?: string;
+}
+
 /** Replaces the text from `from` to `to` (positions in the text before the edit) with `text`. */
 export interface TextEdit {
   from: TextPosition;
@@ -737,6 +804,13 @@ export type ExtensionToWebview =
    * answers with openInEditor, which carries the line.
    */
   | { type: 'requestOpenInEditor'; target: EditorTarget }
+  /**
+   * Diff viewer and changes page: run a code command at `place` (from the right-click menu), or
+   * at the cursor (a VS Code keybinding, such as F12). The page answers with codeCommand.
+   */
+  | { type: 'requestCodeCommand'; command: CodeCommand; place?: CodePlace }
+  /** The answer to a codeQuery or codeCommand with the same `id`. */
+  | { type: 'codeAnswer'; id: number; answer: CodeAnswer }
   /** null: the active theme couldn't be read; use a built-in light or dark theme. */
   | { type: 'theme'; theme: SyntaxTheme | null };
 
@@ -762,6 +836,12 @@ export type WebviewToExtension =
    * the text as it was before the edit, in order.
    */
   | { type: 'edit'; seq: number; changes: TextEdit[] }
+  /** Diff viewer and changes page: ask VS Code's language features about a place in the code. */
+  | { type: 'codeQuery'; id: number; query: CodeQuery; place: CodePlace }
+  /** Diff viewer and changes page: Go to Definition and the other code commands. */
+  | { type: 'codeCommand'; id: number; command: CodeCommand; place: CodePlace }
+  /** A link in a hover was clicked. */
+  | { type: 'openHoverLink'; href: string }
   /** Changes page: open one file's change in the diff viewer. */
   | { type: 'openFile'; index: number }
   | { type: 'copySha' }

@@ -14,6 +14,9 @@ import type {
   SyntaxTheme,
   WebviewToExtension,
 } from '../../protocol/messages';
+import { registerCodePanel } from '../code/code-commands';
+import type { CodeDiff } from '../code/code-documents';
+import { CodeFeatures } from '../code/code-features';
 import type { EngineClient } from '../engine-client';
 import { type GitRunner, gitErrorText } from '../git/runner';
 import { log, showError } from '../log';
@@ -116,6 +119,8 @@ export class DiffPanel {
   private editSeq = 0;
   /** The viewer's edits, applied one at a time, in order. */
   private edits: Promise<void> = Promise.resolve();
+  /** Hover, Go to Definition, and the other language features of the code shown. */
+  private readonly code: CodeFeatures;
 
   /** Computes the diff and shows it. Throws when the engine fails. */
   static async show(
@@ -159,6 +164,7 @@ export class DiffPanel {
   }
 
   private constructor(private readonly deps: DiffPanelDeps) {
+    this.code = new CodeFeatures(deps.git);
     this.panel = vscode.window.createWebviewPanel(
       'lineage.diff',
       'Diff',
@@ -169,6 +175,7 @@ export class DiffPanel {
       },
     );
     this.panel.webview.html = getWebviewHtml(this.panel.webview, deps.extensionUri, 'diff');
+    const panel = this.panel;
 
     this.disposables.push(
       // The webview sends "ready" each time it loads, including after it was hidden and shown again.
@@ -186,6 +193,19 @@ export class DiffPanel {
         if (!sameEngineOptions(previous, this.settings)) this.recompute(true);
       }),
       onPaneSizesChange((sizes) => this.postPaneSizes(sizes)),
+      registerCodePanel({
+        get active() {
+          return panel.active;
+        },
+        requestCommand: (command, place) => {
+          const message: ExtensionToWebview = {
+            type: 'requestCodeCommand',
+            command,
+            ...(place && { place }),
+          };
+          void panel.webview.postMessage(message);
+        },
+      }),
       vscode.workspace.onDidChangeTextDocument((event) => {
         const uri = this.options.source?.uri;
         if (uri && event.document.uri.toString() === uri.toString()) this.scheduleRecompute();
@@ -237,6 +257,14 @@ export class DiffPanel {
           this.recompute(true);
         }
       });
+    } else if (message.type === 'codeQuery' || message.type === 'codeCommand') {
+      const answer = await this.code.answer(this.codeDiff(), message);
+      const reply: ExtensionToWebview = { type: 'codeAnswer', id: message.id, answer };
+      void this.panel.webview.postMessage(reply);
+    } else if (message.type === 'openHoverLink') {
+      await this.code.openHoverLink(message.href).catch((error: unknown) => {
+        showError(`Couldn’t open the link: ${gitErrorText(error)}`, error);
+      });
     } else if (message.type === 'openInEditor') {
       const { files } = this.options;
       if (!files || !this.input) return;
@@ -246,6 +274,20 @@ export class DiffPanel {
         },
       );
     }
+  }
+
+  /** The diff shown, as the language features need it; undefined without its folder. */
+  private codeDiff(): CodeDiff | undefined {
+    const { files, source } = this.options;
+    const input = this.input;
+    if (!files || !input) return undefined;
+    return {
+      root: files.root,
+      workingPath: files.workingPath ?? input.path,
+      input,
+      // The viewer edits the new side, so its pane has the document's text.
+      ...(source?.uri && canEditNewSide(input) && { live: 'after' as const }),
+    };
   }
 
   /**

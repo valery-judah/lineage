@@ -394,6 +394,7 @@ export async function showCommitDetails(
         : `Commit ${short}`;
 
   ChangesPanel.show(deps, {
+    root,
     data: {
       commit: {
         ...commitInfo(details, autolinksFor(deps.gitApi, root)),

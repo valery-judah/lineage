@@ -1091,6 +1091,118 @@ button.hash {
   font-size: 0.85em;
 }
 
+/* VS Code's language features in the code: the hover, as VS Code's editor hover. */
+.code-hover {
+  max-width: min(500px, 90vw);
+  max-height: min(400px, 60vh);
+  overflow: auto;
+  font-family: var(--vscode-font-family);
+  font-size: var(--vscode-font-size);
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.code-hover-part {
+  padding: 4px 8px;
+}
+
+.code-hover-part + .code-hover-part {
+  border-top: 1px solid var(--vscode-editorHoverWidget-border, var(--vscode-widget-border));
+}
+
+.code-hover p,
+.code-hover ul,
+.code-hover ol,
+.code-hover blockquote,
+.code-hover pre {
+  margin: 4px 0;
+}
+
+.code-hover h1,
+.code-hover h2,
+.code-hover h3,
+.code-hover h4,
+.code-hover h5,
+.code-hover h6 {
+  margin: 6px 0 4px;
+  font-size: 1em;
+}
+
+.code-hover ul,
+.code-hover ol {
+  padding-left: 20px;
+}
+
+.code-hover hr {
+  margin: 4px -8px;
+  border: none;
+  border-top: 1px solid var(--vscode-editorHoverWidget-border, var(--vscode-widget-border));
+}
+
+.code-hover blockquote {
+  padding-left: 8px;
+  border-left: 3px solid var(--vscode-textBlockQuote-border, var(--vscode-widget-border));
+}
+
+.code-hover pre {
+  font-family: var(--vscode-editor-font-family);
+  font-size: var(--vscode-editor-font-size);
+  white-space: pre-wrap;
+}
+
+.code-hover pre,
+.code-hover code {
+  padding: 0;
+  background: none;
+  color: inherit;
+  font-family: var(--vscode-editor-font-family);
+}
+
+.code-hover :not(pre) > code {
+  padding: 0 2px;
+  border-radius: 3px;
+  background: var(--vscode-textCodeBlock-background, transparent);
+}
+
+.code-hover a {
+  color: var(--vscode-textLink-foreground);
+  text-decoration: none;
+}
+
+.code-hover a:hover {
+  color: var(--vscode-textLink-activeForeground);
+  text-decoration: underline;
+}
+
+.code-hover .codicon {
+  vertical-align: text-bottom;
+}
+
+/* "No definition found" and the like, next to where the command ran. */
+.code-note {
+  padding: 4px 8px;
+  font-family: var(--vscode-font-family);
+  font-size: var(--vscode-font-size);
+}
+
+/* The other places of the symbol at the cursor, and where it's assigned. */
+.cm-code-highlight {
+  background-color: var(--vscode-editor-wordHighlightBackground, rgba(128, 128, 128, 0.35));
+  outline: 1px solid var(--vscode-editor-wordHighlightBorder, transparent);
+}
+
+.cm-code-highlight-write {
+  background-color: var(--vscode-editor-wordHighlightStrongBackground, rgba(14, 99, 156, 0.4));
+  outline-color: var(--vscode-editor-wordHighlightStrongBorder, transparent);
+}
+
+/* A symbol with a definition, while Ctrl or Cmd is down. */
+.cm-code-link {
+  color: var(--vscode-editorLink-activeForeground);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
 /* Marks on the scrollbar where the changes are. */
 .cm-diff-overview {
   position: absolute;

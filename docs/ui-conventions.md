@@ -91,6 +91,7 @@ Each kind of row puts the same facts in the same order. Counts go in the descrip
 | Stash    | Message                                 | branch · date                                                                           |
 | File     | File name, with its status letter       | folder · +12 −3 (or "binary") · uncommitted, staged, partly staged, or conflict         |
 | Group    | Incoming, Changes since main            | 2 files · 1 uncommitted, or 3 commits                                                   |
+| Place    | The line's text                         | line 12, under a separator with the file's path; the count in the placeholder           |
 
 - A view that can show more than one worktree names the worktree's folder after its title, then what its list is limited to: `history-worktree · since main`.
 - The Changes view is a webview that looks like VS Code's Source Control view, with its names for the groups, **Staged Changes** and **Changes**, and their counts in badges.

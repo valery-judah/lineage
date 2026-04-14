@@ -280,6 +280,7 @@ export async function showComparison(
   const compared = comparedFiles(deps, root, base, target, versions, files, pageTitle);
   ChangesPanel.show(deps, {
     title: pageTitle,
+    root,
     data: {
       versions,
       files,

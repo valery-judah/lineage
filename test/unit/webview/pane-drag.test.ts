@@ -15,9 +15,9 @@ class Pane extends FakePane {
     },
   };
 
-  pointer(type: string, clientY: number, button = 2): void {
+  pointer(type: string, clientY: number, button = 2, clientX = 40): void {
     const event = new Event(type);
-    Object.assign(event, { clientY, button, pointerId: 1, pointerType: 'mouse' });
+    Object.assign(event, { clientX, clientY, button, pointerId: 1, pointerType: 'mouse' });
     this.dispatchEvent(event);
   }
 
@@ -32,6 +32,8 @@ class Pane extends FakePane {
 function setUp() {
   const panes = [new Pane(1600, 600), new Pane(1600, 600)];
   const realigned: number[] = [];
+  /** The menus opened after the button came up: the pane and the pointer's place. */
+  const opened: [number, number, number][] = [];
   const synced = syncScrollTops(panes);
   const sync = {
     ...synced,
@@ -40,8 +42,10 @@ function setUp() {
       synced.realign(from);
     },
   };
-  const stop = dragPanes(panes, sync);
-  return { panes, sync, realigned, stop };
+  const stop = dragPanes(panes, sync, (pane, x, y) => {
+    opened.push([pane, x, y]);
+  });
+  return { panes, sync, realigned, opened, stop };
 }
 
 describe('dragPanes', () => {
@@ -89,7 +93,7 @@ describe('dragPanes', () => {
   });
 
   it('stops the right-click menu during and after a drag', () => {
-    const { panes } = setUp();
+    const { panes, opened } = setUp();
     const left = panes[0] as Pane;
     left.scrollTop = 100;
     left.pointer('pointerdown', 100);
@@ -103,6 +107,25 @@ describe('dragPanes', () => {
     left.pointer('pointerdown', 100);
     left.pointer('pointerup', 100);
     expect(left.menu()).toBe(false);
+    expect(opened).toEqual([]);
+  });
+
+  it('opens the menu when the button comes up without a drag, if it was stopped when it went down', () => {
+    const { panes, opened } = setUp();
+    const right = panes[1] as Pane;
+    // macOS: the menu event comes when the button goes down, so it waits for the button to come up.
+    right.pointer('pointerdown', 100, 2, 70);
+    expect(right.menu()).toBe(true);
+    right.pointer('pointerup', 101, 2, 71);
+    expect(opened).toEqual([[1, 71, 101]]);
+    // The menu it opens isn't stopped.
+    expect(right.menu()).toBe(false);
+    // After a drag, it doesn't open.
+    right.pointer('pointerdown', 100);
+    expect(right.menu()).toBe(true);
+    right.pointer('pointermove', 150);
+    right.pointer('pointerup', 150);
+    expect(opened).toHaveLength(1);
   });
 
   it('lines the panes up again on a right-click without a drag, keeping the clicked pane', () => {

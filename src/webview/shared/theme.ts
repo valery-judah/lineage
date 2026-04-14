@@ -21,4 +21,12 @@ export const vscodeTheme = EditorView.theme({
   '.cm-selectionBackground, &.cm-focused .cm-selectionBackground': {
     backgroundColor: 'var(--vscode-editor-selectionBackground)',
   },
+  // Hovers and notes from the language features, as VS Code's editor hover.
+  '.cm-tooltip': {
+    border: '1px solid var(--vscode-editorHoverWidget-border, var(--vscode-widget-border))',
+    borderRadius: '3px',
+    color: 'var(--vscode-editorHoverWidget-foreground, var(--vscode-foreground))',
+    backgroundColor: 'var(--vscode-editorHoverWidget-background, var(--vscode-editor-background))',
+    boxShadow: '0 2px 8px var(--vscode-widget-shadow, rgba(0, 0, 0, 0.35))',
+  },
 });

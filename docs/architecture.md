@@ -55,6 +55,12 @@ Committing picked files:
 3. It runs `git commit` with `GIT_INDEX_FILE` set to that file, so hooks see exactly what's committed.
 4. After the commit, it sets only the committed files to HEAD in the real index. When the commit fails, the real index hasn't changed.
 
+Language features in the diff's code:
+
+1. The webview sends a place in its code: the side, the line, and the character, and on a commit page the file's index. It asks for hovers, the marks on a name's other uses, and the Ctrl or Cmd link as the pointer and the cursor move. The navigation commands come from the right-click menu, VS Code's keys, or the Command Palette; the keys and the palette ask the active panel's webview for its cursor first.
+2. `src/extension/code/` finds a document that a language server can answer for: the working tree's file, with the place moved there by a line diff of the side's text, or, for a line that isn't there, the side's version of the file as a `lineage-rev:` document.
+3. It runs VS Code's `vscode.execute…Provider` commands on that document, and moves the answers back to the side. A result that a side of the diff has is selected there; others open in an editor, a quick pick, or the References view.
+
 Showing the worktrees that other windows have open:
 
 1. Each VS Code window with the Worktrees view on writes a JSON file to `windows/` in Lineage's global storage folder (`context.globalStorageUri`): its process ID, its name, and the worktrees it has open, with their changed and unsaved files. It writes to a temporary file and renames it, so other windows never read half a file. It writes when what it has open changes and once a minute, and deletes the file when it closes.
@@ -92,6 +98,7 @@ One package, with each part in its own folder and its own `tsconfig.json`. The e
 │   │   ├── remotes/          links for GitHub, GitLab, Bitbucket, Azure DevOps, Gitea; issue links
 │   │   ├── text/             text that several views share: dates, people, a detached HEAD, upstream status, operations in progress
 │   │   ├── theme/            reads the current color theme and file icon theme for the webviews
+│   │   ├── code/             language features in the webviews' code: hovers, go to definition, references, hierarchies
 │   │   └── webviews/         opens the diff viewer, commit page, and other webview panels
 │   ├── engine/               diff engine; no VS Code imports
 │   │   ├── parse/            loads web-tree-sitter and grammars
@@ -100,14 +107,14 @@ One package, with each part in its own folder and its own `tsconfig.json`. The e
 │   │   ├── languages/        per-language settings: typescript.ts, python.ts, scala.ts
 │   │   └── worker.ts         worker thread entry point
 │   ├── webview/              React app; runs in the webview
-│   │   ├── diff/             diff viewer: CodeMirror panes, move links, toolbar, settings menu
+│   │   ├── diff/             diff viewer: CodeMirror panes, move links, toolbar, settings menu, hovers and code navigation
 │   │   ├── changes/          commit page and comparison page: every changed file on one page
 │   │   ├── changes-list/     Changes view in the sidebar: message box, commit button, and files
 │   │   ├── graph/            commit graph: lanes, rows, branches panel, details
 │   │   ├── history-chart/    File History Chart: rows by author, time axis, zoom
 │   │   ├── merge/            conflicts page and three-pane merge tool
 │   │   ├── parts/            a page of the shared parts in each of their states, which only the preview opens
-│   │   └── shared/           theme colors, message client, popup menu, toolbar buttons, lines to drag between columns, and the parts every page uses: branch and tag pills, hashes, people, dates, file rows, notices, buttons
+│   │   └── shared/           theme colors, message client, popup menu, Markdown for hovers, toolbar buttons, lines to drag between columns, and the parts every page uses: branch and tag pills, hashes, people, dates, file rows, notices, buttons
 │   └── protocol/             message types, the limits of the sizes set by dragging, and text helpers (short hashes, plurals, paths, version names), shared by the extension host and the webview
 ├── grammars/                 tree-sitter .wasm files, copied from npm packages or GitHub releases by scripts/build-grammars.mjs and committed
 ├── test/

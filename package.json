@@ -765,6 +765,51 @@
         "command": "lineage.diff.save",
         "title": "Save Edited File",
         "category": "Lineage"
+      },
+      {
+        "command": "lineage.code.goToDefinition",
+        "title": "Go to Definition",
+        "category": "Lineage"
+      },
+      {
+        "command": "lineage.code.goToDeclaration",
+        "title": "Go to Declaration",
+        "category": "Lineage"
+      },
+      {
+        "command": "lineage.code.goToTypeDefinition",
+        "title": "Go to Type Definition",
+        "category": "Lineage"
+      },
+      {
+        "command": "lineage.code.goToImplementations",
+        "title": "Go to Implementations",
+        "category": "Lineage"
+      },
+      {
+        "command": "lineage.code.goToReferences",
+        "title": "Go to References",
+        "category": "Lineage"
+      },
+      {
+        "command": "lineage.code.findAllReferences",
+        "title": "Find All References",
+        "category": "Lineage"
+      },
+      {
+        "command": "lineage.code.findAllImplementations",
+        "title": "Find All Implementations",
+        "category": "Lineage"
+      },
+      {
+        "command": "lineage.code.showCallHierarchy",
+        "title": "Show Call Hierarchy",
+        "category": "Lineage"
+      },
+      {
+        "command": "lineage.code.showTypeHierarchy",
+        "title": "Show Type Hierarchy",
+        "category": "Lineage"
       }
     ],
     "keybindings": [
@@ -778,6 +823,32 @@
         "key": "ctrl+s",
         "mac": "cmd+s",
         "when": "activeWebviewPanelId == 'lineage.diff'"
+      },
+      {
+        "command": "lineage.code.goToDefinition",
+        "key": "f12",
+        "when": "(activeWebviewPanelId == 'lineage.diff' || activeWebviewPanelId == 'lineage.changes') && !sideBarFocus && !panelFocus && !auxiliaryBarFocus"
+      },
+      {
+        "command": "lineage.code.goToImplementations",
+        "key": "ctrl+f12",
+        "mac": "cmd+f12",
+        "when": "(activeWebviewPanelId == 'lineage.diff' || activeWebviewPanelId == 'lineage.changes') && !sideBarFocus && !panelFocus && !auxiliaryBarFocus"
+      },
+      {
+        "command": "lineage.code.goToReferences",
+        "key": "shift+f12",
+        "when": "(activeWebviewPanelId == 'lineage.diff' || activeWebviewPanelId == 'lineage.changes') && !sideBarFocus && !panelFocus && !auxiliaryBarFocus"
+      },
+      {
+        "command": "lineage.code.findAllReferences",
+        "key": "shift+alt+f12",
+        "when": "(activeWebviewPanelId == 'lineage.diff' || activeWebviewPanelId == 'lineage.changes') && !sideBarFocus && !panelFocus && !auxiliaryBarFocus"
+      },
+      {
+        "command": "lineage.code.showCallHierarchy",
+        "key": "shift+alt+h",
+        "when": "(activeWebviewPanelId == 'lineage.diff' || activeWebviewPanelId == 'lineage.changes') && !sideBarFocus && !panelFocus && !auxiliaryBarFocus"
       }
     ],
     "submenus": [
@@ -796,6 +867,42 @@
         {
           "command": "lineage.diff.save",
           "when": "activeWebviewPanelId == 'lineage.diff'"
+        },
+        {
+          "command": "lineage.code.goToDefinition",
+          "when": "(activeWebviewPanelId == 'lineage.diff' || activeWebviewPanelId == 'lineage.changes')"
+        },
+        {
+          "command": "lineage.code.goToDeclaration",
+          "when": "(activeWebviewPanelId == 'lineage.diff' || activeWebviewPanelId == 'lineage.changes')"
+        },
+        {
+          "command": "lineage.code.goToTypeDefinition",
+          "when": "(activeWebviewPanelId == 'lineage.diff' || activeWebviewPanelId == 'lineage.changes')"
+        },
+        {
+          "command": "lineage.code.goToImplementations",
+          "when": "(activeWebviewPanelId == 'lineage.diff' || activeWebviewPanelId == 'lineage.changes')"
+        },
+        {
+          "command": "lineage.code.goToReferences",
+          "when": "(activeWebviewPanelId == 'lineage.diff' || activeWebviewPanelId == 'lineage.changes')"
+        },
+        {
+          "command": "lineage.code.findAllReferences",
+          "when": "(activeWebviewPanelId == 'lineage.diff' || activeWebviewPanelId == 'lineage.changes')"
+        },
+        {
+          "command": "lineage.code.findAllImplementations",
+          "when": "(activeWebviewPanelId == 'lineage.diff' || activeWebviewPanelId == 'lineage.changes')"
+        },
+        {
+          "command": "lineage.code.showCallHierarchy",
+          "when": "(activeWebviewPanelId == 'lineage.diff' || activeWebviewPanelId == 'lineage.changes')"
+        },
+        {
+          "command": "lineage.code.showTypeHierarchy",
+          "when": "(activeWebviewPanelId == 'lineage.diff' || activeWebviewPanelId == 'lineage.changes')"
         },
         {
           "command": "lineage.blame.openChanges",
@@ -2031,6 +2138,51 @@
           "command": "lineage.copySha",
           "when": "config.lineage.fileHistoryChart.enabled && webviewId == 'lineage.fileHistoryChart' && webviewSection == 'commit'",
           "group": "9_copy@1"
+        },
+        {
+          "command": "lineage.code.goToDefinition",
+          "when": "(webviewId == 'lineage.diff' || webviewId == 'lineage.changes') && webviewSection == 'code'",
+          "group": "navigation@1"
+        },
+        {
+          "command": "lineage.code.goToDeclaration",
+          "when": "(webviewId == 'lineage.diff' || webviewId == 'lineage.changes') && webviewSection == 'code'",
+          "group": "navigation@2"
+        },
+        {
+          "command": "lineage.code.goToTypeDefinition",
+          "when": "(webviewId == 'lineage.diff' || webviewId == 'lineage.changes') && webviewSection == 'code'",
+          "group": "navigation@3"
+        },
+        {
+          "command": "lineage.code.goToImplementations",
+          "when": "(webviewId == 'lineage.diff' || webviewId == 'lineage.changes') && webviewSection == 'code'",
+          "group": "navigation@4"
+        },
+        {
+          "command": "lineage.code.goToReferences",
+          "when": "(webviewId == 'lineage.diff' || webviewId == 'lineage.changes') && webviewSection == 'code'",
+          "group": "navigation@5"
+        },
+        {
+          "command": "lineage.code.findAllReferences",
+          "when": "(webviewId == 'lineage.diff' || webviewId == 'lineage.changes') && webviewSection == 'code'",
+          "group": "0_references@1"
+        },
+        {
+          "command": "lineage.code.findAllImplementations",
+          "when": "(webviewId == 'lineage.diff' || webviewId == 'lineage.changes') && webviewSection == 'code'",
+          "group": "0_references@2"
+        },
+        {
+          "command": "lineage.code.showCallHierarchy",
+          "when": "(webviewId == 'lineage.diff' || webviewId == 'lineage.changes') && webviewSection == 'code'",
+          "group": "0_references@3"
+        },
+        {
+          "command": "lineage.code.showTypeHierarchy",
+          "when": "(webviewId == 'lineage.diff' || webviewId == 'lineage.changes') && webviewSection == 'code'",
+          "group": "0_references@4"
         }
       ]
     },

@@ -2,6 +2,16 @@
 
 All notable changes to Lineage are listed here.
 
+## Unreleased
+
+### Added
+
+- Language features in the code of diffs and of commit, stash, and comparison pages, as in VS Code's editor: hover a name for its type and documentation, click it to mark its other uses, and Ctrl+click or Cmd+click it to go to its definition. The right-click menu and VS Code's keys have **Go to Definition** (F12), **Go to Declaration**, **Go to Type Definition**, **Go to Implementations** (Ctrl+F12 or Cmd+F12), **Go to References** (Shift+F12), **Find All References** (Shift+Alt+F12), **Find All Implementations**, **Show Call Hierarchy** (Shift+Alt+H), and **Show Type Hierarchy**. They work on both sides: a line that isn't in the working tree is answered from the file as it was in that side's version.
+
+### Changed
+
+- On macOS, the right-click menu opens over the code of a side by side diff again, when you let go of the button without dragging.
+
 ## 0.10.0 (2026-04-14)
 
 ### Changed

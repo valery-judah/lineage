@@ -35,6 +35,8 @@ export interface FileBlockHandle {
 
 interface Props {
   file: CommitFile;
+  /** The file's index in the page's list. */
+  index: number;
   diff: FileDiffState;
   settings: DiffViewSettings;
   theme: SyntaxTheme | null | undefined;
@@ -50,7 +52,7 @@ const ESTIMATED_LINE_HEIGHT = 18;
 
 /** One file on the changes page: a header, then its diff. */
 export const FileBlock = forwardRef<FileBlockHandle, Props>(function FileBlock(
-  { file, diff, settings, theme, scrollRoot, onOpen, staged },
+  { file, index, diff, settings, theme, scrollRoot, onOpen, staged },
   ref,
 ) {
   const element = useRef<HTMLElement>(null);
@@ -140,7 +142,14 @@ export const FileBlock = forwardRef<FileBlockHandle, Props>(function FileBlock(
       </header>
       {!collapsed && <FileBody diff={diff} />}
       {shown && diff.status === 'ready' && (
-        <FileDiff ref={fileDiff} data={diff.data} settings={settings} theme={theme} fill={false} />
+        <FileDiff
+          ref={fileDiff}
+          data={diff.data}
+          settings={settings}
+          theme={theme}
+          fill={false}
+          code={{ file: index }}
+        />
       )}
       {!shown && !collapsed && diff.status === 'ready' && (
         <div

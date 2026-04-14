@@ -54,6 +54,7 @@ export async function showStashDetails(
     file.untracked ? { ...file, status: 'U', before: UNTRACKED } : file,
   );
   ChangesPanel.show(deps, {
+    root,
     data: {
       // Only the commit it was made on: its other parents hold its staged and untracked files.
       commit: {
