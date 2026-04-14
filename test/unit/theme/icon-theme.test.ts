@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  folderIconFor,
   type IconColors,
   iconCharacter,
   iconFor,
@@ -61,6 +62,49 @@ describe('parseIconTheme', () => {
     expect(theme?.usesCurrentColor).toBe(false);
     expect(parseIconTheme('[]')).toBeUndefined();
     expect(parseIconTheme('{ "file": "x" }')).toBeUndefined();
+  });
+});
+
+describe('folderIconFor', () => {
+  const folders = parseIconTheme(`{
+    "hidesExplorerArrows": true,
+    "iconDefinitions": {
+      "folder": { "iconPath": "./folder.svg" },
+      "folder-open": { "iconPath": "./folder-open.svg" },
+      "src": { "iconPath": "./src.svg" },
+      "src-open": { "iconPath": "./src-open.svg" },
+      "docs": { "iconPath": "./docs.svg" },
+      "tests": { "iconPath": "./tests.svg" },
+      "folder-light": { "iconPath": "./folder-light.svg" },
+    },
+    "folder": "folder",
+    "folderExpanded": "folder-open",
+    "folderNames": { "SRC": "src", "docs": "docs", "test/unit": "tests" },
+    "folderNamesExpanded": { "src": "src-open" },
+    "light": { "folder": "folder-light" },
+  }`);
+  const folder = (path: string, open: boolean, colors: IconColors = 'dark') =>
+    folders && folderIconFor(folders, path, open, colors);
+
+  it('goes by the folder’s name, open or closed', () => {
+    expect(folder('lib/src', false)).toBe('src');
+    expect(folder('lib/src', true)).toBe('src-open');
+    expect(folder('lib', false)).toBe('folder');
+    expect(folder('lib', true)).toBe('folder-open');
+    expect(folder('test/unit', false)).toBe('tests');
+    expect(folder('unit', false)).toBe('folder');
+  });
+
+  it('uses the open folder’s icon before a name without an open icon, as VS Code does', () => {
+    expect(folder('docs', false)).toBe('docs');
+    expect(folder('docs', true)).toBe('folder-open');
+  });
+
+  it('prefers the icons for the kind of colors, and reads whether arrows show', () => {
+    expect(folder('lib', false, 'light')).toBe('folder-light');
+    expect(folders?.hidesExplorerArrows).toBe(true);
+    expect(theme?.hidesExplorerArrows).toBe(false);
+    expect(theme && folderIconFor(theme, 'src', true, 'dark')).toBeUndefined();
   });
 });
 

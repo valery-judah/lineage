@@ -6,6 +6,7 @@
 // what it has open changed (see open-windows.ts).
 import * as path from 'node:path';
 import * as vscode from 'vscode';
+import type { ViewMode } from '../../protocol/messages';
 import { plural } from '../../protocol/text';
 import { dateSource } from '../blame/settings';
 import { isOn } from '../features';
@@ -32,12 +33,19 @@ import {
   type WorktreeInfo,
   worktreeDescription,
 } from '../worktrees/worktree-info';
+import { folderItem, ViewModeSwitch } from './file-folders';
+import { arrangeFiles, type FolderNode } from './folder-rows';
 import { fileRow } from './items';
 import { rowTooltip } from './tooltip';
 
 export type WorktreesNode =
   | { kind: 'worktree'; root: string; info: WorktreeInfo }
   | { kind: 'file'; root: string; info: WorktreeInfo; file: WorktreeFile };
+
+type WorktreeFileNode = WorktreesNode & { kind: 'file' };
+
+/** The view's rows: in a tree, the files are in folder rows. */
+type WorktreesRow = WorktreesNode | FolderNode<WorktreeFileNode>;
 
 /** Waits for a burst of changes in .git to end before reading the worktrees again. */
 const CHECK_DELAY_MS = 500;
@@ -48,8 +56,8 @@ const STATE_FILES =
 
 export const SHOW_WORKTREE_COMMITS_COMMAND = 'lineage.worktrees.showCommits';
 
-export class WorktreesView implements vscode.TreeDataProvider<WorktreesNode>, vscode.Disposable {
-  private readonly changed = new vscode.EventEmitter<WorktreesNode | undefined>();
+export class WorktreesView implements vscode.TreeDataProvider<WorktreesRow>, vscode.Disposable {
+  private readonly changed = new vscode.EventEmitter<WorktreesRow | undefined>();
   readonly onDidChangeTreeData = this.changed.event;
   private readonly changedInGit = new vscode.EventEmitter<void>();
   /**
@@ -60,7 +68,8 @@ export class WorktreesView implements vscode.TreeDataProvider<WorktreesNode>, vs
   private readonly disposables: vscode.Disposable[] = [];
   /** The .git folders watched, by pathKey. */
   private readonly watched = new Set<string>();
-  private readonly view: vscode.TreeView<WorktreesNode>;
+  private readonly view: vscode.TreeView<WorktreesRow>;
+  private readonly layout: ViewModeSwitch;
   private root: string | undefined;
   /** Worktrees a check read, for the redraw it starts to show. */
   private loaded: WorktreeInfo[] | undefined;
@@ -81,7 +90,11 @@ export class WorktreesView implements vscode.TreeDataProvider<WorktreesNode>, vs
   constructor(
     private readonly deps: RevisionDeps,
     private readonly windows: OpenWindows,
+    storage: vscode.Memento,
   ) {
+    this.layout = new ViewModeSwitch('lineage.worktrees.viewMode', storage, () =>
+      this.changed.fire(undefined),
+    );
     this.view = vscode.window.createTreeView('lineage.worktrees', {
       treeDataProvider: this,
       showCollapseAll: true,
@@ -91,6 +104,7 @@ export class WorktreesView implements vscode.TreeDataProvider<WorktreesNode>, vs
       this.view,
       this.changed,
       this.changedInGit,
+      this.layout,
       deps.gitApi.onDidOpenRepository((repository) => {
         this.watch(repository);
         this.pickRepository();
@@ -127,17 +141,30 @@ export class WorktreesView implements vscode.TreeDataProvider<WorktreesNode>, vs
     for (const disposable of this.disposables) disposable.dispose();
   }
 
-  getTreeItem(node: WorktreesNode): vscode.TreeItem {
-    return node.kind === 'worktree' ? worktreeItem(node) : fileItem(node);
+  /** Lists each worktree's files with their folders, or shows them in a tree of folders. */
+  async setViewMode(mode: ViewMode): Promise<void> {
+    await this.layout.set(mode);
   }
 
-  async getChildren(node?: WorktreesNode): Promise<WorktreesNode[]> {
+  getTreeItem(node: WorktreesRow): vscode.TreeItem {
+    if (node.kind === 'folder') return folderItem(node);
+    return node.kind === 'worktree' ? worktreeItem(node) : fileItem(node, this.layout.mode);
+  }
+
+  async getChildren(node?: WorktreesRow): Promise<WorktreesRow[]> {
     const root = this.root;
     if (!root) return [];
+    if (node?.kind === 'folder') return node.children;
     if (node) {
       if (node.kind !== 'worktree' || node.info.missing) return [];
-      const files = await worktreeFiles(this.deps.git, node.info.worktree.path);
-      return files.map((file) => ({ kind: 'file', root: node.root, info: node.info, file }));
+      const { info } = node;
+      const files = await worktreeFiles(this.deps.git, info.worktree.path);
+      return arrangeFiles(
+        files.map((file): WorktreeFileNode => ({ kind: 'file', root: node.root, info, file })),
+        (row) => row.file.path,
+        this.layout.mode,
+        `folder:${pathKey(info.worktree.path)}`,
+      );
     }
     let infos: WorktreeInfo[];
     try {
@@ -467,13 +494,14 @@ function worktreeTooltip(
   });
 }
 
-function fileItem(node: WorktreesNode & { kind: 'file' }): vscode.TreeItem {
+function fileItem(node: WorktreeFileNode, mode: ViewMode): vscode.TreeItem {
   const { file } = node;
   const conflict = isConflict(file.xy);
   const item = fileRow(file, {
     id: `file:${pathKey(node.info.worktree.path)}:${file.path}`,
     status: statusLetter(file.xy),
     state: conflict ? 'conflict' : stagedText(file) || undefined,
+    withFolder: mode === 'list',
     command: {
       command: 'lineage.worktrees.openFileChange',
       title: 'Open Changes',

@@ -7,6 +7,7 @@ All notable changes to Lineage are listed here.
 ### Added
 
 - Language features in the code of diffs and of commit, stash, and comparison pages, as in VS Code's editor: hover a name for its type and documentation, click it to mark its other uses, and Ctrl+click or Cmd+click it to go to its definition. The right-click menu and VS Code's keys have **Go to Definition** (F12), **Go to Declaration**, **Go to Type Definition**, **Go to Implementations** (Ctrl+F12 or Cmd+F12), **Go to References** (Shift+F12), **Find All References** (Shift+Alt+F12), **Find All Implementations**, **Show Call Hierarchy** (Shift+Alt+H), and **Show Type Hierarchy**. They work on both sides: a line that isn't in the working tree is answered from the file as it was in that side's version.
+- **View as Tree** in the title bar of the **Changes**, **Branches**, **Worktrees**, and **Stashes** views, and in the "…" menu of the **Commits** view, shows their files in folders, as Source Control's **View as Tree** does, and **View as List** goes back. A folder with only one folder in it shares its row, such as `src/textkit`. In the Changes view, a folder's buttons and right-click menu act on all its files. Folders get the icons of your file icon theme. Each view has its own switch and each workspace remembers it; a new workspace starts with VS Code's `scm.defaultViewMode`.
 
 ### Changed
 

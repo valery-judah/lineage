@@ -59,15 +59,21 @@ export function PathLabel({
   path,
   previousPath,
   title,
+  withFolder = true,
 }: {
   path: string;
   previousPath?: string | undefined;
   /** In place of the path on hover. */
   title?: string;
+  /** False in a tree, where the file's folder is the row above it. */
+  withFolder?: boolean;
 }) {
   const { name, folder } = splitPath(path);
   const renamed = previousPath !== undefined && previousPath !== path;
-  const detail = [folder, renamed && `renamed from ${renamedFrom(path, previousPath)}`]
+  const detail = [
+    withFolder && folder,
+    renamed && `renamed from ${renamedFrom(path, previousPath)}`,
+  ]
     .filter(Boolean)
     .join(', ');
   return (

@@ -3,6 +3,7 @@
 // branch from it; the title bar stashes the current changes.
 import * as path from 'node:path';
 import * as vscode from 'vscode';
+import type { ViewMode } from '../../protocol/messages';
 import { joinFacts, shortSha } from '../../protocol/text';
 import { dateFormat, dateSource } from '../blame/settings';
 import { isOn } from '../features';
@@ -32,6 +33,8 @@ import type { RevisionDeps } from '../revisions/context';
 import { openStashFile, showStashDetails, stashName } from '../revisions/stash-changes';
 import { absoluteDate, relativeTime, shownTime } from '../text/dates';
 import { detachedDescription } from '../text/refs';
+import { folderItem, ViewModeSwitch } from './file-folders';
+import { arrangeFiles, type FolderNode } from './folder-rows';
 import { listedFileItem } from './items';
 import { rowTooltip } from './tooltip';
 
@@ -45,6 +48,11 @@ export type StashesNode =
       /** All files of the stash, so the diff viewer can step through them. */
       files: StashFile[];
     };
+
+type StashFileNode = StashesNode & { kind: 'file' };
+
+/** The view's rows: in a tree, the files are in folder rows. */
+type StashesRow = StashesNode | FolderNode<StashFileNode>;
 
 export const OPEN_STASH_COMMAND = 'lineage.stashes.open';
 export const OPEN_STASH_FILE_COMMAND = 'lineage.stashes.openFile';
@@ -61,12 +69,13 @@ const NOTHING_TO_STASH: Record<StashScope, string> = {
   staged: 'There are no staged changes to stash.',
 };
 
-export class StashesView implements vscode.TreeDataProvider<StashesNode>, vscode.Disposable {
-  private readonly changed = new vscode.EventEmitter<StashesNode | undefined>();
+export class StashesView implements vscode.TreeDataProvider<StashesRow>, vscode.Disposable {
+  private readonly changed = new vscode.EventEmitter<StashesRow | undefined>();
   readonly onDidChangeTreeData = this.changed.event;
   private readonly disposables: vscode.Disposable[] = [];
   private readonly watched = new Set<string>();
-  private readonly view: vscode.TreeView<StashesNode>;
+  private readonly view: vscode.TreeView<StashesRow>;
+  private readonly layout: ViewModeSwitch;
   private root: string | undefined;
   /** The SHAs of the listed stashes, to redraw only when the list changes. */
   private shownKey: string | undefined;
@@ -77,7 +86,11 @@ export class StashesView implements vscode.TreeDataProvider<StashesNode>, vscode
   /** The stash command running now, so that a second click waits for the first. */
   private running: Promise<unknown> = Promise.resolve();
 
-  constructor(private readonly deps: RevisionDeps) {
+  constructor(
+    private readonly deps: RevisionDeps,
+    storage: vscode.Memento,
+  ) {
+    this.layout = new ViewModeSwitch('lineage.stashes.viewMode', storage, () => this.refresh());
     this.view = vscode.window.createTreeView('lineage.stashes', {
       treeDataProvider: this,
       showCollapseAll: true,
@@ -86,6 +99,7 @@ export class StashesView implements vscode.TreeDataProvider<StashesNode>, vscode
     this.disposables.push(
       this.view,
       this.changed,
+      this.layout,
       deps.gitApi.onDidOpenRepository((repository) => {
         this.watch(repository);
         this.pickRepository();
@@ -108,16 +122,29 @@ export class StashesView implements vscode.TreeDataProvider<StashesNode>, vscode
     for (const disposable of this.disposables) disposable.dispose();
   }
 
-  getTreeItem(node: StashesNode): vscode.TreeItem {
-    return node.kind === 'stash' ? stashItem(node) : stashFileItem(node);
+  /** Lists each stash's files with their folders, or shows them in a tree of folders. */
+  async setViewMode(mode: ViewMode): Promise<void> {
+    await this.layout.set(mode);
   }
 
-  async getChildren(node?: StashesNode): Promise<StashesNode[]> {
+  getTreeItem(node: StashesRow): vscode.TreeItem {
+    if (node.kind === 'folder') return folderItem(node);
+    return node.kind === 'stash' ? stashItem(node) : stashFileItem(node, this.layout.mode);
+  }
+
+  async getChildren(node?: StashesRow): Promise<StashesRow[]> {
     const root = this.root;
     if (!root) return [];
+    if (node?.kind === 'folder') return node.children;
     if (node?.kind === 'stash') {
-      const files = await stashFiles(this.deps.git, root, node.stash);
-      return files.map((file) => ({ kind: 'file', root, stash: node.stash, file, files }));
+      const { stash } = node;
+      const files = await stashFiles(this.deps.git, root, stash);
+      return arrangeFiles(
+        files.map((file): StashFileNode => ({ kind: 'file', root, stash, file, files })),
+        (row) => row.file.path,
+        this.layout.mode,
+        `stash:${stash.sha}`,
+      );
     }
     if (node) return [];
     const stashes = await listStashes(this.deps.git, root);
@@ -384,13 +411,14 @@ function stashItem(node: StashesNode & { kind: 'stash' }): vscode.TreeItem {
   return item;
 }
 
-function stashFileItem(node: StashesNode & { kind: 'file' }): vscode.TreeItem {
+function stashFileItem(node: StashFileNode, mode: ViewMode): vscode.TreeItem {
   const { stash, file } = node;
   const item = listedFileItem(
     file,
     file.untracked ? 'U' : file.status,
     `stash:${stash.sha}:${file.untracked ? 'untracked' : 'tracked'}:${file.path}`,
     { command: OPEN_STASH_FILE_COMMAND, title: 'Open Changes', arguments: [node] },
+    mode === 'list',
   );
   item.contextValue = 'stashFile';
   return item;

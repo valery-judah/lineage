@@ -1,9 +1,10 @@
 // The icons of VS Code's file icon theme, for file rows in a webview. Tree views get them from VS
 // Code; a webview has to load the theme's images and fonts itself.
 import * as vscode from 'vscode';
-import type { FileIcon, FileIcons } from '../../protocol/messages';
+import type { FileIcon, FileIcons, FolderIcons } from '../../protocol/messages';
 import { languageIdForPath } from '../languages';
 import {
+  folderIconFor,
   type IconColors,
   type IconTheme,
   iconCharacter,
@@ -17,6 +18,15 @@ interface LoadedTheme {
   folder: vscode.Uri;
   /** The extension's folder, which a webview needs permission to load from. */
   extension: vscode.Uri;
+}
+
+/** The icons of files and folders, and how to draw them. */
+export interface ThemeIcons {
+  /** The icon of each file path that has one. */
+  byPath: Map<string, string>;
+  /** The icons of each folder path that has one. */
+  byFolder: Record<string, FolderIcons>;
+  icons: FileIcons;
 }
 
 export class FileIconTheme implements vscode.Disposable {
@@ -55,21 +65,26 @@ export class FileIconTheme implements vscode.Disposable {
     return this.loaded ? [this.loaded.extension] : [];
   }
 
-  /** The icon of each path, and how to draw those icons in `webview`. */
-  iconsFor(paths: readonly string[], webview: vscode.Webview): [Map<string, string>, FileIcons] {
+  /**
+   * The icon of each file path and of each folder path, open and closed, and how to draw those
+   * icons in `webview`.
+   */
+  iconsFor(
+    paths: readonly string[],
+    webview: vscode.Webview,
+    folders: readonly string[] = [],
+  ): ThemeIcons {
     const byPath = new Map<string, string>();
+    const byFolder: Record<string, FolderIcons> = {};
     const icons: Record<string, FileIcon> = {};
-    if (!this.loaded) return [byPath, { icons, fonts: [] }];
+    if (!this.loaded) return { byPath, byFolder, icons: { icons, fonts: [] } };
     const { theme, folder } = this.loaded;
     const uri = (path: string) =>
       webview.asWebviewUri(vscode.Uri.joinPath(folder, path)).toString();
-    for (const path of paths) {
-      if (!this.found.has(path)) {
-        this.found.set(path, iconFor(theme, path, languageIdForPath(path), colors()));
-      }
-      const id = this.found.get(path);
+    /** Adds the icon to `icons`; false when the theme can't draw it. */
+    const use = (id: string | undefined): id is string => {
       const definition = id === undefined ? undefined : theme.definitions.get(id);
-      if (id === undefined || !definition) continue;
+      if (id === undefined || !definition) return false;
       const { iconPath, fontCharacter, fontColor, fontSize, fontId } = definition;
       if (iconPath) icons[id] ??= { image: uri(iconPath), mask: theme.usesCurrentColor };
       else if (fontCharacter) {
@@ -81,8 +96,24 @@ export class FileIconTheme implements vscode.Disposable {
           ...(fontColor && { color: fontColor }),
           ...(size && { size }),
         };
-      } else continue;
-      byPath.set(path, id);
+      } else return false;
+      return true;
+    };
+    for (const path of paths) {
+      if (!this.found.has(path)) {
+        this.found.set(path, iconFor(theme, path, languageIdForPath(path), colors()));
+      }
+      const id = this.found.get(path);
+      if (use(id)) byPath.set(path, id);
+    }
+    for (const path of folders) {
+      const closed = folderIconFor(theme, path, false, colors());
+      const open = folderIconFor(theme, path, true, colors());
+      const its: FolderIcons = {
+        ...(use(closed) && { closed }),
+        ...(use(open) && { open }),
+      };
+      if (its.closed !== undefined || its.open !== undefined) byFolder[path] = its;
     }
     const fonts = theme.fonts.map((font) => ({
       name: fontName(font.id),
@@ -92,7 +123,8 @@ export class FileIconTheme implements vscode.Disposable {
       weight: font.weight ?? 'normal',
       style: font.style ?? 'normal',
     }));
-    return [byPath, { icons, fonts }];
+    const hidesArrows = theme.hidesExplorerArrows;
+    return { byPath, byFolder, icons: { icons, fonts, ...(hidesArrows && { hidesArrows }) } };
   }
 
   private forget(): void {

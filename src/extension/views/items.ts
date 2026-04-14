@@ -108,6 +108,8 @@ export function fileRow(
     state?: string | undefined;
     /** A state for the tooltip only, where the row's group already says it. */
     tooltipState?: string | undefined;
+    /** False in a tree, where the folder is the row above. */
+    withFolder?: boolean;
   },
 ): vscode.TreeItem {
   const item = new vscode.TreeItem(
@@ -118,7 +120,8 @@ export function fileRow(
   const { counts } = options;
   const countsText =
     counts && (counts.added === undefined ? 'binary' : `+${counts.added} −${counts.deleted ?? 0}`);
-  item.description = joinFacts(splitPath(file.path).folder, countsText, options.state);
+  const folder = options.withFolder === false ? undefined : splitPath(file.path).folder;
+  item.description = joinFacts(folder, countsText, options.state);
   const status = STATUS_NAMES[options.status] ?? options.status;
   const state = options.state ?? options.tooltipState;
   const renamed = file.previousPath !== undefined && file.previousPath !== file.path;
@@ -133,32 +136,43 @@ export function fileRow(
   return item;
 }
 
-/** One file changed by a commit. Clicking it opens the file's change in the diff viewer. */
-export function changedFileItem(ref: FileChangeRef, id: string): vscode.TreeItem {
-  const item = listedFileItem(ref.file, ref.file.status, id, {
-    command: OPEN_FILE_CHANGE_COMMAND,
-    title: 'Open Changes',
-    arguments: [ref],
-  });
+/**
+ * One file changed by a commit. Clicking it opens the file's change in the diff viewer.
+ * `withFolder` is false in a tree.
+ */
+export function changedFileItem(
+  ref: FileChangeRef,
+  id: string,
+  withFolder = true,
+): vscode.TreeItem {
+  const item = listedFileItem(
+    ref.file,
+    ref.file.status,
+    id,
+    { command: OPEN_FILE_CHANGE_COMMAND, title: 'Open Changes', arguments: [ref] },
+    withFolder,
+  );
   item.contextValue = 'commitFile';
   return item;
 }
 
 /**
  * A changed file with its status letter, folder, and line counts. `status` can differ from the
- * file's own, such as "U" for an untracked file.
+ * file's own, such as "U" for an untracked file. `withFolder` is false in a tree.
  */
 export function listedFileItem(
   file: ChangedFile,
   status: string,
   id: string,
   command: vscode.Command,
+  withFolder = true,
 ): vscode.TreeItem {
   return fileRow(file, {
     id,
     status,
     command,
     counts: { added: file.added, deleted: file.deleted },
+    withFolder,
   });
 }
 

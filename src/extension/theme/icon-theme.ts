@@ -1,6 +1,6 @@
 // Reads a VS Code file icon theme, and finds the icon for a file in it, in the order VS Code uses:
-// the file's name, its extension, then its language. No VS Code imports, so tests and the preview
-// can use it with plain files.
+// the file's name, its extension, then its language; and for a folder, by its name. No VS Code
+// imports, so tests and the preview can use it with plain files.
 import { parse } from 'jsonc-parser';
 
 /** A theme for light and high contrast colors can have icons of its own there. */
@@ -29,6 +29,10 @@ interface Associations {
   fileNames: Map<string, string>;
   fileExtensions: Map<string, string>;
   languageIds: Map<string, string>;
+  folder?: string;
+  folderExpanded?: string;
+  folderNames: Map<string, string>;
+  folderNamesExpanded: Map<string, string>;
 }
 
 export interface IconTheme {
@@ -36,6 +40,8 @@ export interface IconTheme {
   fonts: IconFont[];
   /** The images give only the shape, drawn in the color theme's icon color. */
   usesCurrentColor: boolean;
+  /** Trees show folders without arrows. */
+  hidesExplorerArrows: boolean;
   /** The associations for each kind of colors, the more specific ones first. */
   associations: Record<IconColors, Associations[]>;
 }
@@ -54,6 +60,7 @@ export function parseIconTheme(text: string): IconTheme | undefined {
     ),
     fonts: Array.isArray(json.fonts) ? json.fonts.filter(isFont) : [],
     usesCurrentColor: json.usesCurrentColor === true,
+    hidesExplorerArrows: json.hidesExplorerArrows === true,
     associations: { dark: [base], light: own(json.light), highContrast: own(json.highContrast) },
   };
 }
@@ -67,21 +74,11 @@ export function iconFor(
 ): string | undefined {
   const parts = path.toLowerCase().split('/');
   const name = parts.at(-1) ?? '';
-  const sections = theme.associations[colors];
-  const find = (get: (section: Associations) => string | undefined) => {
-    for (const section of sections) {
-      const icon = get(section);
-      if (icon !== undefined && theme.definitions.has(icon)) return icon;
-    }
-    return undefined;
-  };
+  const find = finder(theme, colors);
 
   // A name can come with its folders, such as ".github/dependabot.yml".
-  for (let from = 0; from < parts.length; from++) {
-    const tail = parts.slice(from).join('/');
-    const icon = find((section) => section.fileNames.get(tail));
-    if (icon) return icon;
-  }
+  const icon = findByName(find, parts, (section) => section.fileNames);
+  if (icon) return icon;
   // The longest extension first: "d.ts" before "ts".
   for (let dot = name.indexOf('.'); dot >= 0; dot = name.indexOf('.', dot + 1)) {
     const extension = name.slice(dot + 1);
@@ -89,6 +86,55 @@ export function iconFor(
     if (icon) return icon;
   }
   return find((section) => section.languageIds.get(languageId)) ?? find((section) => section.file);
+}
+
+/**
+ * The key of a folder's icon in `definitions`, when it's open or closed. `path` has forward
+ * slashes. As in VS Code, an open folder's general icon comes before a closed one's named icon.
+ */
+export function folderIconFor(
+  theme: IconTheme,
+  path: string,
+  open: boolean,
+  colors: IconColors,
+): string | undefined {
+  const parts = path.toLowerCase().split('/');
+  const find = finder(theme, colors);
+  const closed = () =>
+    findByName(find, parts, (section) => section.folderNames) ?? find((section) => section.folder);
+  if (!open) return closed();
+  return (
+    findByName(find, parts, (section) => section.folderNamesExpanded) ??
+    find((section) => section.folderExpanded) ??
+    closed()
+  );
+}
+
+type Find = (get: (section: Associations) => string | undefined) => string | undefined;
+
+/** Looks in the associations for the kind of colors, the more specific ones first. */
+function finder(theme: IconTheme, colors: IconColors): Find {
+  return (get) => {
+    for (const section of theme.associations[colors]) {
+      const icon = get(section);
+      if (icon !== undefined && theme.definitions.has(icon)) return icon;
+    }
+    return undefined;
+  };
+}
+
+/** Looks up a name with its folders first: "src/test" before "test". */
+function findByName(
+  find: Find,
+  parts: readonly string[],
+  names: (section: Associations) => Map<string, string>,
+): string | undefined {
+  for (let from = 0; from < parts.length; from++) {
+    const tail = parts.slice(from).join('/');
+    const icon = find((section) => names(section).get(tail));
+    if (icon) return icon;
+  }
+  return undefined;
 }
 
 /** A font icon's character: themes write its code, such as `\E001`. */
@@ -104,11 +150,19 @@ function associations(section: Record<string, unknown>): Associations {
         typeof icon === 'string' ? [[key.toLowerCase(), icon] as const] : [],
       ),
     );
+  const text = (value: unknown) => (typeof value === 'string' ? value : undefined);
+  const file = text(section.file);
+  const folder = text(section.folder);
+  const folderExpanded = text(section.folderExpanded);
   return {
-    ...(typeof section.file === 'string' && { file: section.file }),
+    ...(file && { file }),
     fileNames: map(section.fileNames),
     fileExtensions: map(section.fileExtensions),
     languageIds: map(section.languageIds),
+    ...(folder && { folder }),
+    ...(folderExpanded && { folderExpanded }),
+    folderNames: map(section.folderNames),
+    folderNamesExpanded: map(section.folderNamesExpanded),
   };
 }
 

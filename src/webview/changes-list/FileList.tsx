@@ -15,6 +15,13 @@ import { filesOf, type ListRow, type ListSelection, selectFile } from './rows';
 
 /** --height-row in styles.css. */
 const ROW_HEIGHT = 22;
+/** Where a group's arrow starts: --space-1 in styles.css. */
+const GROUP_START = 2;
+/**
+ * Each level of the tree is indented by the width of a folder's arrow and the gap after it, as in
+ * the Commit Graph's branches: a file in a group starts where the group's name does.
+ */
+const LEVEL = 18;
 /** Rows drawn above and below the visible ones, so fast scrolling doesn't show gaps. */
 const OVERSCAN = 10;
 
@@ -43,9 +50,20 @@ const GROUP_BUTTONS: Record<StagingKind, RowButton[]> = {
   ],
 };
 
+const FOLDER_BUTTONS: Record<StagingKind, RowButton[]> = {
+  staged: [['unstage', 'remove', 'Unstage']],
+  unstaged: [
+    ['discard', 'discard', 'Discard Changes'],
+    ['stage', 'add', 'Stage'],
+  ],
+};
+
 const IS_MAC = /mac/i.test(navigator.platform);
 
-/** The staged and unstaged files. Only the rows in view are drawn: there can be thousands. */
+/**
+ * The staged and unstaged files, in a list or in a tree of folders. Only the rows in view are
+ * drawn: there can be thousands.
+ */
 export function FileList({
   data,
   rows,
@@ -59,15 +77,20 @@ export function FileList({
   selection: ListSelection;
   amend: boolean;
   onSelect(selection: ListSelection): void;
-  /** Opens or closes a group. */
-  onToggle(group: StagingKind): void;
+  /** Opens or closes a group or a folder. */
+  onToggle(id: string): void;
 }) {
   const list = useRef<HTMLDivElement>(null);
   const [scrollTop, setScrollTop] = useState(0);
   const [height, setHeight] = useState(0);
-  const { root } = data;
+  const { root, folderIcons } = data;
   const { selected, active } = selection;
   const activeIndex = rows.findIndex((row) => row.id === active);
+  // As VS Code's Source Control view: without folder icons, a file's icon is where its folder's
+  // arrow is; with them, where the folder's icon is. A theme can hide the folders' arrows.
+  const withFolderIcons = data.viewMode === 'tree' && Object.keys(folderIcons).length > 0;
+  const folderArrows = !(withFolderIcons && data.icons.hidesArrows);
+  const fileShift = withFolderIcons && folderArrows ? LEVEL : 0;
 
   useLayoutEffect(() => {
     const element = list.current;
@@ -91,11 +114,16 @@ export function FileList({
   const act = (action: ChangesAction, row: ListRow) =>
     postMessage({ type: 'changesAction', action, root, files: filesOf(row, selected, data.files) });
   const open = (row: ListRow) => {
-    if (row.kind === 'group') onToggle(row.group);
+    if (row.kind !== 'file') onToggle(row.id);
     else postMessage({ type: 'changesAction', action: 'open', root, files: [row.id] });
   };
   const menuContext = (row: ListRow) => ({
-    webviewSection: row.kind === 'group' ? `${row.group}Group` : `${row.file.kind}File`,
+    webviewSection:
+      row.kind === 'group'
+        ? `${row.group}Group`
+        : row.kind === 'folder'
+          ? `${row.group}Folder`
+          : `${row.file.kind}File`,
     root,
     files: filesOf(row, selected, data.files),
     lineageAmend: amend,
@@ -103,9 +131,9 @@ export function FileList({
 
   const onRowClick = (event: MouseEvent, row: ListRow) => {
     if (event.target instanceof Element && event.target.closest('.list-row-buttons')) return;
-    if (row.kind === 'group') {
+    if (row.kind !== 'file') {
       onSelect({ ...selection, active: row.id });
-      onToggle(row.group);
+      onToggle(row.id);
     } else if (IS_MAC ? event.metaKey : event.ctrlKey) {
       onSelect(selectFile(rows, selection, row.id, 'toggle'));
     } else if (event.shiftKey) {
@@ -138,12 +166,17 @@ export function FileList({
     else if ((event.key === 'Enter' || event.key === ' ') && row) {
       if (row.kind === 'file') onSelect(selectFile(rows, selection, row.id, 'one'));
       open(row);
-    } else if (event.key === 'ArrowLeft' && row?.kind === 'group' && !row.collapsed) {
-      onToggle(row.group);
-    } else if (event.key === 'ArrowLeft' && row?.kind === 'file') {
-      onSelect({ ...selection, active: row.file.kind });
-    } else if (event.key === 'ArrowRight' && row?.kind === 'group' && row.collapsed) {
-      onToggle(row.group);
+    } else if (event.key === 'ArrowLeft' && row) {
+      // Closes a group or a folder, or goes to the one it's in.
+      if (row.kind !== 'file' && !row.collapsed) onToggle(row.id);
+      else if (row.kind !== 'group') onSelect({ ...selection, active: row.parent });
+    } else if (event.key === 'ArrowRight' && row && row.kind !== 'file') {
+      // Opens a group or a folder, or goes to its first row.
+      const next = rows[activeIndex + 1];
+      if (row.collapsed) onToggle(row.id);
+      else if (next && next.kind !== 'group' && next.parent === row.id) {
+        onSelect({ ...selection, active: next.id });
+      }
     } else if (event.key.toLowerCase() === 'a' && command) {
       const ids = rows.filter((one) => one.kind === 'file').map((one) => one.id);
       onSelect({ ...selection, selected: new Set(ids) });
@@ -219,6 +252,44 @@ export function FileList({
               </div>
             );
           }
+          if (row.kind === 'folder') {
+            const icons = folderIcons[row.path];
+            const icon = row.collapsed ? icons?.closed : (icons?.open ?? icons?.closed);
+            return (
+              <div
+                key={row.id}
+                role="treeitem"
+                tabIndex={-1}
+                {...common}
+                style={{ ...common.style, paddingLeft: rowStart(row.depth) }}
+                className={`list-row list-folder${state}`}
+                aria-level={row.depth + 2}
+                aria-expanded={!row.collapsed}
+                aria-label={row.names.join('/')}
+              >
+                {folderArrows && <Icon name={row.collapsed ? 'chevron-right' : 'chevron-down'} />}
+                {withFolderIcons && (
+                  <FileIconMark icon={icon === undefined ? undefined : data.icons.icons[icon]} />
+                )}
+                <span className="list-folder-name" title={row.path}>
+                  {row.names.flatMap((name, at) =>
+                    at === 0
+                      ? [name]
+                      : [
+                          <span
+                            key={row.names.slice(0, at).join('/')}
+                            className="list-folder-separator"
+                          >
+                            /
+                          </span>,
+                          name,
+                        ],
+                  )}
+                </span>
+                <RowButtons row={row} buttons={FOLDER_BUTTONS[row.group]} act={act} />
+              </div>
+            );
+          }
           const { file } = row;
           const renamed = file.previousPath !== undefined && file.previousPath !== file.path;
           const what = file.kind === 'staged' ? 'staged' : 'not staged';
@@ -228,8 +299,9 @@ export function FileList({
               role="treeitem"
               tabIndex={-1}
               {...common}
+              style={{ ...common.style, paddingLeft: rowStart(row.depth) + fileShift }}
               className={`list-row list-file${state}`}
-              aria-level={2}
+              aria-level={row.depth + 2}
               aria-selected={isSelected}
             >
               <FileIconMark
@@ -239,6 +311,7 @@ export function FileList({
                 <PathLabel
                   path={file.path}
                   previousPath={file.previousPath}
+                  withFolder={data.viewMode === 'list'}
                   title={[
                     file.path,
                     renamed && `Renamed from ${file.previousPath}`,
@@ -260,6 +333,11 @@ export function FileList({
 
 function rowId(index: number): string {
   return `changes-row-${index}`;
+}
+
+/** Where the content of a folder's or a file's row starts, `depth` levels below its group. */
+function rowStart(depth: number): number {
+  return GROUP_START + (depth + 1) * LEVEL;
 }
 
 /** The buttons at the end of a row, which show while the mouse or the keyboard is on it. */

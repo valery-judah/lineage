@@ -1088,6 +1088,12 @@ const changesListStates = {
   running: [STAGED, UNSTAGED, { running: true }, 'Fix typos'],
   many: [[], Array.from({ length: 3000 }, (_, i) => `M src/generated/part${i % 40}/file${i}.ts`)],
   'list-only': [STAGED, UNSTAGED, { commitBox: false }],
+  tree: [STAGED, UNSTAGED, { viewMode: 'tree' }],
+  'tree-many': [
+    [],
+    Array.from({ length: 3000 }, (_, i) => `M src/generated/part${i % 40}/file${i}.ts`),
+    { viewMode: 'tree' },
+  ],
   'no-repository': undefined,
 };
 
@@ -1138,6 +1144,9 @@ async function changesListPage(themeId, state) {
     root: '/repo',
     files: files.map((file) => ({ ...file, icon: byPath[file.path] })),
     icons,
+    // VS Code's default icon theme has no folder icons.
+    folderIcons: {},
+    viewMode: 'list',
     commitBox: true,
     branch: 'main',
     trackedOnly: false,

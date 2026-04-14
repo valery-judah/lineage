@@ -5,6 +5,7 @@
 import { existsSync } from 'node:fs';
 import * as path from 'node:path';
 import * as vscode from 'vscode';
+import type { ViewMode } from '../../protocol/messages';
 import { joinFacts, plural } from '../../protocol/text';
 import { dateSource } from '../blame/settings';
 import {
@@ -31,6 +32,8 @@ import { WORKING_TREE } from '../revisions/pick';
 import { relativeTime, shownTime } from '../text/dates';
 import { trackingDescription, trackingSentence } from '../text/tracking';
 import { newWorktree } from '../worktrees/worktree-commands';
+import { folderItem, ViewModeSwitch } from './file-folders';
+import { arrangeFiles, type FolderNode } from './folder-rows';
 import { changedFileItem, commitItem } from './items';
 import { rowTooltip } from './tooltip';
 
@@ -61,17 +64,23 @@ export type BranchesNode =
     }
   | { kind: 'more'; root: string; branch: Branch };
 
+type BranchFileNode = BranchesNode & { kind: 'file' };
+
+/** The view's rows: in a tree, a commit's files are in folder rows. */
+type BranchesRow = BranchesNode | FolderNode<BranchFileNode>;
+
 const PAGE_SIZE = 50;
 
 /** Waits for the Git extension's status updates to settle before reading the branches again. */
 const CHECK_DELAY_MS = 500;
 
-export class BranchesView implements vscode.TreeDataProvider<BranchesNode>, vscode.Disposable {
-  private readonly changed = new vscode.EventEmitter<BranchesNode | undefined>();
+export class BranchesView implements vscode.TreeDataProvider<BranchesRow>, vscode.Disposable {
+  private readonly changed = new vscode.EventEmitter<BranchesRow | undefined>();
   readonly onDidChangeTreeData = this.changed.event;
   private readonly disposables: vscode.Disposable[] = [];
   private readonly watched = new Set<string>();
-  private readonly view: vscode.TreeView<BranchesNode>;
+  private readonly view: vscode.TreeView<BranchesRow>;
+  private readonly layout: ViewModeSwitch;
   private root: string | undefined;
   /** What Git listed for the shown branches, to redraw only when it changes. */
   private shownKey: string | undefined;
@@ -82,7 +91,11 @@ export class BranchesView implements vscode.TreeDataProvider<BranchesNode>, vsco
   /** How many commits each branch lists, by branch name, after Load more. */
   private readonly limits = new Map<string, number>();
 
-  constructor(private readonly deps: RevisionDeps) {
+  constructor(
+    private readonly deps: RevisionDeps,
+    storage: vscode.Memento,
+  ) {
+    this.layout = new ViewModeSwitch('lineage.branches.viewMode', storage, () => this.refresh());
     this.view = vscode.window.createTreeView('lineage.branches', {
       treeDataProvider: this,
       showCollapseAll: true,
@@ -91,6 +104,7 @@ export class BranchesView implements vscode.TreeDataProvider<BranchesNode>, vsco
     this.disposables.push(
       this.view,
       this.changed,
+      this.layout,
       deps.gitApi.onDidOpenRepository((repository) => {
         this.watch(repository);
         this.pickRepository();
@@ -114,8 +128,15 @@ export class BranchesView implements vscode.TreeDataProvider<BranchesNode>, vsco
     for (const disposable of this.disposables) disposable.dispose();
   }
 
-  getTreeItem(node: BranchesNode): vscode.TreeItem {
+  /** Lists each commit's files with their folders, or shows them in a tree of folders. */
+  async setViewMode(mode: ViewMode): Promise<void> {
+    await this.layout.set(mode);
+  }
+
+  getTreeItem(node: BranchesRow): vscode.TreeItem {
     switch (node.kind) {
+      case 'folder':
+        return folderItem(node);
       case 'branch':
         return branchItem(node.root, node.branch);
       case 'incoming': {
@@ -156,6 +177,7 @@ export class BranchesView implements vscode.TreeDataProvider<BranchesNode>, vsco
             files: node.files,
           },
           `file:${node.branch.name}:${node.commit.sha}:${node.index}`,
+          this.layout.mode === 'list',
         );
       case 'more': {
         const item = new vscode.TreeItem(
@@ -174,11 +196,13 @@ export class BranchesView implements vscode.TreeDataProvider<BranchesNode>, vsco
     }
   }
 
-  async getChildren(node?: BranchesNode): Promise<BranchesNode[]> {
+  async getChildren(node?: BranchesRow): Promise<BranchesRow[]> {
     const root = this.root;
     if (!root) return [];
     if (!node) return this.topLevel(root);
     switch (node.kind) {
+      case 'folder':
+        return node.children;
       case 'branch':
         return this.branchCommits(node);
       case 'incoming': {
@@ -202,16 +226,24 @@ export class BranchesView implements vscode.TreeDataProvider<BranchesNode>, vsco
         }));
       }
       case 'commit': {
-        const details = await commitDetails(this.deps.git, node.root, node.commit.sha);
-        return details.files.map((file, index) => ({
-          kind: 'file',
-          root: node.root,
-          branch: node.branch,
-          commit: node.commit,
-          index,
-          file,
-          files: details.files,
-        }));
+        const { branch, commit } = node;
+        const details = await commitDetails(this.deps.git, node.root, commit.sha);
+        return arrangeFiles(
+          details.files.map(
+            (file, index): BranchFileNode => ({
+              kind: 'file',
+              root: node.root,
+              branch,
+              commit,
+              index,
+              file,
+              files: details.files,
+            }),
+          ),
+          (row) => row.file.path,
+          this.layout.mode,
+          `folder:${node.incoming ? 'incoming' : 'commit'}:${branch.name}:${commit.sha}`,
+        );
       }
       default:
         return [];

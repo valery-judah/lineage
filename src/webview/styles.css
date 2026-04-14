@@ -2854,9 +2854,17 @@ body[data-view="changesList"] {
   padding-left: var(--space-1);
 }
 
+/* Folder and file rows set their own indent (FileList.tsx): 20px for a level below the group. */
+.list-folder {
+  gap: var(--space-1);
+}
+
+.list-folder .file-icon {
+  margin-right: var(--space-2);
+}
+
 .list-file {
   gap: var(--space-3);
-  padding-left: 20px;
 }
 
 /* High contrast themes mark these rows with an outline instead of a background. */
@@ -2896,6 +2904,20 @@ body[data-view="changesList"] {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+/* A block, not a flex box, so a long name ends in "…". */
+.list-folder-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* The "/" between the folders of a compact row, as VS Code draws it. */
+.list-folder-separator {
+  margin: 0 var(--space-1);
+  opacity: 0.5;
 }
 
 .list-file .path-detail {

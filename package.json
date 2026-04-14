@@ -401,6 +401,66 @@
         "icon": "$(refresh)"
       },
       {
+        "command": "lineage.changes.viewAsTree",
+        "title": "View as Tree",
+        "category": "Lineage",
+        "icon": "$(list-tree)"
+      },
+      {
+        "command": "lineage.changes.viewAsList",
+        "title": "View as List",
+        "category": "Lineage",
+        "icon": "$(list-flat)"
+      },
+      {
+        "command": "lineage.commits.viewAsTree",
+        "title": "View as Tree",
+        "category": "Lineage",
+        "icon": "$(list-tree)"
+      },
+      {
+        "command": "lineage.commits.viewAsList",
+        "title": "View as List",
+        "category": "Lineage",
+        "icon": "$(list-flat)"
+      },
+      {
+        "command": "lineage.branches.viewAsTree",
+        "title": "View as Tree",
+        "category": "Lineage",
+        "icon": "$(list-tree)"
+      },
+      {
+        "command": "lineage.branches.viewAsList",
+        "title": "View as List",
+        "category": "Lineage",
+        "icon": "$(list-flat)"
+      },
+      {
+        "command": "lineage.worktrees.viewAsTree",
+        "title": "View as Tree",
+        "category": "Lineage",
+        "icon": "$(list-tree)"
+      },
+      {
+        "command": "lineage.worktrees.viewAsList",
+        "title": "View as List",
+        "category": "Lineage",
+        "icon": "$(list-flat)"
+      },
+      {
+        "command": "lineage.stashes.viewAsTree",
+        "title": "View as Tree",
+        "category": "Lineage",
+        "icon": "$(list-tree)"
+      },
+      {
+        "command": "lineage.stashes.viewAsList",
+        "title": "View as List",
+        "category": "Lineage",
+        "icon": "$(list-flat)"
+      },
+      {
         "command": "lineage.changes.open",
         "title": "Open Changes",
         "category": "Lineage",
@@ -1121,6 +1181,46 @@
           "when": "false"
         },
         {
+          "command": "lineage.changes.viewAsTree",
+          "when": "false"
+        },
+        {
+          "command": "lineage.changes.viewAsList",
+          "when": "false"
+        },
+        {
+          "command": "lineage.commits.viewAsTree",
+          "when": "false"
+        },
+        {
+          "command": "lineage.commits.viewAsList",
+          "when": "false"
+        },
+        {
+          "command": "lineage.branches.viewAsTree",
+          "when": "false"
+        },
+        {
+          "command": "lineage.branches.viewAsList",
+          "when": "false"
+        },
+        {
+          "command": "lineage.worktrees.viewAsTree",
+          "when": "false"
+        },
+        {
+          "command": "lineage.worktrees.viewAsList",
+          "when": "false"
+        },
+        {
+          "command": "lineage.stashes.viewAsTree",
+          "when": "false"
+        },
+        {
+          "command": "lineage.stashes.viewAsList",
+          "when": "false"
+        },
+        {
           "command": "lineage.changes.open",
           "when": "false"
         },
@@ -1460,9 +1560,59 @@
       ],
       "view/title": [
         {
+          "command": "lineage.changes.viewAsTree",
+          "when": "view == lineage.changes && lineage.changes.viewMode != tree",
+          "group": "navigation@1"
+        },
+        {
+          "command": "lineage.changes.viewAsList",
+          "when": "view == lineage.changes && lineage.changes.viewMode == tree",
+          "group": "navigation@1"
+        },
+        {
           "command": "lineage.changes.refresh",
           "when": "view == lineage.changes",
           "group": "navigation"
+        },
+        {
+          "command": "lineage.commits.viewAsTree",
+          "when": "view == lineage.commits && lineage.commits.viewMode != tree",
+          "group": "2_view@1"
+        },
+        {
+          "command": "lineage.commits.viewAsList",
+          "when": "view == lineage.commits && lineage.commits.viewMode == tree",
+          "group": "2_view@1"
+        },
+        {
+          "command": "lineage.branches.viewAsTree",
+          "when": "view == lineage.branches && lineage.branches.viewMode != tree",
+          "group": "navigation@3"
+        },
+        {
+          "command": "lineage.branches.viewAsList",
+          "when": "view == lineage.branches && lineage.branches.viewMode == tree",
+          "group": "navigation@3"
+        },
+        {
+          "command": "lineage.worktrees.viewAsTree",
+          "when": "view == lineage.worktrees && lineage.worktrees.viewMode != tree",
+          "group": "navigation@3"
+        },
+        {
+          "command": "lineage.worktrees.viewAsList",
+          "when": "view == lineage.worktrees && lineage.worktrees.viewMode == tree",
+          "group": "navigation@3"
+        },
+        {
+          "command": "lineage.stashes.viewAsTree",
+          "when": "view == lineage.stashes && lineage.stashes.viewMode != tree",
+          "group": "navigation@3"
+        },
+        {
+          "command": "lineage.stashes.viewAsList",
+          "when": "view == lineage.stashes && lineage.stashes.viewMode == tree",
+          "group": "navigation@3"
         },
         {
           "command": "lineage.commitStaged",
@@ -1956,27 +2106,27 @@
         },
         {
           "command": "lineage.changes.stage",
-          "when": "webviewId == 'lineage.changes' && webviewSection =~ /^unstaged(File|Group)$/",
+          "when": "webviewId == 'lineage.changes' && webviewSection =~ /^unstaged(File|Folder|Group)$/",
           "group": "2_stage@1"
         },
         {
           "command": "lineage.changes.unstage",
-          "when": "webviewId == 'lineage.changes' && webviewSection =~ /^staged(File|Group)$/",
+          "when": "webviewId == 'lineage.changes' && webviewSection =~ /^staged(File|Folder|Group)$/",
           "group": "2_stage@1"
         },
         {
           "command": "lineage.changes.discard",
-          "when": "webviewId == 'lineage.changes' && webviewSection =~ /^unstaged(File|Group)$/",
+          "when": "webviewId == 'lineage.changes' && webviewSection =~ /^unstaged(File|Folder|Group)$/",
           "group": "2_stage@2"
         },
         {
           "command": "lineage.changes.commit",
-          "when": "webviewId == 'lineage.changes' && webviewSection =~ /^(un)?staged(File|Group)$/ && !lineageAmend",
+          "when": "webviewId == 'lineage.changes' && webviewSection =~ /^(un)?staged(File|Folder|Group)$/ && !lineageAmend",
           "group": "3_commit@1"
         },
         {
           "command": "lineage.changes.amendFiles",
-          "when": "webviewId == 'lineage.changes' && webviewSection =~ /^(un)?staged(File|Group)$/ && lineageAmend",
+          "when": "webviewId == 'lineage.changes' && webviewSection =~ /^(un)?staged(File|Folder|Group)$/ && lineageAmend",
           "group": "3_commit@1"
         },
         {

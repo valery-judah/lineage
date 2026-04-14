@@ -104,13 +104,13 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   const toggleFileBlame = () => fileBlame.toggle(vscode.window.activeTextEditor);
   const authorLens = new AuthorCodeLens(blame, engine);
   const commitsView = new CommitsView(revisions, context.workspaceState);
-  const branchesView = new BranchesView(revisions);
+  const branchesView = new BranchesView(revisions, context.workspaceState);
   // Each window's file of the worktrees it has open, in a folder all windows share.
   const openWindows = new OpenWindows(
     path.join(context.globalStorageUri.fsPath, 'windows'),
     gitApi,
   );
-  const worktreesView = new WorktreesView(revisions, openWindows);
+  const worktreesView = new WorktreesView(revisions, openWindows, context.workspaceState);
   const worktreeCommand = (id: string, run: (node: WorktreesNode) => Promise<void>) =>
     registerCommand(`lineage.worktrees.${id}`, (node) => run(node as WorktreesNode));
   const changesView = new ChangesView(revisions, context.workspaceState);
@@ -121,7 +121,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   const fileHistoryView = new FileHistoryView(revisions);
   const lineHistoryView = new LineHistoryView(revisions);
   const functionHistoryView = new FunctionHistoryView(revisions);
-  const stashesView = new StashesView(revisions);
+  const stashesView = new StashesView(revisions, context.workspaceState);
   const stashCommand = (id: string, run: (node: StashesNode) => Promise<void>) =>
     registerCommand(id, (node) => run(node as StashesNode));
   const graphView = new GraphView(revisions);
@@ -300,6 +300,17 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     worktreeCommand('openFileChange', (node) => worktreesView.openFileChange(node)),
     worktreeCommand('openFile', (node) => worktreesView.openFile(node)),
     registerCommand('lineage.changes.refresh', () => changesView.refresh()),
+    // View as Tree and View as List in the title bar of each view that lists files.
+    ...Object.entries({
+      changes: changesView,
+      commits: commitsView,
+      branches: branchesView,
+      worktrees: worktreesView,
+      stashes: stashesView,
+    }).flatMap(([view, provider]) => [
+      registerCommand(`lineage.${view}.viewAsTree`, () => provider.setViewMode('tree')),
+      registerCommand(`lineage.${view}.viewAsList`, () => provider.setViewMode('list')),
+    ]),
     changesCommand('open', (ref) => changesView.act('open', ref)),
     changesCommand('openFile', (ref) => changesView.act('openFile', ref)),
     changesCommand('stage', (ref) => changesView.act('stage', ref)),

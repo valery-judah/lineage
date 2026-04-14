@@ -94,8 +94,8 @@ Each kind of row puts the same facts in the same order. Counts go in the descrip
 | Place    | The line's text                         | line 12, under a separator with the file's path; the count in the placeholder           |
 
 - A view that can show more than one worktree names the worktree's folder after its title, then what its list is limited to: `history-worktree · since main`.
-- The Changes view is a webview that looks like VS Code's Source Control view, with its names for the groups, **Staged Changes** and **Changes**, and their counts in badges.
-- `fileRow` in `src/extension/views/items.ts` builds every file row of the tree views.
+- The Changes view is a webview that looks like VS Code's Source Control view, with its names for the groups, **Staged Changes** and **Changes**, and their counts in badges. Its **View as Tree** indents each level of folders by 18px, the width of a folder's arrow and the gap after it, as the Commit Graph's branches do.
+- `fileRow` in `src/extension/views/items.ts` builds every file row of the tree views, and `folderItem` in `src/extension/views/file-folders.ts` every folder row of View as Tree. In a tree, a file row leaves out its folder. `src/protocol/file-tree.ts` puts files in folders for the tree views and the Changes view alike.
 - `rowTooltip` in `src/extension/views/tooltip.ts` builds every tooltip, in one order: what the row is, the commit as hash, author, age, and date, the commit's message, facts as sentences, then **Open Changes** and **Copy Hash** for a row with a commit.
 - `pickRef` in `src/extension/revisions/pick.ts` lists branches and tags: icon and name, facts in the description, the subject in the detail. The current branch has a check mark and says "current"; HEAD's description never calls a detached HEAD the current branch.
 - With no folder or no Git repository open, the repository views show the `viewsWelcome` text from `package.json`, with **Open Folder**.

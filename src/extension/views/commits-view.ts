@@ -5,6 +5,7 @@
 import { existsSync } from 'node:fs';
 import * as path from 'node:path';
 import * as vscode from 'vscode';
+import type { ViewMode } from '../../protocol/messages';
 import { capitalize, joinFacts, plural } from '../../protocol/text';
 import { isOn } from '../features';
 import type { BranchFile } from '../git/base-branch';
@@ -26,6 +27,8 @@ import {
   type CommitsNode,
   readCommitsContents,
 } from './commits-contents';
+import { folderItem, ViewModeSwitch } from './file-folders';
+import { arrangeFiles, type FolderNode } from './folder-rows';
 import { changedFileItem, commitItem, fileRow } from './items';
 import { rowTooltip } from './tooltip';
 
@@ -64,8 +67,14 @@ interface Shown extends CommitsContents {
   otherWorktree: boolean;
 }
 
-export class CommitsView implements vscode.TreeDataProvider<CommitsNode>, vscode.Disposable {
-  private readonly changed = new vscode.EventEmitter<CommitsNode | undefined>();
+type ChangedFileNode = CommitsNode & { kind: 'changedFile' };
+type CommitFileNode = CommitsNode & { kind: 'file' };
+
+/** The view's rows: in a tree, the files are in folder rows. */
+type CommitsRow = CommitsNode | FolderNode<ChangedFileNode> | FolderNode<CommitFileNode>;
+
+export class CommitsView implements vscode.TreeDataProvider<CommitsRow>, vscode.Disposable {
+  private readonly changed = new vscode.EventEmitter<CommitsRow | undefined>();
   readonly onDidChangeTreeData = this.changed.event;
   private readonly pickedChanged = new vscode.EventEmitter<{
     root: string;
@@ -75,7 +84,8 @@ export class CommitsView implements vscode.TreeDataProvider<CommitsNode>, vscode
   readonly onDidPickWorktree = this.pickedChanged.event;
   private readonly disposables: vscode.Disposable[] = [];
   private readonly watched = new Set<string>();
-  private readonly view: vscode.TreeView<CommitsNode>;
+  private readonly view: vscode.TreeView<CommitsRow>;
+  private readonly layout: ViewModeSwitch;
   /** What the view shows while no worktree is picked, and where commands on commits work. */
   private root: string | undefined;
   /** The folder of the worktree picked in the Worktrees view. */
@@ -96,6 +106,7 @@ export class CommitsView implements vscode.TreeDataProvider<CommitsNode>, vscode
     private readonly state: vscode.Memento,
   ) {
     const { gitApi } = deps;
+    this.layout = new ViewModeSwitch('lineage.commits.viewMode', state, () => this.redraw());
     this.view = vscode.window.createTreeView('lineage.commits', {
       treeDataProvider: this,
       showCollapseAll: true,
@@ -168,6 +179,11 @@ export class CommitsView implements vscode.TreeDataProvider<CommitsNode>, vscode
     this.refresh();
   }
 
+  /** Lists the files with their folders, or shows them in a tree of folders. */
+  async setViewMode(mode: ViewMode): Promise<void> {
+    await this.layout.set(mode);
+  }
+
   /** Opens every file that differs from the base branch on one page. */
   async openChanges(node: CommitsNode): Promise<void> {
     if (node.kind !== 'changes') return;
@@ -197,8 +213,11 @@ export class CommitsView implements vscode.TreeDataProvider<CommitsNode>, vscode
     await vscode.commands.executeCommand('vscode.open', uri);
   }
 
-  getTreeItem(node: CommitsNode): vscode.TreeItem {
+  getTreeItem(node: CommitsRow): vscode.TreeItem {
+    const withFolder = this.layout.mode === 'list';
     switch (node.kind) {
+      case 'folder':
+        return folderItem(node);
       case 'status':
         return statusItem(node);
       case 'operation':
@@ -220,7 +239,7 @@ export class CommitsView implements vscode.TreeDataProvider<CommitsNode>, vscode
       case 'changes':
         return changesItem(node);
       case 'changedFile':
-        return branchFileItem(node, node.since.files[node.index] as BranchFile);
+        return branchFileItem(node, node.since.files[node.index] as BranchFile, withFolder);
       case 'newOnBase': {
         const { name } = node.base;
         const item = new vscode.TreeItem(
@@ -259,6 +278,7 @@ export class CommitsView implements vscode.TreeDataProvider<CommitsNode>, vscode
             files: node.files,
           },
           `file:${node.list}:${node.commit.sha}:${node.index}`,
+          withFolder,
         );
       case 'more': {
         const item = new vscode.TreeItem(
@@ -273,32 +293,52 @@ export class CommitsView implements vscode.TreeDataProvider<CommitsNode>, vscode
     }
   }
 
-  async getChildren(node?: CommitsNode): Promise<CommitsNode[]> {
+  async getChildren(node?: CommitsRow): Promise<CommitsRow[]> {
     if (!node) return this.topLevel();
+    const { mode } = this.layout;
     switch (node.kind) {
+      case 'folder':
+        return node.children;
       case 'incoming':
         return this.missingCommits(node, 'HEAD..@{upstream}');
       case 'newOnBase':
         return this.missingCommits(node, `HEAD..${node.base.ref}`);
-      case 'changes':
-        return node.since.files.map((_, index) => ({
-          kind: 'changedFile',
-          folder: node.folder,
-          base: node.base,
-          since: node.since,
-          index,
-        }));
+      case 'changes': {
+        const { since } = node;
+        return arrangeFiles(
+          since.files.map(
+            (_, index): ChangedFileNode => ({
+              kind: 'changedFile',
+              folder: node.folder,
+              base: node.base,
+              since,
+              index,
+            }),
+          ),
+          (row) => since.files[row.index]?.path ?? '',
+          mode,
+          'folder:changes',
+        );
+      }
       case 'commit': {
-        const details = await commitDetails(this.deps.git, node.root, node.commit.sha);
-        return details.files.map((file, index) => ({
-          kind: 'file',
-          root: node.root,
-          commit: node.commit,
-          list: node.list,
-          index,
-          file,
-          files: details.files,
-        }));
+        const { commit } = node;
+        const details = await commitDetails(this.deps.git, node.root, commit.sha);
+        return arrangeFiles(
+          details.files.map(
+            (file, index): CommitFileNode => ({
+              kind: 'file',
+              root: node.root,
+              commit,
+              list: node.list,
+              index,
+              file,
+              files: details.files,
+            }),
+          ),
+          (row) => row.file.path,
+          mode,
+          `folder:${node.list}:${commit.sha}`,
+        );
       }
       default:
         return [];
@@ -506,12 +546,13 @@ function changesItem(node: CommitsNode & { kind: 'changes' }): vscode.TreeItem {
   return item;
 }
 
-function branchFileItem(node: CommitsNode, file: BranchFile): vscode.TreeItem {
+function branchFileItem(node: CommitsNode, file: BranchFile, withFolder: boolean): vscode.TreeItem {
   const item = fileRow(file, {
     id: `change:${file.path}`,
     status: file.state === 'conflict' ? '!' : file.status,
     counts: { added: file.added, deleted: file.deleted },
     state: file.state,
+    withFolder,
     command: { command: OPEN_BRANCH_FILE_COMMAND, title: 'Open Changes', arguments: [node] },
   });
   item.contextValue = file.status === 'D' ? 'deletedBranchFile' : 'branchFile';

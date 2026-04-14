@@ -1,8 +1,9 @@
 // The Changes view at the top of the Lineage sidebar, arranged as VS Code's Source Control view: a
 // message box, the commit button with its menu, and the files with staged and unstaged changes in
-// two groups. A partly staged file is in both. Clicking a file opens its staged or unstaged diff;
-// the buttons and menus of a row act on its files, or on all selected ones. It's a webview, since a
-// tree view can't have a message box in it (src/webview/changes-list). CommitBox does the commits.
+// two groups. A partly staged file is in both. The files are a list or, as VS Code's View as Tree
+// shows them, a tree of folders. Clicking a file opens its staged or unstaged diff; the buttons and
+// menus of a row act on its files, or on all selected ones. It's a webview, since a tree view
+// can't have a message box in it (src/webview/changes-list). CommitBox does the commits.
 import * as path from 'node:path';
 import * as vscode from 'vscode';
 import type {
@@ -11,6 +12,7 @@ import type {
   CommitScope,
   ExtensionToWebview,
   ListedFilesRef,
+  ViewMode,
   WebviewToExtension,
 } from '../../protocol/messages';
 import { listedFileId } from '../../protocol/text';
@@ -30,6 +32,7 @@ import {
 import { FileIconTheme } from '../theme/file-icons';
 import { getWebviewHtml, webviewResourceRoots } from '../webviews/html';
 import { CommitBox, type CommitTarget, isTrackedOnly, type ShownChanges } from './commit-box';
+import { ViewModeSwitch } from './file-folders';
 
 export const CHANGES_VIEW_ID = 'lineage.changes';
 
@@ -47,6 +50,7 @@ export class ChangesView implements vscode.WebviewViewProvider, vscode.Disposabl
   private readonly watched = new Set<string>();
   private readonly box: CommitBox;
   private readonly icons = new FileIconTheme(log);
+  private readonly layout: ViewModeSwitch;
   private readonly iconsLoaded: Promise<void>;
   private view: vscode.WebviewView | undefined;
   private repository: Repository | undefined;
@@ -105,6 +109,8 @@ export class ChangesView implements vscode.WebviewViewProvider, vscode.Disposabl
     );
     const stateChanged = gitApi.onDidChangeState?.(() => void this.update());
     if (stateChanged) this.disposables.push(stateChanged);
+    this.layout = new ViewModeSwitch('lineage.changes.viewMode', storage, () => void this.update());
+    this.disposables.push(this.layout);
     this.pickRepository();
     this.iconsLoaded = this.icons.load();
   }
@@ -183,6 +189,11 @@ export class ChangesView implements vscode.WebviewViewProvider, vscode.Disposabl
 
   async undoCommit(): Promise<void> {
     await this.box.undo();
+  }
+
+  /** Lists the files with their folders, or shows them in a tree of folders. */
+  async setViewMode(mode: ViewMode): Promise<void> {
+    await this.layout.set(mode);
   }
 
   private async receive(message: WebviewToExtension): Promise<void> {
@@ -327,17 +338,22 @@ export class ChangesView implements vscode.WebviewViewProvider, vscode.Disposabl
     const { HEAD, mergeChanges, remotes } = repository.state;
     const { lastCommit, running } = this.box.state(root);
     const files = [...shown.staged, ...shown.unstaged];
-    const [iconOf, icons] = this.icons.iconsFor(
-      files.map((file) => file.path),
+    const viewMode = this.layout.mode;
+    const paths = files.map((file) => file.path);
+    const { byPath, byFolder, icons } = this.icons.iconsFor(
+      paths,
       webview,
+      viewMode === 'tree' ? foldersOf(paths) : [],
     );
     return {
       root,
       files: files.map((file) => {
-        const icon = iconOf.get(file.path);
+        const icon = byPath.get(file.path);
         return { ...file, ...(icon !== undefined && { icon }) };
       }),
       icons,
+      folderIcons: byFolder,
+      viewMode,
       commitBox: isOn(COMMIT_BOX_SETTING),
       ...(HEAD?.name && { branch: HEAD.name }),
       trackedOnly: isTrackedOnly(repository),
@@ -391,4 +407,15 @@ export class ChangesView implements vscode.WebviewViewProvider, vscode.Disposabl
 
 function ofKind(files: readonly ChangedFile[], kind: ChangedFile['kind']): ChangedFile[] {
   return files.filter((file) => file.kind === kind);
+}
+
+/** Every folder the files are in, with the folders around them: "src" and "src/views". */
+function foldersOf(paths: readonly string[]): string[] {
+  const folders = new Set<string>();
+  for (const path of paths) {
+    for (let slash = path.indexOf('/'); slash > 0; slash = path.indexOf('/', slash + 1)) {
+      folders.add(path.slice(0, slash));
+    }
+  }
+  return [...folders];
 }

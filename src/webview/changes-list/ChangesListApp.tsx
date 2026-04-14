@@ -1,13 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import type { ChangesListData, CommitDraft, FileIcons, StagingKind } from '../../protocol/messages';
+import type { ChangesListData, CommitDraft, FileIcons } from '../../protocol/messages';
 import { Button } from '../shared/buttons';
 import { getState, onMessage, postMessage, setState } from '../shared/vscode-api';
 import { CommitBox, type CommitBoxHandle } from './CommitBox';
 import { FileList } from './FileList';
-import { keepListed, listRows, NO_SELECTION } from './rows';
+import { folderRowIds, isFolderRowId, keepListed, listRows, NO_SELECTION } from './rows';
 
 interface PageState {
-  collapsed: StagingKind[];
+  /** The closed groups and folders, as the rows' IDs. */
+  collapsed: string[];
 }
 
 /** The fonts of the file icon theme that the page has. */
@@ -22,25 +23,32 @@ export function ChangesListApp() {
   const [data, setData] = useState<ChangesListData | null>();
   const [draft, setDraft] = useState<CommitDraft>({ message: '', amend: false });
   const [selection, setSelection] = useState(NO_SELECTION);
-  const [collapsed, setCollapsed] = useState<ReadonlySet<StagingKind>>(
+  const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(
     () => new Set(getState<PageState>()?.collapsed),
   );
   const box = useRef<CommitBoxHandle>(null);
   const files = data?.files;
-  const rows = useMemo(() => listRows(files ?? [], collapsed), [files, collapsed]);
+  const viewMode = data?.viewMode;
+  const rows = useMemo(
+    () => listRows(files ?? [], collapsed, viewMode),
+    [files, collapsed, viewMode],
+  );
   // For the message handler, which is set once.
-  const latest = useRef({ rows, draft, root: data?.root });
-  latest.current = { rows, draft, root: data?.root };
+  const latest = useRef({ rows, draft, root: data?.root, collapsed });
+  latest.current = { rows, draft, root: data?.root, collapsed };
 
   useEffect(() => {
     const stop = onMessage((message) => {
       if (message.type === 'showNoRepository') setData(null);
       if (message.type !== 'showChangesList') return;
-      const { rows: before, draft: old, root } = latest.current;
+      const { rows: before, draft: old, root, collapsed: closed } = latest.current;
+      const { files: listed, viewMode: mode } = message.data;
       loadFonts(message.data.icons);
       setData(message.data);
       setSelection((now) =>
-        message.data.root === root ? keepListed(now, before, message.data.files) : NO_SELECTION,
+        message.data.root === root
+          ? keepListed(now, before, listRows(listed, closed, mode), listed)
+          : NO_SELECTION,
       );
       if (!message.draft) return;
       setDraft(message.draft);
@@ -73,11 +81,14 @@ export function ChangesListApp() {
   }
   if (!data) return null;
   const { root } = data;
-  const toggle = (group: StagingKind) => {
+  const toggle = (id: string) => {
     const next = new Set(collapsed);
-    if (!next.delete(group)) next.add(group);
+    if (!next.delete(id)) next.add(id);
     setCollapsed(next);
-    setState({ collapsed: [...next] } satisfies PageState);
+    // Folders that are gone are forgotten.
+    const folders = folderRowIds(data.files);
+    const kept = [...next].filter((one) => !isFolderRowId(one) || folders.has(one));
+    setState({ collapsed: kept } satisfies PageState);
   };
 
   return (

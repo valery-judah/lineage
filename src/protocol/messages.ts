@@ -720,7 +720,18 @@ export type FileIcon =
 export interface FileIcons {
   icons: Record<string, FileIcon>;
   fonts: { name: string; source: string; weight: string; style: string }[];
+  /** Trees show folders without arrows, since their icons show if they're open (hidesExplorerArrows). */
+  hidesArrows?: boolean;
 }
+
+/** A folder's icons in the file icon theme, as keys of `FileIcons.icons`. Missing: none. */
+export interface FolderIcons {
+  closed?: string;
+  open?: string;
+}
+
+/** How a view lists files: each with its folder, or in a tree of folders. */
+export type ViewMode = 'list' | 'tree';
 
 /**
  * What a commit takes: the staged changes, all changes, the files selected in the Changes view, or
@@ -741,6 +752,12 @@ export interface ChangesListData {
   /** The staged files, then the unstaged ones. */
   files: ListedFile[];
   icons: FileIcons;
+  /**
+   * The icons of the files' folders, by the folder's path, for the tree. Empty in the list, or
+   * when the icon theme has no folder icons.
+   */
+  folderIcons: Record<string, FolderIcons>;
+  viewMode: ViewMode;
   /** Show the message box and the commit button (lineage.commitBox.enabled). */
   commitBox: boolean;
   /** The branch a commit goes on; undefined on a detached HEAD. */
