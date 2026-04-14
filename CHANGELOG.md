@@ -2,6 +2,12 @@
 
 All notable changes to Lineage are listed here.
 
+## Unreleased
+
+### Changed
+
+- A new icon: lines of code beside a blame gutter that marks each line by its age, in the colors of Lineage's blame. The activity bar icon is no longer the same shape as Source Control's.
+
 ## 0.9.0 (2026-04-14)
 
 ### Added

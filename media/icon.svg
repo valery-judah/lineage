@@ -1,17 +1,25 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
   <title>Lineage</title>
   <defs>
-    <linearGradient id="background" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#3b5bdb"/>
-      <stop offset="1" stop-color="#0c8f6c"/>
+    <linearGradient id="background" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#263a63"/>
+      <stop offset="1" stop-color="#16213b"/>
     </linearGradient>
   </defs>
   <rect width="256" height="256" rx="56" fill="url(#background)"/>
-  <g transform="translate(32 32) scale(8)" fill="none" stroke="#ffffff" stroke-width="1.7" stroke-linecap="round">
-    <line x1="7" y1="6" x2="7" y2="18"/>
-    <path d="M7 15c0-3.5 10-3 10-7"/>
-    <circle cx="7" cy="6" r="2.3" fill="#ffffff"/>
-    <circle cx="7" cy="18" r="2.3" fill="#ffffff"/>
-    <circle cx="17" cy="6.5" r="2.3" fill="#ffffff"/>
+  <!-- Blame gutter: each run of lines marked by its age, in the colors of the blame gutter's age bar -->
+  <rect x="42" y="45" width="18" height="52" rx="3" fill="#3a6fd8"/>
+  <rect x="42" y="101" width="18" height="24" rx="3" fill="#f66a0a"/>
+  <rect x="42" y="129" width="18" height="24" rx="3" fill="#4fae86"/>
+  <rect x="42" y="157" width="18" height="24" rx="3" fill="#d4a017"/>
+  <rect x="42" y="185" width="18" height="24" rx="3" fill="#3a6fd8"/>
+  <!-- Lines of code; the newest one is brightest -->
+  <g fill="#ffffff" fill-opacity="0.6">
+    <rect x="78" y="50" width="118" height="14" rx="7"/>
+    <rect x="100" y="78" width="84" height="14" rx="7"/>
+    <rect x="100" y="106" width="104" height="14" rx="7" fill-opacity="1"/>
+    <rect x="122" y="134" width="62" height="14" rx="7"/>
+    <rect x="100" y="162" width="76" height="14" rx="7"/>
+    <rect x="78" y="190" width="40" height="14" rx="7"/>
   </g>
 </svg>
