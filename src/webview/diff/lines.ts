@@ -57,6 +57,14 @@ export function realLineCount(text: string, doc: Text): number {
 }
 
 /**
+ * True when the diff shows an added or a deleted file: one version has no file, so every line is
+ * new or every line is gone. Its lines aren't colored; that side's header says it has no file.
+ */
+export function isAddedOrDeletedFile(data: Pick<DiffViewData, 'before' | 'after'>): boolean {
+  return (data.before.missing === true) !== (data.after.missing === true);
+}
+
+/**
  * The lines (0-based) with something to show on each side: visible changes, lines shown next to
  * added or removed lines, and changed line endings.
  */

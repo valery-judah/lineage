@@ -23,6 +23,7 @@ import {
   inlineFolds,
   inlineLines,
   insertionLine,
+  isAddedOrDeletedFile,
   kindSpans,
   linesAt,
   moveLines,
@@ -128,11 +129,13 @@ export const InlineDiff = forwardRef<FileDiffHandle, DiffViewProps>(function Inl
     const folds = collapseUnchanged
       ? inlineFolds(lines, contextLines, followed).map((span, id) => ({ id, ...span }))
       : [];
+    // An added or deleted file's lines are all new or all gone, so they aren't colored.
     const { decorations, moves, targets, kinds } = inlineDecorations(
       inline,
       layouts,
       endings,
       showFormatting,
+      !isAddedOrDeletedFile(data),
     );
 
     // Reads the current controls, so new controls don't need a new editor.

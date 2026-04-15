@@ -339,18 +339,20 @@ export interface InlineMove {
 /**
  * Decorations for the inline view: each side's changes on the lines shown from that side.
  * Also returns the moved blocks (for click-to-jump), the position of each changed block, and the
- * kind of each changed line.
+ * kind of each changed line. With `colorLines` false, as for an added or deleted file, changed
+ * lines keep their default background and `kinds` is empty.
  */
 export function inlineDecorations(
   inline: InlineDoc,
   layouts: Record<Side, PaneLayout>,
   endings: Record<Side, readonly EndingChange[]>,
   showFormatting: boolean,
+  colorLines = true,
 ): {
   decorations: DecorationSet;
   moves: InlineMove[];
   targets: number[];
-  /** The kind of each changed line (1-based): old lines are "removed", new lines "added". */
+  /** The kind of each colored line (1-based): old lines are "removed", new lines "added". */
   kinds: Map<number, LineKind>;
 } {
   const { doc, lines } = inline;
@@ -447,6 +449,7 @@ export function inlineDecorations(
     if (line.kind === 'context') continue;
     const position = doc.line(index + 1).from;
     if (index === 0 || lines[index - 1]?.kind === 'context') targets.push(position);
+    if (!colorLines) continue;
     const onlyMoved = movedLines.has(index) && !edited.has(index);
     const kind: LineKind = onlyMoved ? 'moved' : line.kind;
     kinds.set(index + 1, kind);

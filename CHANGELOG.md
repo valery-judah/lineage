@@ -10,6 +10,7 @@ All notable changes to Lineage are listed here.
 
 ### Changed
 
+- Added and deleted files are no longer colored green or gray in diffs and on commit, stash, and comparison pages: every line is new or every line is gone, so the code shows in plain colors.
 - On macOS, the right-click menu opens over the code of a side by side diff again, when you let go of the button without dragging.
 
 ## 0.10.0 (2026-04-14)

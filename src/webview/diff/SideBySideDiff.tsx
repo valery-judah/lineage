@@ -37,6 +37,7 @@ import {
   type Insertion,
   inlineLines,
   insertionLine,
+  isAddedOrDeletedFile,
   keptLines,
   kindSpans,
   type LineKind,
@@ -190,8 +191,13 @@ export const SideBySideDiff = forwardRef<FileDiffHandle, DiffViewProps>(function
       before: realLineCount(data.before.text, layouts.before.doc),
       after: realLineCount(data.after.text, layouts.after.doc),
     };
-    const kinds = lineKinds(layouts, data.result.alignment, endings, lineCounts);
-    const blocks = diffBlocks(layouts, data.result.alignment, endings, lineCounts);
+    // An added or deleted file has lines on one side only. They aren't colored, and no shape
+    // joins the sides.
+    const oneSided = isAddedOrDeletedFile(data);
+    const kinds = oneSided
+      ? { before: new Map<number, LineKind>(), after: new Map<number, LineKind>() }
+      : lineKinds(layouts, data.result.alignment, endings, lineCounts);
+    const blocks = oneSided ? [] : diffBlocks(layouts, data.result.alignment, endings, lineCounts);
     const regions = collapseUnchanged
       ? sideBySideFolds(
           data.result.alignment,

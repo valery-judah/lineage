@@ -15,6 +15,7 @@ import {
   inlineFolds,
   inlineLines,
   insertionLine,
+  isAddedOrDeletedFile,
   keptLines,
   kindSpans,
   lineKinds,
@@ -364,6 +365,22 @@ describe('rowSelection', () => {
       after: [1, 2],
     });
     expect(rowSelection(alignment, 'before', [2], counts)).toEqual({ before: [2], after: [3] });
+  });
+});
+
+describe('isAddedOrDeletedFile', () => {
+  const side = (missing?: boolean) => ({ text: '', ...(missing && { missing }) });
+  const check = (before: boolean, after: boolean) =>
+    isAddedOrDeletedFile({ before: side(before), after: side(after) } as DiffViewData);
+
+  it('is true when one version has no file', () => {
+    expect(check(true, false)).toBe(true);
+    expect(check(false, true)).toBe(true);
+  });
+
+  it('is false when both versions have the file, or neither has', () => {
+    expect(check(false, false)).toBe(false);
+    expect(check(true, true)).toBe(false);
   });
 });
 
