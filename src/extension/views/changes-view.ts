@@ -17,8 +17,9 @@ import type {
 } from '../../protocol/messages';
 import { listedFileId } from '../../protocol/text';
 import { isOn } from '../features';
+import { gitErrorText } from '../git/runner';
 import type { Repository } from '../git/vscode-git';
-import { log, showFailure } from '../log';
+import { log, logDebug, logFailure, showFailure } from '../log';
 import { showConflicts } from '../merge/merge-tool';
 import type { RevisionDeps } from '../revisions/context';
 import { type ChangedFile, changedFiles, discardQuestion } from '../staging/changed-files';
@@ -31,6 +32,7 @@ import {
 } from '../staging/staging';
 import { FileIconTheme } from '../theme/file-icons';
 import { getWebviewHtml, webviewResourceRoots } from '../webviews/html';
+import { receivePageMessage } from '../webviews/page-messages';
 import { CommitBox, type CommitTarget, isTrackedOnly, type ShownChanges } from './commit-box';
 import { ViewModeSwitch } from './file-folders';
 
@@ -60,6 +62,8 @@ export class ChangesView implements vscode.WebviewViewProvider, vscode.Disposabl
   private draftDue = false;
   /** Increases with every update, so a slow, outdated one can't replace a newer one. */
   private version = 0;
+  /** The error the page shows, as the output channel has it; undefined while the files show. */
+  private failure: string | undefined;
 
   constructor(
     private readonly deps: RevisionDeps,
@@ -112,7 +116,10 @@ export class ChangesView implements vscode.WebviewViewProvider, vscode.Disposabl
     this.layout = new ViewModeSwitch('lineage.changes.viewMode', storage, () => void this.update());
     this.disposables.push(this.layout);
     this.pickRepository();
-    this.iconsLoaded = this.icons.load();
+    // Without the icons, the files still show.
+    this.iconsLoaded = this.icons.load().catch((error: unknown) => {
+      logFailure('Couldn’t read the file icon theme.', error);
+    });
   }
 
   dispose(): void {
@@ -120,20 +127,27 @@ export class ChangesView implements vscode.WebviewViewProvider, vscode.Disposabl
   }
 
   async resolveWebviewView(view: vscode.WebviewView): Promise<void> {
+    const start = Date.now();
+    logDebug(`Changes view: opening; it’s ${visibility(view)}.`);
     // Allowing the icon theme's folder later would load the page again.
     await this.iconsLoaded;
     this.view = view;
     this.allowIcons();
     view.webview.html = getWebviewHtml(view.webview, this.deps.extensionUri, 'changesList');
+    logDebug(
+      `Changes view: the page is loading, ${Date.now() - start} ms later; it’s ${visibility(view)}.`,
+    );
     view.webview.onDidReceiveMessage((message: WebviewToExtension) => {
       void this.receive(message).catch(showFailure);
     });
     view.onDidChangeVisibility(() => {
+      logDebug(`Changes view: ${visibility(view)}.`);
       // The page missed the messages sent while it was hidden.
       this.draftDue = true;
       void this.update();
     });
     view.onDidDispose(() => {
+      logDebug('Changes view: closed.');
       if (this.view === view) this.view = undefined;
     });
   }
@@ -197,8 +211,10 @@ export class ChangesView implements vscode.WebviewViewProvider, vscode.Disposabl
   }
 
   private async receive(message: WebviewToExtension): Promise<void> {
+    if (receivePageMessage('Changes view', message)) return;
     switch (message.type) {
       case 'ready':
+        logDebug('Changes view: the page is ready for the files.');
         this.draftDue = true;
         return this.update();
       case 'changesAction':
@@ -305,16 +321,37 @@ export class ChangesView implements vscode.WebviewViewProvider, vscode.Disposabl
     await this.refresh();
   }
 
-  /** Sends what's listed; also the draft, when the page's message box is out of date. */
+  /**
+   * Sends what's listed; also the draft, when the page's message box is out of date. When that
+   * fails, the page shows the error in place of the files.
+   */
   private async update(options?: { draft: boolean }): Promise<void> {
     if (options?.draft) this.draftDue = true;
     const version = ++this.version;
-    if (!this.view?.visible) return;
+    try {
+      await this.send(version);
+      this.failure = undefined;
+    } catch (error) {
+      // A newer update shows what's true now.
+      if (version === this.version) await this.fail(error);
+    }
+  }
+
+  private async send(version: number): Promise<void> {
+    if (!this.view?.visible) {
+      logDebug(`Changes view: not updated, since it’s ${this.view ? 'hidden' : 'not open'}.`);
+      return;
+    }
     const shown = this.shown();
     if (!shown) {
       this.sentRoot = undefined;
       // Until VS Code has looked for repositories, there may be one.
-      if (this.deps.gitApi.state !== 'uninitialized') await this.post({ type: 'showNoRepository' });
+      if (this.deps.gitApi.state === 'uninitialized') {
+        logDebug('Changes view: waiting for Git to find the repositories.');
+        return;
+      }
+      const delivered = await this.post({ type: 'showNoRepository' });
+      logDebug(`Changes view: sent "no repository", ${deliveredText(delivered)}.`);
       return;
     }
     if (await this.box.follow(shown)) this.draftDue = true;
@@ -326,11 +363,25 @@ export class ChangesView implements vscode.WebviewViewProvider, vscode.Disposabl
     this.sentRoot = root;
     this.view.description =
       this.deps.gitApi.repositories.length > 1 ? path.basename(root) : undefined;
-    await this.post({
+    const delivered = await this.post({
       type: 'showChangesList',
       data: this.listData(shown, this.view.webview),
       ...(withDraft && { draft: this.box.draftFor(root) }),
     });
+    logDebug(
+      `Changes view: sent ${shown.staged.length} staged and ${shown.unstaged.length} unstaged files${withDraft ? ' with the message' : ''}, ${deliveredText(delivered)}.`,
+    );
+  }
+
+  /** Shows the error in the page, and writes it to the output channel once while it lasts. */
+  private async fail(error: unknown): Promise<void> {
+    const message = gitErrorText(error);
+    if (message !== this.failure) logFailure('Couldn’t list the changes.', error);
+    this.failure = message;
+    // The draft may not have reached the page.
+    this.draftDue = true;
+    // The page may be gone.
+    await this.post({ type: 'showChangesError', message }).catch(() => undefined);
   }
 
   private listData(shown: ShownChanges, webview: vscode.Webview): ChangesListData {
@@ -400,9 +451,18 @@ export class ChangesView implements vscode.WebviewViewProvider, vscode.Disposabl
     );
   }
 
-  private async post(message: ExtensionToWebview): Promise<void> {
-    await this.view?.webview.postMessage(message);
+  /** False when the page didn't get the message. */
+  private async post(message: ExtensionToWebview): Promise<boolean> {
+    return (await this.view?.webview.postMessage(message)) ?? false;
   }
+}
+
+function visibility(view: vscode.WebviewView): string {
+  return view.visible ? 'visible' : 'hidden';
+}
+
+function deliveredText(delivered: boolean): string {
+  return delivered ? 'delivered' : 'not delivered';
 }
 
 function ofKind(files: readonly ChangedFile[], kind: ChangedFile['kind']): ChangedFile[] {

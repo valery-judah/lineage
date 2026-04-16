@@ -11,10 +11,11 @@ import type {
 import { dateFormat, dateSource } from '../blame/settings';
 import type { FileRevision } from '../git/log';
 import { errorDetails, gitErrorText } from '../git/runner';
-import { log, showError, showLog } from '../log';
+import { log, showError } from '../log';
 import { showRevisionChanges } from '../revisions/commit-changes';
 import type { RevisionDeps } from '../revisions/context';
 import { getWebviewHtml, webviewResourceRoots } from '../webviews/html';
+import { receivePageMessage } from '../webviews/page-messages';
 import { readChartCommits } from './history-chart-data';
 import { sameTrackedFile, type TrackedFile, trackedFileOf } from './tracked-file';
 
@@ -174,10 +175,9 @@ export class FileHistoryChartView implements vscode.WebviewViewProvider, vscode.
   }
 
   private async receive(message: WebviewToExtension): Promise<void> {
+    if (receivePageMessage('File History Chart', message)) return;
     if (message.type === 'ready') {
       await this.refresh();
-    } else if (message.type === 'showOutput') {
-      showLog();
     } else if (message.type === 'historyChartOpen') {
       const file = this.file;
       const index = this.history.findIndex((revision) => revision.sha === message.sha);

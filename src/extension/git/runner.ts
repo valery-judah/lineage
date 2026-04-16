@@ -73,6 +73,17 @@ export function errorDetails(error: unknown): string {
     .join('\n');
 }
 
+/**
+ * An error of Lineage's own code for the output channel: `errorDetails`, then where it happened,
+ * from its stack. A Git error has no stack there, since its command says what ran.
+ */
+export function failureDetails(error: unknown): string {
+  const details = errorDetails(error);
+  if (!(error instanceof Error) || error instanceof GitError || !error.stack) return details;
+  const places = error.stack.split('\n').filter((line) => /^\s+at /.test(line));
+  return [details, ...places].join('\n');
+}
+
 export interface RunOptions {
   /** Working directory. Usually the repository root. */
   cwd?: string;

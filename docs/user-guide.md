@@ -191,6 +191,12 @@ The view follows the repository of the active editor's file, and reads the list 
 
 When Git fails, the message says what failed and gives Git's first error line, such as "Couldn’t delete the branch fix: the branch 'fix' is not fully merged". When Git lists files after that line, the message names the first three. **Show Output** opens the Lineage output channel, which has the command and Git's whole output. The commit graph and the File History Chart have **Show Output** in their error notices too.
 
+When the Changes view can't list the changes, it shows the error in place of the files, and the output channel has the whole error with where it happened. When a view or a page of Lineage fails to show itself, it shows "Couldn’t show this view" with the error, **Show Output**, and **Reload**, which draws it again, instead of staying blank.
+
+### Logs
+
+The Lineage output channel is a log, and VS Code also writes it to a file. To get more detail, such as when a view stays blank without an error, run **Developer: Set Log Level…**, choose **Lineage**, then **Debug**. The log then also has each step of showing the Changes view: when it opens, is shown, or is hidden; what it sent to its page and whether the page got it; and the page's size when it starts, when it first draws, and after each resize. Do what went wrong again, then run **Developer: Open Extension Logs Folder**: the file is `lineage-dev.lineage/Lineage.log`. Each window has its own folder, and VS Code keeps the logs of the last few sessions. Set the level back to **Info** afterwards.
+
 ## Gear menu and Lineage Settings
 
 The gear button in the editor title opens Lineage's menu for the file:

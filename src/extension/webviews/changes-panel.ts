@@ -35,6 +35,7 @@ import {
   updateDiffSettings,
 } from './diff-settings';
 import { getWebviewHtml, webviewResourceRoots } from './html';
+import { receivePageMessage } from './page-messages';
 import { onPaneSizesChange, readPaneSizes, savePaneSizes } from './pane-sizes';
 
 /** Files larger than this (both versions together) aren't compared on the page. */
@@ -178,6 +179,7 @@ export class ChangesPanel {
   }
 
   private async onMessage(message: WebviewToExtension): Promise<void> {
+    if (receivePageMessage('Changes page', message)) return;
     const source = this.source;
     if (message.type === 'ready') {
       await this.postTheme();

@@ -816,6 +816,8 @@ export type ExtensionToWebview =
   | { type: 'showChangesList'; data: ChangesListData; draft?: CommitDraft }
   /** Changes view: no folder or no Git repository is open. */
   | { type: 'showNoRepository' }
+  /** Changes view: the files couldn't be listed. `message` is the error's first line. */
+  | { type: 'showChangesError'; message: string }
   /**
    * Diff viewer: open a version in the editor at the line the viewer shows (F4). The viewer
    * answers with openInEditor, which carries the line.
@@ -835,6 +837,16 @@ export type WebviewToExtension =
   | { type: 'ready' }
   /** Show the Lineage output channel, which has Git's whole output for an error. */
   | { type: 'showOutput' }
+  /**
+   * The page's code failed, and the page shows the error in place of what it showed. `details` is
+   * the error with where it happened, for the output channel.
+   */
+  | { type: 'pageError'; details: string }
+  /**
+   * A step of showing the page, such as its size when it starts, for the output channel at the
+   * Debug log level.
+   */
+  | { type: 'pageLog'; text: string }
   /** Saves toolbar changes to the lineage.diff.* settings. */
   | { type: 'changeSettings'; settings: DiffSettingsChange }
   /** Saves the sizes after a drag (all of them: a size left out goes back to its default). */

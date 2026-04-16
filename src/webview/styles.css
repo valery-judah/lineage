@@ -459,6 +459,8 @@ button.hash {
 
 .notice-body {
   min-width: 0;
+  /* Paths in errors have no spaces to break at. */
+  overflow-wrap: anywhere;
 }
 
 .notice-actions {

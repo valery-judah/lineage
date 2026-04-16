@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { errorDetails, GitError, gitErrorText } from '../../../src/extension/git/runner';
+import {
+  errorDetails,
+  failureDetails,
+  GitError,
+  gitErrorText,
+} from '../../../src/extension/git/runner';
 
 describe('gitErrorText', () => {
   it('gives the first error line without "error:" or "fatal:"', () => {
@@ -76,5 +81,22 @@ describe('errorDetails', () => {
     expect(errorDetails(wrapped)).toBe(
       'Couldn’t delete the branch fix: not merged\ngit branch -d fix (exit code 1)\nerror: not merged\nhint: use -D',
     );
+  });
+});
+
+describe('failureDetails', () => {
+  it('adds where an error of Lineage’s own code happened', () => {
+    const error = new TypeError('Cannot read properties of undefined');
+    error.stack =
+      'TypeError: Cannot read properties of undefined\n    at listData (changes-view.ts:340:5)\n    at send (changes-view.ts:352:9)';
+    expect(failureDetails(error)).toBe(
+      'Cannot read properties of undefined\n    at listData (changes-view.ts:340:5)\n    at send (changes-view.ts:352:9)',
+    );
+  });
+
+  it('keeps a Git error as errorDetails has it, without a stack', () => {
+    const git = new GitError(['status'], 128, 'fatal: not a git repository\n');
+    expect(failureDetails(git)).toBe(errorDetails(git));
+    expect(failureDetails('a string')).toBe('a string');
   });
 });
