@@ -76,7 +76,7 @@ import { setWrap, wrapExtension, wrapsLines } from './wrap';
 const SIDES = ['before', 'after'] as const;
 
 /** In a scrolling page, each editor is as tall as its content. */
-export const pageTheme = EditorView.theme({ '&': { height: 'auto' } });
+export const pageTheme = EditorView.theme({ '&.cm-editor': { height: 'auto' } });
 
 interface Panes {
   views: Record<Side, EditorView>;

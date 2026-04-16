@@ -2,8 +2,10 @@ import { EditorView } from '@codemirror/view';
 
 /** CodeMirror styles that use the current VS Code theme's colors and editor font. */
 export const vscodeTheme = EditorView.theme({
+  // The editor only. The box that holds an editor's hovers in the page's body has the same
+  // classes, and if each such box were as tall as the page, the page would scroll.
+  '&.cm-editor': { height: '100%' },
   '&': {
-    height: '100%',
     color: 'var(--vscode-editor-foreground)',
     backgroundColor: 'var(--vscode-editor-background)',
     fontSize: 'var(--vscode-editor-font-size)',
