@@ -2,6 +2,12 @@
 
 All notable changes to Lineage are listed here.
 
+## Unreleased
+
+### Changed
+
+- On commit, stash, and comparison pages, a long file's diff no longer has a scrollbar of its own next to the page's. The page's scrollbar and the wheel scroll through every line of every file; while the page scrolls through a long file, its diff stays below the file's name. Files that aren't drawn yet take about the room they'll need, so the scrollbar jumps less as you scroll.
+
 ## 0.11.0 (2026-04-15)
 
 ### Added

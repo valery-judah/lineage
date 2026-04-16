@@ -31,19 +31,17 @@ function stopsOf(targets: readonly Target[]): Stop[] {
   );
 }
 
-/** Screen positions (y) of the stops, top to bottom, for navigation across several diffs. */
-export function stopPositions(targets: readonly Target[]): number[] {
-  return stopsOf(targets).map((stop) => stop.view.documentTop + stop.top);
-}
-
 /**
- * Scrolls the editor of stop `index` (an index into `stopPositions`) so the top of the stop is in
- * the middle, as far as the editor can scroll. Unlike `scrollIntoView`, it leaves the page around
- * the editor where it is.
+ * Screen positions (y) of the stops, top to bottom, for navigation across several diffs. `offset`
+ * moves a stop from where its editor's scroll element shows it (see `PageBox.offset`).
  */
-export function centerStop(targets: readonly Target[], index: number): void {
-  const stop = stopsOf(targets)[index];
-  if (stop) centerPosition(stop.view, stop.position);
+export function stopPositions(
+  targets: readonly Target[],
+  offset?: (scroller: HTMLElement) => number,
+): number[] {
+  return stopsOf(targets).map(
+    (stop) => stop.view.documentTop + stop.top + (offset?.(stop.view.scrollDOM) ?? 0),
+  );
 }
 
 /**

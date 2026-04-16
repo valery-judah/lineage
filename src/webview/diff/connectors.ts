@@ -153,6 +153,10 @@ export function syncPanesByLines(
       last = from;
       match(from);
     },
+    follow: (from) => {
+      last = from;
+      match(from);
+    },
     stop: () => {
       stopped = true;
       resized?.disconnect();
@@ -168,19 +172,12 @@ export function syncPanesByLines(
  * columns can sit next to each other: turning the wheel over `from` scrolls `to`, which `from`
  * follows. When `to` can't scroll that way (it fits, such as the empty new side of a deleted
  * file), the wheel scrolls `from` itself. Sideways scrolling scrolls `from` itself, and
- * `syncSideways` moves the others with it. With `passAtEnds` (a diff in a box on a scrolling
- * page), turning the wheel when neither can scroll that way scrolls the page. Returns a function
- * that stops it.
+ * `syncSideways` moves the others with it. Returns a function that stops it.
  */
-export function forwardWheel(
-  from: HTMLElement,
-  to: HTMLElement,
-  { passAtEnds = false }: { passAtEnds?: boolean } = {},
-): () => void {
+export function forwardWheel(from: HTMLElement, to: HTMLElement): () => void {
   const onWheel = (event: WheelEvent) => {
     if (Math.abs(event.deltaX) > Math.abs(event.deltaY)) return;
     const target = [to, from].find((element) => canScroll(element, event.deltaY));
-    if (!target && passAtEnds) return;
     event.preventDefault();
     if (!target) return;
     const unit =

@@ -16,6 +16,11 @@ export interface PaneSync {
   drag(pane: number, shift: number): void;
   /** Sets the shifts to 0 and moves the other panes to match pane `from`. */
   realign(from: number): void;
+  /**
+   * Moves the other panes to match pane `from` now, for a pane scrolled by code that wants the
+   * others in place in the same frame, before its scroll event comes.
+   */
+  follow(from: number): void;
   stop(): void;
 }
 
@@ -171,6 +176,7 @@ export function syncScrollTops(panes: readonly SyncedPane[]): PaneSync {
       mover.clearShifts();
       match(from);
     },
+    follow: match,
     stop: () => {
       panes.forEach(({ scroller }, index) => {
         scroller.removeEventListener('scroll', listeners[index] as () => void);

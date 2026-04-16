@@ -18,7 +18,10 @@ export interface FileDiffHandle {
    * Returns false when there's no change in that direction. For diffs that fill their container.
    */
   goToChange(direction: 1 | -1 | 'first' | 'last'): boolean;
-  /** Screen positions (y) of the changes, top to bottom. */
+  /**
+   * Screen positions (y) of the changes, top to bottom. On a page, a change in a box is where it
+   * would be if the file's text were as tall as it is, as the page's scrollbar treats it.
+   */
   changePositions(): number[];
   /**
    * The line (0-based) of each side where the user is: at the cursor, when the user clicked in
@@ -31,16 +34,6 @@ export interface FileDiffHandle {
    * Hidden unchanged code around the line is shown first.
    */
   showLine(side: Side, line: number): void;
-  /**
-   * On a page of several diffs: the element the diff scrolls in, when its new side is taller than
-   * the diff's box (a side by side diff without padding). Null when the page scrolls the diff.
-   */
-  scroller(): HTMLElement | null;
-  /**
-   * For a diff with a scroller: scrolls it so the top of change `index` (of `changePositions`)
-   * is in its middle, as far as it can go.
-   */
-  centerChange(index: number): void;
 }
 
 /** Props of the side-by-side and inline views. */
@@ -51,7 +44,8 @@ export interface DiffViewProps {
   /**
    * True: fills its container and scrolls inside it. False: for a page that shows several diffs
    * and scrolls as a whole. The diff is then as tall as its content, except a side by side diff
-   * without padding, which scrolls in a box no taller than the page.
+   * without padding, which scrolls in a box no taller than the page, scrolled by the page's
+   * scrollbar (see page-box.ts).
    */
   fill: boolean;
   /** Set for diffs that can stage, unstage, or discard. */

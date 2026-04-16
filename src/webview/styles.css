@@ -865,12 +865,19 @@ button.hash {
   flex: none;
 }
 
-/* Except a side by side diff without padding: its sides scroll on their own, in a box as tall as
-   the taller side, but no taller than the page below the file's header (100cqh is the height of
+/* Except a side by side diff without padding: its sides scroll in a box as tall as the taller
+   side, but no taller than the page below the file's header (100cqh is the height of
    .changes-scroller). */
 .panes.page.boxed {
   grid-template-rows: minmax(0, 1fr);
   max-height: calc(100cqh - var(--file-header-height));
+}
+
+/* A box that scrolls sticks below the file's header while the page scrolls through its track,
+   which page-box.ts makes as tall as the box plus how far the box scrolls. */
+.panes.page.boxed.sticks {
+  position: sticky;
+  top: var(--file-header-height);
 }
 
 .cm-diff-numbers .cm-gutterElement {
@@ -1203,7 +1210,8 @@ button.hash {
   cursor: pointer;
 }
 
-/* Marks on the scrollbar where the changes are. */
+/* Marks on the scrollbar where the changes are; at the right edge of a box on a page, whose new
+   side has no scrollbar. */
 .cm-diff-overview {
   position: absolute;
   top: 0;
@@ -1234,8 +1242,10 @@ button.hash {
   overflow-y: hidden;
 }
 
-.panes:not(.page) > .code-pane:first-child .cm-scroller,
-.panes.boxed > .code-pane:first-child .cm-scroller {
+/* Nor does the old side in the diff viewer. In a box on a page, neither side has one: the page's
+   scrollbar scrolls them, and the wheel scrolls the page (see page-box.ts). */
+.panes.boxed > .code-pane .cm-scroller,
+.panes:not(.page) > .code-pane:first-child .cm-scroller {
   overflow-y: hidden;
 }
 

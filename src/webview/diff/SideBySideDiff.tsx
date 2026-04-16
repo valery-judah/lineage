@@ -51,7 +51,6 @@ import {
 } from './lines';
 import {
   centerPosition,
-  centerStop,
   currentStop,
   goToChange,
   type NavigationState,
@@ -60,6 +59,7 @@ import {
   type Target,
 } from './navigation';
 import { changeOverview } from './overview';
+import { boxOnPage, type PageBox } from './page-box';
 import { dragPanes } from './pane-drag';
 import {
   type BlockPlaces,
@@ -96,6 +96,8 @@ interface Panes {
   newSideEmpty: boolean;
   /** Scrolls the sides together, when they scroll inside their panes (pane 0 is the old side). */
   sync?: PaneSync;
+  /** On a page of several diffs: the box the page's scrollbar scrolls (see page-box.ts). */
+  box?: PageBox;
 }
 
 /** Lines the sides up again after the user dragged one on its own, keeping the new side. */
@@ -106,7 +108,8 @@ function realign(panes: Panes): void {
 /**
  * The two versions next to each other, with a strip between them where a shape joins each
  * changed block's two sides. As in PyCharm, the sides aren't padded and scroll together through
- * the lines that match; on a page of several diffs, they scroll in a box no taller than the page.
+ * the lines that match; on a page of several diffs, they scroll in a box no taller than the page,
+ * which the page's scrollbar scrolls (see page-box.ts).
  * When the "align changes" setting is on, blank lines keep unchanged code side by side instead,
  * and on a page the diff is as tall as its content. While long lines wrap, the sides aren't
  * padded: the blank lines are counted in lines, and a wrapped line is taller than one.
@@ -130,22 +133,26 @@ export const SideBySideDiff = forwardRef<FileDiffHandle, DiffViewProps>(function
   const stagingKind = staging?.kind;
   const afterParent = useRef<HTMLDivElement>(null);
   const stripParent = useRef<HTMLDivElement>(null);
+  /** On a page: the element around the panes, and the track they stick in (see page-box.ts). */
+  const panesElement = useRef<HTMLDivElement>(null);
+  const trackElement = useRef<HTMLDivElement>(null);
   const panes = useRef<Panes | null>(null);
   const runsRef = useRef(runs);
   runsRef.current = runs;
   /**
    * Where the new side's view started, to start there again when the same file's diff is
    * refreshed or its settings change. Kept as a line, since settings such as word wrap change
-   * the lines' heights.
+   * the lines' heights. On a page, only a box the page was scrolling through starts there again
+   * (`stuck`); the page's place says where the others are.
    */
-  const lastScroll = useRef<{ path: string; top: TopPlace } | null>(null);
+  const lastScroll = useRef<{ path: string; top: TopPlace; stuck: boolean } | null>(null);
   const { collapseUnchanged, contextLines, showFormatting, ignoreLineEndings } = settings;
   const wordWrap = wrapsLines(settings, data.languageId);
   const aligned = settings.alignChanges && !wordWrap;
   /** Read when the editors are made; turning wrapping on or off changes the open editors. */
   const wordWrapRef = useRef(wordWrap);
   wordWrapRef.current = wordWrap;
-  /** On a page: the sides aren't padded, so they scroll on their own in a box. */
+  /** On a page: the sides aren't padded, so they scroll in a box that the page scrolls. */
   const boxed = !fill && !aligned;
   /** The editors fill their panes and scroll inside them. */
   const scrolls = fill || boxed;
@@ -163,19 +170,14 @@ export const SideBySideDiff = forwardRef<FileDiffHandle, DiffViewProps>(function
         if (moved) current.clicked = undefined;
         return moved;
       },
-      changePositions: () => (panes.current ? stopPositions(panes.current.targets) : []),
+      changePositions: () =>
+        panes.current ? stopPositions(panes.current.targets, panes.current.box?.offset) : [],
       currentLines: () => (panes.current ? currentLines(panes.current) : undefined),
       showLine: (side, line) => {
-        if (panes.current) showLine(panes.current, side, line, boxScroller(panes.current, boxed));
-      },
-      scroller: () => (panes.current ? boxScroller(panes.current, boxed) : null),
-      centerChange: (index) => {
-        if (!boxed || !panes.current) return;
-        realign(panes.current);
-        centerStop(panes.current.targets, index);
+        if (panes.current) showLine(panes.current, side, line);
       },
     }),
-    [boxed],
+    [],
   );
 
   useEffect(() => {
@@ -242,7 +244,7 @@ export const SideBySideDiff = forwardRef<FileDiffHandle, DiffViewProps>(function
             const from = docPosition(view.state.doc, range.start);
             const to = docPosition(view.state.doc, range.end);
             if (from === undefined || to === undefined) return;
-            showLine(current, side, range.start.line, boxScroller(current, boxed));
+            showLine(current, side, range.start.line);
             selectRange(view, from, Math.max(from, to));
             current.clicked = side;
           },
@@ -348,16 +350,37 @@ export const SideBySideDiff = forwardRef<FileDiffHandle, DiffViewProps>(function
           if (scroller) openMenuAt(scroller, x, y);
         })
       : undefined;
-    const stopWheel = scrolls
-      ? forwardWheel(views.before.scrollDOM, views.after.scrollDOM, { passAtEnds: boxed })
+    // On a page, the wheel scrolls the page, which scrolls a box's sides.
+    const stopWheel = fill
+      ? forwardWheel(views.before.scrollDOM, views.after.scrollDOM)
       : undefined;
     const stopSideways = syncSideways(SIDES.map((side) => views[side].scrollDOM));
+    const track = trackElement.current;
+    const boxElement = panesElement.current;
+    const box =
+      boxed && track && boxElement
+        ? boxOnPage(
+            track,
+            boxElement,
+            [views.after, views.before].map((view) => ({
+              scroller: view.scrollDOM,
+              content: view.contentDOM,
+            })),
+            // The page scrolled a side: the other side and the shapes between them follow now.
+            (side) => {
+              sync?.follow(side === 0 ? 1 : 0);
+              strip?.schedule();
+            },
+          )
+        : undefined;
+    created.box = box;
     const previous = lastScroll.current;
-    // The viewer starts at the first change; a box on a page starts at the top of the file.
+    // The viewer starts at the first change. A box on a page starts where the page says.
     const frame = scrolls
       ? requestAnimationFrame(() => {
-          if (previous?.path === data.path) scrollToPlace(views.after, previous.top);
-          else if (fill && !showFollowed(created, data.followedLines))
+          if (previous?.path === data.path && (fill || previous.stuck)) {
+            scrollToPlace(views.after, previous.top);
+          } else if (fill && !showFollowed(created, data.followedLines))
             goToChange(
               created.navigation,
               created.targets,
@@ -369,7 +392,12 @@ export const SideBySideDiff = forwardRef<FileDiffHandle, DiffViewProps>(function
 
     return () => {
       cancelAnimationFrame(frame);
-      lastScroll.current = { path: data.path, top: topPlace(views.after) };
+      lastScroll.current = {
+        path: data.path,
+        top: topPlace(views.after),
+        stuck: box?.stuck() ?? false,
+      };
+      box?.stop();
       sync?.stop();
       stopDrag?.();
       stopSideways();
@@ -408,14 +436,16 @@ export const SideBySideDiff = forwardRef<FileDiffHandle, DiffViewProps>(function
     if (!current) return;
     const { views } = current;
     const top = topPlace(views.after);
+    // On a page, a box the page isn't scrolling through goes where the page says.
+    const keep = !current.box || current.box.stuck();
     const changed = SIDES.map((side) => setWrap(views[side], wordWrap));
     // Each side keeps its own top line, but the old side follows the new one, so the new side
     // says where both go.
-    if (changed.some(Boolean)) scrollToPlace(views.after, top);
+    if (changed.some(Boolean) && keep) scrollToPlace(views.after, top);
   }, [wordWrap]);
 
-  return (
-    <div className={`panes${fill ? '' : ' page'}${boxed ? ' boxed' : ''}`}>
+  const panesDiv = (
+    <div ref={panesElement} className={`panes${fill ? '' : ' page'}${boxed ? ' boxed' : ''}`}>
       <div className="code-pane" ref={beforeParent} />
       <div className="diff-strip" ref={stripParent} />
       <div className="code-pane" ref={afterParent} />
@@ -428,6 +458,14 @@ export const SideBySideDiff = forwardRef<FileDiffHandle, DiffViewProps>(function
           return panes ? diffSplit(x - panes.left, panes.width) : 0.5;
         }}
       />
+    </div>
+  );
+  // On a page, the panes are in a track that a box sticks in while the page scrolls through it.
+  return fill ? (
+    panesDiv
+  ) : (
+    <div className="box-track" ref={trackElement}>
+      {panesDiv}
     </div>
   );
 });
@@ -477,18 +515,11 @@ function currentLines(panes: Panes): Record<Side, number> {
   return panes.linesAt(side, middleLine(views[side]));
 }
 
-/** See `FileDiffHandle.showLine`. */
-/** The element a boxed diff scrolls in (its new side), when it's taller than the box. */
-function boxScroller(panes: Panes, boxed: boolean): HTMLElement | null {
-  const scroller = panes.views.after.scrollDOM;
-  return boxed && scroller.scrollHeight > scroller.clientHeight + 1 ? scroller : null;
-}
-
 /**
- * `box` is the element the diff scrolls in on a page of diffs (see `boxScroller`). The line goes
- * to its middle and the page stays where it is, so the page can then show the whole box.
+ * See `FileDiffHandle.showLine`. In a box on a page that scrolls (see page-box.ts), the line goes
+ * to the box's middle, and the page moves so the box sticks below the file's header.
  */
-function showLine(panes: Panes, side: Side, line: number, box: HTMLElement | null): void {
+function showLine(panes: Panes, side: Side, line: number): void {
   const { views } = panes;
   realign(panes);
   // Without padding, only the new side scrolls: go to the new side's line next to this one.
@@ -507,9 +538,11 @@ function showLine(panes: Panes, side: Side, line: number, box: HTMLElement | nul
   };
   const target = lineAt(side, line);
   const scrollTo = lineAt(scrollSide, scrollLine);
+  const box = panes.box?.scroller() ? panes.box : undefined;
   if (box) {
     centerPosition(views[scrollSide], scrollTo.from);
     flashRange(views[side], target.from, target.to, false);
+    box.reveal();
     return;
   }
   if (scrollSide === side) {

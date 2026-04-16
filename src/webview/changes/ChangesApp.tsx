@@ -133,10 +133,7 @@ export function ChangesApp() {
     shownItemFile.current = index;
     setActiveFile(index);
     lastStop.current = undefined;
-    const block = blocks.current[index];
-    block?.showLine(item.target.side, item.target.line, () => {
-      if (scroller.current) showBox(scroller.current, block);
-    });
+    blocks.current[index]?.showLine(item.target.side, item.target.line);
   }, []);
 
   const goToFile = useCallback(
@@ -172,11 +169,13 @@ export function ChangesApp() {
     if (lastIndex >= 0) {
       target = stops[lastIndex + direction];
     } else {
-      const reference = lookingAt(root, blocks.current);
+      // Step from the middle of the screen.
+      const page = root.getBoundingClientRect();
+      const middle = page.top + root.clientHeight / 2;
       target =
         direction === 1
-          ? stops.find((stop) => placeOf(stop, reference, blocks.current) > 0)
-          : stops.findLast((stop) => placeOf(stop, reference, blocks.current) < 0);
+          ? stops.find((stop) => stop.y > middle + 4)
+          : stops.findLast((stop) => stop.y < middle - 4);
     }
     if (!target) return;
     const y = reveal(root, blocks.current, target);
@@ -375,7 +374,10 @@ export function ChangesApp() {
 interface ChangeStop {
   file: number;
   stop: number | undefined;
-  /** Screen position. In a diff that scrolls in a box, it can be outside the box. */
+  /**
+   * Screen position. In a diff that scrolls in a box, it's where it would be if the file's text
+   * were as tall as it is, as the page's scrollbar treats it.
+   */
   y: number;
 }
 
@@ -404,99 +406,20 @@ function changeStops(
   return stops;
 }
 
-/**
- * The place the user looks at, which F7 steps from: the middle of the screen, or, when that's in
- * a diff that scrolls in a box, the middle of the box's part on the screen (where F7 puts a
- * change in a box).
- */
-function lookingAt(
-  root: HTMLElement,
-  blocks: readonly (FileBlockHandle | null)[],
-): { file: number | undefined; y: number } {
-  const page = root.getBoundingClientRect();
-  const middle = page.top + root.clientHeight / 2;
-  for (const [file, block] of blocks.entries()) {
-    const box = block?.scroller();
-    const element = block?.element;
-    if (!box || !element) continue;
-    const top = box.getBoundingClientRect().top;
-    const bottom = top + box.clientHeight;
-    if (middle < top || middle > bottom) continue;
-    // The file's header stays at the top of the page while the file scrolls by.
-    const header = top - element.getBoundingClientRect().top;
-    const shownTop = Math.max(top, page.top + header);
-    const shownBottom = Math.min(bottom, page.top + root.clientHeight);
-    return { file, y: (shownTop + shownBottom) / 2 };
-  }
-  return { file: undefined, y: middle };
-}
-
-/** 1 when `stop` comes after the place the user looks at, -1 when before, 0 when it's there. */
-function placeOf(
-  stop: ChangeStop,
-  reference: { file: number | undefined; y: number },
-  blocks: readonly (FileBlockHandle | null)[],
-): number {
-  // A change in a box can be scrolled out of it: files above or below come before or after.
-  if (reference.file !== undefined && stop.file !== reference.file) {
-    return stop.file > reference.file ? 1 : -1;
-  }
-  if (reference.file === undefined && stop.stop !== undefined) {
-    const block = blocks[stop.file]?.element?.getBoundingClientRect();
-    if (block && block.bottom < reference.y) return -1;
-    if (block && block.top > reference.y) return 1;
-  }
-  return stop.y > reference.y + 4 ? 1 : stop.y < reference.y - 4 ? -1 : 0;
-}
-
-/**
- * Scrolls to `stop`: a change in a box goes to the middle of the box, and the page shows the
- * whole box; anything else goes to the middle of the screen. Returns where the stop ends up.
- */
+/** Scrolls `stop` to the middle of the screen. Returns where it ends up. */
 function reveal(
   root: HTMLElement,
   blocks: readonly (FileBlockHandle | null)[],
   stop: ChangeStop,
 ): number {
   const block = blocks[stop.file];
-  const box = stop.stop === undefined ? null : (block?.scroller() ?? null);
   const position = () =>
     stop.stop === undefined
       ? (block?.element?.getBoundingClientRect().top ?? stop.y)
       : (block?.changePositions()[stop.stop] ?? stop.y);
-  if (box && stop.stop !== undefined) block?.centerChange(stop.stop);
-
   const page = root.getBoundingClientRect();
-  const toPage = (y: number) => root.scrollTop + y - page.top;
-  let top = toPage(position()) - root.clientHeight / 2;
-  const element = block?.element;
-  if (box && element) {
-    // The whole box on the screen, below the file's header (at the top of the page at most).
-    const boxBottom = toPage(box.getBoundingClientRect().bottom);
-    top = Math.min(
-      Math.max(top, boxBottom - root.clientHeight),
-      toPage(element.getBoundingClientRect().top),
-    );
-  }
-  root.scrollTo({ top });
+  root.scrollTo({ top: root.scrollTop + position() - page.top - root.clientHeight / 2 });
   return position();
-}
-
-/**
- * When a file's diff scrolls in a box, scrolls the page as little as it takes to show the whole
- * box, below the file's header (at the top of the page at most), as `reveal` does.
- */
-function showBox(root: HTMLElement, block: FileBlockHandle): void {
-  const box = block.scroller();
-  const element = block.element;
-  if (!box || !element) return;
-  const page = root.getBoundingClientRect();
-  const toPage = (y: number) => root.scrollTop + y - page.top;
-  const boxBottom = toPage(box.getBoundingClientRect().bottom);
-  const fileTop = toPage(element.getBoundingClientRect().top);
-  root.scrollTo({
-    top: Math.min(Math.max(root.scrollTop, boxBottom - root.clientHeight), fileTop),
-  });
 }
 
 /**

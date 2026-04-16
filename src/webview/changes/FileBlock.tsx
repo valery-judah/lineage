@@ -3,18 +3,27 @@ import {
   type RefObject,
   useEffect,
   useImperativeHandle,
+  useMemo,
   useRef,
   useState,
 } from 'react';
 import type {
   CommitFile,
+  DiffViewData,
   DiffViewSettings,
   FileDiffState,
   StagedCount,
   SyntaxTheme,
 } from '../../protocol/messages';
 import { FileDiff, type FileDiffHandle } from '../diff/FileDiff';
-import type { Side } from '../diff/layout';
+import { layoutPanes, type Side } from '../diff/layout';
+import {
+  changedLines,
+  endingChanges,
+  keptLines,
+  realLineCount,
+  sideBySideFolds,
+} from '../diff/lines';
 import { summarize } from '../diff/summary';
 import { Notice } from '../shared/Notice';
 import { FileLabel } from './FileLabel';
@@ -23,14 +32,10 @@ export interface FileBlockHandle {
   element: HTMLElement | null;
   /** True once the diff is shown (it's created when it first comes near the screen). */
   isShown(): boolean;
-  /** Screen positions (y) of the changes, when the diff is shown. */
+  /** Screen positions (y) of the changes, when the diff is shown (see `FileDiffHandle`). */
   changePositions(): number[];
   /** Shows the diff if it's hidden or not created yet, then a line of it (see `FileDiffHandle`). */
-  showLine(side: Side, line: number, then?: () => void): void;
-  /** The element the diff scrolls in, when it has one (see `FileDiffHandle.scroller`). */
-  scroller(): HTMLElement | null;
-  /** Scrolls the diff's scroller so change `index` is in its middle, as far as it can go. */
-  centerChange(index: number): void;
+  showLine(side: Side, line: number): void;
 }
 
 interface Props {
@@ -47,8 +52,51 @@ interface Props {
   staged?: StagedCount | null | undefined;
 }
 
-/** Lines are about this high before the diff is shown; only used to size the empty space. */
-const ESTIMATED_LINE_HEIGHT = 18;
+/** A line's height in the diff's code: 1.5 times the editor's font size (see theme.ts). */
+function lineHeight(): number {
+  const style = getComputedStyle(document.documentElement);
+  const size = Number.parseFloat(style.getPropertyValue('--vscode-editor-font-size'));
+  return size > 0 ? size * 1.5 : 18;
+}
+
+/** CodeMirror's space above and below the text. */
+const TEXT_PADDING = 8;
+
+/**
+ * About how tall a diff will be, for the space it takes before it's shown, so the page's
+ * scrollbar doesn't jump much when it is: a row for each line of the side with more, less the
+ * unchanged lines the settings hide. Lines that wrap make it taller.
+ */
+function estimatedHeight(
+  data: DiffViewData,
+  settings: Pick<
+    DiffViewSettings,
+    'collapseUnchanged' | 'contextLines' | 'showFormatting' | 'ignoreLineEndings'
+  >,
+): number {
+  const layouts = layoutPanes(data);
+  const counts = {
+    before: realLineCount(data.before.text, layouts.before.doc),
+    after: realLineCount(data.after.text, layouts.after.doc),
+  };
+  // The text's last line counts, also when it's empty after a final line break.
+  const rows = { before: layouts.before.doc.lines, after: layouts.after.doc.lines };
+  if (settings.collapseUnchanged) {
+    const changed = changedLines(layouts, endingChanges(data, settings), settings);
+    const folds = sideBySideFolds(
+      data.result.alignment,
+      keptLines(changed, data.followedLines),
+      counts,
+      settings.contextLines,
+    );
+    // A hidden block is one row.
+    for (const fold of folds) {
+      rows.before -= fold.before.to - fold.before.from;
+      rows.after -= fold.after.to - fold.after.from;
+    }
+  }
+  return Math.max(rows.before, rows.after, 1) * lineHeight() + TEXT_PADDING;
+}
 
 /** One file on the changes page: a header, then its diff. */
 export const FileBlock = forwardRef<FileBlockHandle, Props>(function FileBlock(
@@ -60,10 +108,8 @@ export const FileBlock = forwardRef<FileBlockHandle, Props>(function FileBlock(
   const [near, setNear] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
   const shown = near && !collapsed && diff.status === 'ready';
-  /** A line to show once the diff is created, and what to do after. */
-  const pendingLine = useRef<{ side: Side; line: number; then?: () => void } | undefined>(
-    undefined,
-  );
+  /** A line to show once the diff is created. */
+  const pendingLine = useRef<{ side: Side; line: number } | undefined>(undefined);
 
   useImperativeHandle(
     ref,
@@ -71,18 +117,15 @@ export const FileBlock = forwardRef<FileBlockHandle, Props>(function FileBlock(
       element: element.current,
       isShown: () => shown,
       changePositions: () => fileDiff.current?.changePositions() ?? [],
-      showLine: (side, line, then) => {
+      showLine: (side, line) => {
         if (shown && fileDiff.current) {
           fileDiff.current.showLine(side, line);
-          then?.();
           return;
         }
-        pendingLine.current = { side, line, then };
+        pendingLine.current = { side, line };
         setNear(true);
         setCollapsed(false);
       },
-      scroller: () => fileDiff.current?.scroller() ?? null,
-      centerChange: (index) => fileDiff.current?.centerChange(index),
     }),
     [shown],
   );
@@ -94,7 +137,6 @@ export const FileBlock = forwardRef<FileBlockHandle, Props>(function FileBlock(
     pendingLine.current = undefined;
     const frame = requestAnimationFrame(() => {
       fileDiff.current?.showLine(pending.side, pending.line);
-      pending.then?.();
     });
     return () => cancelAnimationFrame(frame);
   }, [shown]);
@@ -113,6 +155,21 @@ export const FileBlock = forwardRef<FileBlockHandle, Props>(function FileBlock(
     observer.observe(target);
     return () => observer.disconnect();
   }, [near, scrollRoot]);
+
+  const placeholder = !shown && !collapsed && diff.status === 'ready';
+  const { collapseUnchanged, contextLines, showFormatting, ignoreLineEndings } = settings;
+  const placeholderHeight = useMemo(
+    () =>
+      placeholder && diff.status === 'ready'
+        ? estimatedHeight(diff.data, {
+            collapseUnchanged,
+            contextLines,
+            showFormatting,
+            ignoreLineEndings,
+          })
+        : 0,
+    [placeholder, diff, collapseUnchanged, contextLines, showFormatting, ignoreLineEndings],
+  );
 
   return (
     <section className="file-block" ref={element}>
@@ -151,15 +208,7 @@ export const FileBlock = forwardRef<FileBlockHandle, Props>(function FileBlock(
           code={{ file: index }}
         />
       )}
-      {!shown && !collapsed && diff.status === 'ready' && (
-        <div
-          className="file-placeholder"
-          style={{
-            height:
-              Math.min(40, diff.data.after.text.split('\n').length + 2) * ESTIMATED_LINE_HEIGHT,
-          }}
-        />
-      )}
+      {placeholder && <div className="file-placeholder" style={{ height: placeholderHeight }} />}
     </section>
   );
 });
