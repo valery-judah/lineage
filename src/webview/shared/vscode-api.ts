@@ -1,4 +1,5 @@
 import type { ExtensionToWebview, WebviewToExtension } from '../../protocol/messages';
+import { failPage } from './page-failure';
 
 interface VsCodeApi {
   postMessage(message: WebviewToExtension): void;
@@ -15,9 +16,18 @@ export function postMessage(message: WebviewToExtension): void {
   api.postMessage(message);
 }
 
-/** Calls the handler for each message from the extension host. Returns a function that stops it. */
+/**
+ * Calls the handler for each message from the extension host. Returns a function that stops it.
+ * When the handler fails, the page shows the error, since it missed what the message said.
+ */
 export function onMessage(handler: (message: ExtensionToWebview) => void): () => void {
-  const listener = (event: MessageEvent<ExtensionToWebview>) => handler(event.data);
+  const listener = (event: MessageEvent<ExtensionToWebview>) => {
+    try {
+      handler(event.data);
+    } catch (error) {
+      failPage(error);
+    }
+  };
   window.addEventListener('message', listener);
   return () => window.removeEventListener('message', listener);
 }

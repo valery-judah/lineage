@@ -33,6 +33,7 @@ import { canEditNewSide, editorTargets } from './editor-targets';
 import { type DiffStart, type FileList, fileListPosition } from './file-list';
 import { getWebviewHtml, webviewResourceRoots } from './html';
 import { type DiffFiles, openInEditor } from './open-in-editor';
+import { receivePageMessage } from './page-messages';
 import { onPaneSizesChange, readPaneSizes, savePaneSizes } from './pane-sizes';
 
 export type { DiffStart, FileList, ListPlacement } from './file-list';
@@ -220,6 +221,7 @@ export class DiffPanel {
   }
 
   private async onMessage(message: WebviewToExtension): Promise<void> {
+    if (receivePageMessage('Diff viewer', message)) return;
     if (message.type === 'ready') {
       await this.postTheme();
       this.postSettings();

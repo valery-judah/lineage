@@ -27,6 +27,7 @@ import {
   updateDiffSettings,
 } from '../webviews/diff-settings';
 import { getWebviewHtml, webviewResourceRoots } from '../webviews/html';
+import { receivePageMessage } from '../webviews/page-messages';
 import {
   abortOperation,
   acceptSide,
@@ -188,6 +189,7 @@ abstract class Page {
     this.panel.webview.html = getWebviewHtml(this.panel.webview, deps.extensionUri, view);
     this.disposables.push(
       this.panel.webview.onDidReceiveMessage((message: WebviewToExtension) => {
+        if (receivePageMessage(view === 'merge' ? 'Merge tool' : 'Conflicts', message)) return;
         void this.receive(message).catch((error: unknown) => {
           showError(gitErrorText(error), error);
         });

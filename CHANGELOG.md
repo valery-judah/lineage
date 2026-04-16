@@ -2,6 +2,16 @@
 
 All notable changes to Lineage are listed here.
 
+## Unreleased
+
+### Changed
+
+- The Lineage output channel is a log with levels, written to a file too. At the Debug level, set with **Developer: Set Log Level…**, it has each step of showing the Changes view, to find out why the view stays blank. **Developer: Open Extension Logs Folder** has the file.
+
+### Fixed
+
+- The **Changes** view and Lineage's pages show their errors, with **Show Output**, instead of staying blank. The Lineage output channel has the whole error and where it happened. A page that fails to show itself has **Reload**.
+
 ## 0.12.0 (2026-04-16)
 
 ### Changed

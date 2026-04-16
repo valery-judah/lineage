@@ -7,6 +7,8 @@ import { GraphApp } from './graph/GraphApp';
 import { HistoryChartApp } from './history-chart/HistoryChartApp';
 import { ConflictsApp } from './merge/ConflictsApp';
 import { MergeApp } from './merge/MergeApp';
+import { PageErrorBoundary } from './shared/PageErrorBoundary';
+import { logPageSteps } from './shared/page-log';
 import '@vscode/codicons/dist/codicon.css';
 import './styles.css';
 
@@ -21,29 +23,35 @@ if (!root) throw new Error('Missing #root element');
 
 // The extension host sets data-view on <body> (see src/extension/webviews/html.ts).
 const view = document.body.dataset.view;
+// The preview's page of shared parts has no extension to write to.
+if (view !== 'parts') logPageSteps();
 
 createRoot(root).render(
   <StrictMode>
-    {view === 'diff' ? (
-      <DiffApp />
-    ) : view === 'changes' ? (
-      <ChangesApp />
-    ) : view === 'changesList' ? (
-      <ChangesListApp />
-    ) : view === 'conflicts' ? (
-      <ConflictsApp />
-    ) : view === 'merge' ? (
-      <MergeApp />
-    ) : view === 'graph' ? (
-      <GraphApp />
-    ) : view === 'historyChart' ? (
-      <HistoryChartApp />
-    ) : view === 'parts' ? (
-      <Suspense>
-        <PartsApp />
-      </Suspense>
-    ) : (
-      <p className="status">Unknown view: {view}</p>
-    )}
+    <PageErrorBoundary>{page()}</PageErrorBoundary>
   </StrictMode>,
 );
+
+function page() {
+  return view === 'diff' ? (
+    <DiffApp />
+  ) : view === 'changes' ? (
+    <ChangesApp />
+  ) : view === 'changesList' ? (
+    <ChangesListApp />
+  ) : view === 'conflicts' ? (
+    <ConflictsApp />
+  ) : view === 'merge' ? (
+    <MergeApp />
+  ) : view === 'graph' ? (
+    <GraphApp />
+  ) : view === 'historyChart' ? (
+    <HistoryChartApp />
+  ) : view === 'parts' ? (
+    <Suspense>
+      <PartsApp />
+    </Suspense>
+  ) : (
+    <p className="status">Unknown view: {view}</p>
+  );
+}

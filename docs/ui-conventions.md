@@ -48,6 +48,8 @@ Each row is one kind of thing; each column is a surface. Webview pages can style
 - Branch and tag names inside sentences and headings are pills, such as the conflicts page's "Rebasing [feature/priority] onto [main]".
 - Pages get versions as data: `Version` in `src/protocol/messages.ts`. `versionName`, `versionLabel`, `changesTitle`, and `operationParts` in `src/protocol/text.ts` name them.
 - An error on a page is an error `Notice` that says what failed, gives Git's first error line, and has **Show Output**.
+- Every page is inside `PageErrorBoundary` (`src/webview/shared/PageErrorBoundary.tsx`). When drawing the page, or a message handler of `onMessage`, fails, it shows "Couldn’t show this view:" with the error, **Show Output**, and **Reload**, and sends the error to the output channel. The extension side answers **Show Output** and that error with `receivePageMessage` (`src/extension/webviews/page-messages.ts`). An error that a page shows itself is written there with `logFailure` (`src/extension/log.ts`), which adds where it happened.
+- The Lineage output channel is a `LogOutputChannel`. `log` writes at the Info level, `logError` and `logFailure` at Error, and `logDebug` at Debug, which is for steps that tell why something doesn't show. A page writes such steps with `pageLog` (`src/webview/shared/page-log.ts`); `logPageSteps` writes every page's size when it starts, its first frame, and its resizes.
 - The preview's **Shared parts** page shows every shared part in each of its states. Check a change to them there in a light, a dark, and a high contrast theme.
 
 ## Objects in a line

@@ -17,13 +17,14 @@ import { dateFormat, dateSource } from '../blame/settings';
 import { isOn } from '../features';
 import { type Commit, commitDetails, refsContaining } from '../git/commits';
 import { errorDetails, gitErrorText } from '../git/runner';
-import { log, showError, showLog } from '../log';
+import { log, showError } from '../log';
 import { autolinksFor, messageLinks } from '../remotes/issue-links';
 import { showCommitDetails, showFileInCommits } from '../revisions/commit-changes';
 import { firstRepositoryRoot, type RevisionDeps } from '../revisions/context';
 import { absoluteDate, relativeTime, shownTime } from '../text/dates';
 import { separateCommitNote } from '../text/people';
 import { getWebviewHtml, webviewResourceRoots } from '../webviews/html';
+import { receivePageMessage } from '../webviews/page-messages';
 import { onPaneSizesChange, readPaneSizes, savePaneSizes } from '../webviews/pane-sizes';
 import { filtersHideCommits, headCommits, readGraphCommits, readGraphRefs } from './graph-git';
 import { onGraphSettingsChange, readGraphSettings, updateGraphSettings } from './graph-settings';
@@ -287,6 +288,7 @@ export class GraphView implements vscode.WebviewViewProvider, vscode.Disposable 
   }
 
   private async receive(message: WebviewToExtension): Promise<void> {
+    if (receivePageMessage('Commit graph', message)) return;
     const root = this.root;
     if (message.type === 'ready') {
       await this.post({ type: 'graphSettings', settings: readGraphSettings() });
@@ -310,8 +312,6 @@ export class GraphView implements vscode.WebviewViewProvider, vscode.Disposable 
       await this.showDetails(message.sha);
     } else if (message.type === 'graphOpenCommit' && root) {
       await showCommitDetails(this.deps, root, message.sha);
-    } else if (message.type === 'showOutput') {
-      showLog();
     } else if (message.type === 'graphCopySha') {
       await vscode.commands.executeCommand(COPY_SHA_COMMAND, message.sha);
     } else if (message.type === 'graphOpenFile' && root) {
