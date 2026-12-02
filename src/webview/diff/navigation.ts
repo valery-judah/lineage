@@ -42,9 +42,17 @@ export function stopPositions(targets: readonly Target[]): number[] {
  */
 export function centerStop(targets: readonly Target[], index: number): void {
   const stop = stopsOf(targets)[index];
-  if (!stop) return;
-  const scroller = stop.view.scrollDOM;
-  scroller.scrollTop = stop.view.documentPadding.top + stop.top - scroller.clientHeight / 2;
+  if (stop) centerPosition(stop.view, stop.position);
+}
+
+/**
+ * Scrolls `view` so the top of the line at `position` is in the middle, as far as the editor can
+ * scroll. Leaves the page around the editor where it is.
+ */
+export function centerPosition(view: EditorView, position: number): void {
+  const scroller = view.scrollDOM;
+  scroller.scrollTop =
+    view.documentPadding.top + view.lineBlockAt(position).top - scroller.clientHeight / 2;
 }
 
 /**

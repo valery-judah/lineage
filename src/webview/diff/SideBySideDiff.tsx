@@ -35,6 +35,7 @@ import {
   syncPoints,
 } from './lines';
 import {
+  centerPosition,
   centerStop,
   goToChange,
   type NavigationState,
@@ -110,14 +111,9 @@ export const SideBySideDiff = forwardRef<FileDiffHandle, DiffViewProps>(function
       },
       changePositions: () => (panes.current ? stopPositions(panes.current.targets) : []),
       showLine: (side, line) => {
-        if (panes.current) showLine(panes.current, side, line);
+        if (panes.current) showLine(panes.current, side, line, boxScroller(panes.current, boxed));
       },
-      scroller: () => {
-        const scroller = panes.current?.views.after.scrollDOM;
-        return boxed && scroller && scroller.scrollHeight > scroller.clientHeight + 1
-          ? scroller
-          : null;
-      },
+      scroller: () => (panes.current ? boxScroller(panes.current, boxed) : null),
       centerChange: (index) => {
         if (boxed && panes.current) centerStop(panes.current.targets, index);
       },
@@ -285,7 +281,17 @@ export const SideBySideDiff = forwardRef<FileDiffHandle, DiffViewProps>(function
 });
 
 /** See `FileDiffHandle.showLine`. */
-function showLine(panes: Panes, side: Side, line: number): void {
+/** The element a boxed diff scrolls in (its new side), when it's taller than the box. */
+function boxScroller(panes: Panes, boxed: boolean): HTMLElement | null {
+  const scroller = panes.views.after.scrollDOM;
+  return boxed && scroller.scrollHeight > scroller.clientHeight + 1 ? scroller : null;
+}
+
+/**
+ * `box` is the element the diff scrolls in on a page of diffs (see `boxScroller`). The line goes
+ * to its middle and the page stays where it is, so the page can then show the whole box.
+ */
+function showLine(panes: Panes, side: Side, line: number, box: HTMLElement | null): void {
   const { views } = panes;
   // Without padding, only the new side scrolls: go to the new side's line next to this one.
   const scrollSide = side === 'after' || panes.aligned ? side : 'after';
@@ -302,11 +308,16 @@ function showLine(panes: Panes, side: Side, line: number): void {
     return doc.line(Math.max(1, Math.min(l + 1, doc.lines)));
   };
   const target = lineAt(side, line);
+  const scrollTo = lineAt(scrollSide, scrollLine);
+  if (box) {
+    centerPosition(views[scrollSide], scrollTo.from);
+    flashRange(views[side], target.from, target.to, false);
+    return;
+  }
   if (scrollSide === side) {
     flashRange(views[side], target.from, target.to);
     return;
   }
-  const scrollTo = lineAt(scrollSide, scrollLine);
   views[scrollSide].dispatch({
     effects: EditorView.scrollIntoView(scrollTo.from, { y: 'center' }),
   });

@@ -121,7 +121,10 @@ export function ChangesApp() {
     shownItemFile.current = index;
     setActiveFile(index);
     lastStop.current = undefined;
-    blocks.current[index]?.showLine(item.target.side, item.target.line);
+    const block = blocks.current[index];
+    block?.showLine(item.target.side, item.target.line, () => {
+      if (scroller.current) showBox(scroller.current, block);
+    });
   }, []);
 
   const goToFile = useCallback(
@@ -453,6 +456,23 @@ function reveal(
   }
   root.scrollTo({ top });
   return position();
+}
+
+/**
+ * When a file's diff scrolls in a box, scrolls the page as little as it takes to show the whole
+ * box, below the file's header (at the top of the page at most), as `reveal` does.
+ */
+function showBox(root: HTMLElement, block: FileBlockHandle): void {
+  const box = block.scroller();
+  const element = block.element;
+  if (!box || !element) return;
+  const page = root.getBoundingClientRect();
+  const toPage = (y: number) => root.scrollTop + y - page.top;
+  const boxBottom = toPage(box.getBoundingClientRect().bottom);
+  const fileTop = toPage(element.getBoundingClientRect().top);
+  root.scrollTo({
+    top: Math.min(Math.max(root.scrollTop, boxBottom - root.clientHeight), fileTop),
+  });
 }
 
 /** Part of the commit message, with issue IDs as links to their web pages. */
