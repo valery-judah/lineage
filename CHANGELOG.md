@@ -4,8 +4,13 @@ All notable changes to Lineage are listed here.
 
 ## Unreleased
 
+### Changed
+
+- Commit and comparison pages don't pad the side by side diff with blank lines any more, so they look like the diff viewer: shapes between the sides join each block's two sides. Each file's diff is in a box no taller than the page, and a longer file scrolls inside its box. **Align changes** is now in these pages' gear menu too, and brings back the padding.
+
 ### Fixed
 
+- In the side by side diff, the old side couldn't be scrolled when the new side had nothing to scroll, such as a deleted file longer than the window. The wheel over the old side now scrolls it. The same goes for yours in the merge tool.
 - In the structure diff, adding an argument to a call and renaming another one could pair the renamed argument with the added one. Every comma after the added argument then showed as changed, the renamed argument showed as added, and its lines joined into one changed block. Now the added argument shows as added and the renamed one as changed.
 
 ## 0.2.0 (2026-12-02)

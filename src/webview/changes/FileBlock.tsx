@@ -23,6 +23,10 @@ export interface FileBlockHandle {
   isShown(): boolean;
   /** Screen positions (y) of the changes, when the diff is shown. */
   changePositions(): number[];
+  /** The element the diff scrolls in, when it has one (see `FileDiffHandle.scroller`). */
+  scroller(): HTMLElement | null;
+  /** Scrolls the diff's scroller so change `index` is in its middle, as far as it can go. */
+  centerChange(index: number): void;
 }
 
 interface Props {
@@ -57,6 +61,8 @@ export const FileBlock = forwardRef<FileBlockHandle, Props>(function FileBlock(
       element: element.current,
       isShown: () => shown,
       changePositions: () => fileDiff.current?.changePositions() ?? [],
+      scroller: () => fileDiff.current?.scroller() ?? null,
+      centerChange: (index) => fileDiff.current?.centerChange(index),
     }),
     [shown],
   );

@@ -68,6 +68,9 @@ export const InlineDiff = forwardRef<FileDiffHandle, DiffViewProps>(function Inl
         return goToChange(inline.navigation, inline.targets, inline.view.scrollDOM, direction);
       },
       changePositions: () => (current.current ? stopPositions(current.current.targets) : []),
+      // On a page, an inline diff is as tall as its content.
+      scroller: () => null,
+      centerChange: () => {},
     }),
     [],
   );
