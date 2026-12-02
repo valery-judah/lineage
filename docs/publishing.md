@@ -6,40 +6,54 @@ Lineage is published as one `.vsix` file that works on every platform: the code 
 
 These are open, and each one blocks publishing:
 
-| Item       | Now                                                        | What to do                                                                                                                                                                                                                                                                                                                                          |
-| ---------- | ---------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Name       | `Lineage (working name)`                                   | Pick the name and set `displayName`. "GitLens" is another company's trademark, so it can't be part of it. The Marketplace has no extension named "Lineage"; "Git Lineage" and "Code Lineage" are Git history tools with close names. If the ID changes too, update `name`, the `lineage.*` IDs, and the ID in `test/integration/extension.test.ts`. |
-| Publisher  | `lineage-dev` (not registered)                             | Create a publisher at https://marketplace.visualstudio.com/manage and put its ID in `publisher`. The extension's ID is `<publisher>.<name>`; update it in `test/integration/extension.test.ts`.                                                                                                                                                     |
-| Repository | https://github.com/valery-judah/lineage, private and empty | Push the code and make the repository public. The Marketplace page links to the docs in it, and those links don't work while it's private. Then turn on private vulnerability reporting (Settings → Security), which `SECURITY.md` asks people to use.                                                                                              |
-| `private`  | `true`                                                     | Remove it. It only keeps the package off npm, but it reads as "not for release".                                                                                                                                                                                                                                                                    |
+| Item       | Now                                             | What to do                                                                                                                                                                                                                                                                                                                                          |
+| ---------- | ----------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Name       | `Lineage (working name)`                        | Pick the name and set `displayName`. "GitLens" is another company's trademark, so it can't be part of it. The Marketplace has no extension named "Lineage"; "Git Lineage" and "Code Lineage" are Git history tools with close names. If the ID changes too, update `name`, the `lineage.*` IDs, and the ID in `test/integration/extension.test.ts`. |
+| Publisher  | `lineage-dev` (not registered)                  | Create a publisher at https://marketplace.visualstudio.com/manage and put its ID in `publisher`. The extension's ID is `<publisher>.<name>`; update it in `test/integration/extension.test.ts`.                                                                                                                                                     |
+| Repository | https://github.com/valery-judah/lineage, public | Turn on private vulnerability reporting (Settings → Security), which `SECURITY.md` asks people to use.                                                                                                                                                                                                                                              |
+| `private`  | `true`                                          | Remove it. It only keeps the package off npm, but it reads as "not for release".                                                                                                                                                                                                                                                                    |
 
 ## Each release
 
 1. Set `version` in `package.json`. Use SemVer; while the version starts with `0.`, a new minor version can change settings and behavior.
-2. In `CHANGELOG.md`, give the Unreleased section the version and date.
+2. In `CHANGELOG.md`, give the Unreleased section the version and date, such as `## 0.2.0 (2026-12-20)`. The GitHub release notes come from this section.
 3. Run the checks:
 
    ```bash
    pnpm run lint && pnpm run typecheck && pnpm test && pnpm run test:integration
    ```
 
-4. Build the package:
+4. Commit, tag the commit `v<version>`, and push both:
 
    ```bash
-   pnpm run package
+   git tag v0.2.0
    ```
-
-   This runs `vscode:prepublish` (`build:prod`): it empties `dist/`, builds minified code without source maps, writes the licenses of the bundled npm packages to `dist/ThirdPartyNotices.txt`, and writes `lineage-<version>.vsix`. `.vscodeignore` keeps everything but `dist/`, `media/`, the README, the changelog, and the license out of the package.
-
-5. Check what's in it:
 
    ```bash
-   npx vsce ls --no-dependencies
+   git push origin main v0.2.0
    ```
 
-6. Install it in VS Code and try it on a real repository (see below).
-7. Publish the same file to both registries (see below).
-8. Commit, tag the commit `v<version>`, and push both.
+5. The tag starts the **Release** workflow. It checks that the tag matches `package.json`, runs CI, and publishes a GitHub release with the `.vsix` and the changelog section. While `package.json` has `"preview": true`, the release is marked as a prerelease. Follow it under the repository's **Actions** tab.
+6. Download the `.vsix` from the release, install it in VS Code, and try it on a real repository (see below).
+7. Publish that file to both registries (see below).
+
+## Building a package
+
+```bash
+pnpm run package
+```
+
+This runs `vscode:prepublish` (`build:prod`): it empties `dist/`, builds minified code without source maps, writes the licenses of the bundled npm packages to `dist/ThirdPartyNotices.txt`, and writes `lineage-<version>.vsix`. `.vscodeignore` keeps everything but `dist/`, `media/`, the README, the changelog, and the license out of the package. To see what goes in:
+
+```bash
+npx vsce ls --no-dependencies
+```
+
+CI builds the package in Docker, from the `Dockerfile`. The same build works on any computer with Docker, without Node.js or pnpm. It runs every check, then writes `lineage-<version>.vsix` into the current folder:
+
+```bash
+docker build --output type=local,dest=. .
+```
 
 ## Installing a build locally
 

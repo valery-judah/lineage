@@ -58,6 +58,8 @@ One package, with each part in its own folder and its own `tsconfig.json`. The e
 ├── esbuild.mjs               builds the extension and the worker
 ├── vite.config.mts           builds the webview
 ├── biome.json
+├── Dockerfile                the Linux environment that CI checks and packages the extension in
+├── .github/workflows/        CI on every push and pull request; a GitHub release for each version tag
 ├── media/                    activity bar icon and Marketplace icon
 ├── docs/                     architecture, feature list, PyCharm review, publishing steps
 ├── src/
@@ -93,7 +95,7 @@ One package, with each part in its own folder and its own `tsconfig.json`. The e
 │   ├── unit/                 Vitest: engine, git output parsers, templates, remote links, merge, graph
 │   ├── fixtures/diff/        before/after file pairs with the expected changes
 │   └── integration/          tests that run inside VS Code
-└── scripts/                  build grammars, build test repos, preview the webviews in a browser, collect third-party licenses
+└── scripts/                  build grammars, build test repos, preview the webviews in a browser, collect third-party licenses, write release notes
 ```
 
 ## Not supported
