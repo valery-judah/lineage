@@ -2,6 +2,12 @@
 
 All notable changes to Lineage are listed here.
 
+## Unreleased
+
+### Fixed
+
+- In the structure diff, adding an argument to a call and renaming another one could pair the renamed argument with the added one. Every comma after the added argument then showed as changed, the renamed argument showed as added, and its lines joined into one changed block. Now the added argument shows as added and the renamed one as changed.
+
 ## 0.2.0 (2026-12-02)
 
 ### Added

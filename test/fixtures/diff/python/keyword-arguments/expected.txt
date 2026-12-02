@@ -1,0 +1,6 @@
+# scoring.py
+mode: structure
+added                 —             → 9:9-34         "invoice_total_score=None,"
+updated               14:9-20       → 15:9-32        "total_score" → "transaction_total_score"
+added                 —             → 23:9-34        "invoice_total_score=None,"
+updated               22:9-20       → 24:9-30        "total_score" → "statement_total_score"
