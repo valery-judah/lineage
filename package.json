@@ -279,6 +279,12 @@
         "icon": "$(git-merge)"
       },
       {
+        "command": "lineage.showFileHistoryChart",
+        "title": "Show File History Chart",
+        "category": "Lineage",
+        "icon": "$(graph-scatter)"
+      },
+      {
         "command": "lineage.graph.showCommit",
         "title": "Show in Commit Graph",
         "category": "Lineage"
@@ -476,6 +482,10 @@
           "when": "config.lineage.graph.enabled"
         },
         {
+          "command": "lineage.showFileHistoryChart",
+          "when": "config.lineage.fileHistoryChart.enabled"
+        },
+        {
           "command": "lineage.graph.showCommit",
           "when": "false"
         },
@@ -596,9 +606,14 @@
           "group": "navigation"
         },
         {
+          "command": "lineage.showFileHistoryChart",
+          "when": "config.lineage.fileHistoryChart.enabled && view == lineage.fileHistory",
+          "group": "navigation@1"
+        },
+        {
           "command": "lineage.fileHistory.refresh",
           "when": "view == lineage.fileHistory",
-          "group": "navigation"
+          "group": "navigation@2"
         },
         {
           "command": "lineage.openRepositoryOnRemote",
@@ -814,6 +829,21 @@
           "command": "lineage.graph.deleteRef",
           "when": "config.lineage.graph.enabled && webviewId == 'lineage.graph' && webviewSection == 'ref' && !current && refKind != 'remote'",
           "group": "4_delete@1"
+        },
+        {
+          "command": "lineage.showCommitDetails",
+          "when": "config.lineage.fileHistoryChart.enabled && webviewId == 'lineage.fileHistoryChart' && webviewSection == 'commit'",
+          "group": "1_open@1"
+        },
+        {
+          "command": "lineage.graph.showCommit",
+          "when": "config.lineage.graph.enabled && config.lineage.fileHistoryChart.enabled && webviewId == 'lineage.fileHistoryChart' && webviewSection == 'commit'",
+          "group": "1_open@2"
+        },
+        {
+          "command": "lineage.copySha",
+          "when": "config.lineage.fileHistoryChart.enabled && webviewId == 'lineage.fileHistoryChart' && webviewSection == 'commit'",
+          "group": "9_copy@1"
         }
       ]
     },
@@ -1102,6 +1132,11 @@
           "type": "boolean",
           "default": true,
           "markdownDescription": "The Commit Graph view in the panel: every branch's commits with the lines between them, filters, and the selected commit's files."
+        },
+        "lineage.fileHistoryChart.enabled": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "The File History Chart view in the panel: the active file's commits on a time axis, one row per author, with the lines each commit added and deleted."
         }
       }
     },
@@ -1150,6 +1185,11 @@
           "id": "lineagePanel",
           "title": "Lineage",
           "icon": "media/lineage.svg"
+        },
+        {
+          "id": "lineageFileHistoryChart",
+          "title": "File History Chart",
+          "icon": "media/lineage.svg"
         }
       ]
     },
@@ -1172,6 +1212,14 @@
           "id": "lineage.graph",
           "name": "Commit Graph",
           "when": "config.lineage.graph.enabled"
+        }
+      ],
+      "lineageFileHistoryChart": [
+        {
+          "type": "webview",
+          "id": "lineage.fileHistoryChart",
+          "name": "File History Chart",
+          "when": "config.lineage.fileHistoryChart.enabled"
         }
       ]
     }

@@ -70,7 +70,7 @@ One package, with each part in its own folder and its own `tsconfig.json`. The e
 │   │   ├── git/              runs git, parses its output, repo state, file watchers, cache
 │   │   ├── blame/            line blame, hover, status bar, file blame, author CodeLens
 │   │   ├── revisions/        previous/next revision, compare with..., comparisons of branches
-│   │   ├── views/            sidebar views: commits, file history
+│   │   ├── views/            sidebar views (commits, file history) and the File History Chart
 │   │   ├── staging/          stage, unstage, and discard blocks and lines
 │   │   ├── graph/            commit graph view and its right-click commands
 │   │   ├── merge/            conflicts page, three-way merge, merge tool
@@ -87,6 +87,7 @@ One package, with each part in its own folder and its own `tsconfig.json`. The e
 │   │   ├── diff/             diff viewer: CodeMirror panes, move links, toolbar, settings menu
 │   │   ├── changes/          commit page and comparison page: every changed file on one page
 │   │   ├── graph/            commit graph: lanes, rows, branches panel, details
+│   │   ├── history-chart/    File History Chart: rows by author, time axis, zoom
 │   │   ├── merge/            conflicts page and three-pane merge tool
 │   │   └── shared/           theme colors, message client, popup menu
 │   └── protocol/             message types shared by the extension host and the webview

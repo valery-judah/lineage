@@ -18,6 +18,7 @@ The [user guide](docs/user-guide.md) describes each feature in full.
 
 - **Commits view** (in the Lineage sidebar): the current branch with its upstream status (`↑2 ↓1 · origin/main`), incoming commits, and the branch's commits, 50 at a time, with unpushed ones marked. Expand a commit to list its changed files; click a file to open its change.
 - **File History view**: the commits that changed the active file, following renames. Click a commit to open its change, or use the inline button to open the file at that commit.
+- **File History Chart** (in the bottom panel): the active file's commits on a time axis, one row per author, with dots sized by the lines each commit changed and bars for the lines added and deleted. Scroll to zoom, drag to move along the time axis, and click a commit to open its change.
 - **Commit page**: the message, author and committer, SHA, parents, and the diff of every changed file on one scrolling page, with the file list on the side. For a merge commit, **Compare with** switches between the first parent, the second parent, and **Conflict resolutions**: only the files where the merge differs from every parent.
 - **Stepping through revisions**: the ← button in the editor title opens the file as it was at the last commit that changed it, keeping the cursor line. On a file at a commit, ← and → step through its history. **Lineage: Open Changes of the Line's Commit** opens the commit that last changed the cursor line.
 

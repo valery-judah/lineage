@@ -24,13 +24,14 @@ Priorities:
 
 ## 2. Navigating file revisions
 
-| Feature                  | What it does                                                                                      | P   |
-| ------------------------ | ------------------------------------------------------------------------------------------------- | --- |
-| Previous / next revision | Step back and forward through the file's history, keeping the cursor on the same line.            | P0  |
-| Compare with...          | Diff the current file against: previous revision, working tree, HEAD, any branch, tag, or commit. | P0  |
-| Open line's commit       | Open the diff of the commit that last changed the current line.                                   | P0  |
-| Open file at revision    | Open a read-only copy of the file as it was at a given commit.                                    | P0  |
-| Restore file             | Replace the working copy with the file from a chosen revision.                                    | P1  |
+| Feature                  | What it does                                                                                          | P   |
+| ------------------------ | ----------------------------------------------------------------------------------------------------- | --- |
+| Previous / next revision | Step back and forward through the file's history, keeping the cursor on the same line.                | P0  |
+| Compare with...          | Diff the current file against: previous revision, working tree, HEAD, any branch, tag, or commit.     | P0  |
+| Open line's commit       | Open the diff of the commit that last changed the current line.                                       | P0  |
+| Open file at revision    | Open a read-only copy of the file as it was at a given commit.                                        | P0  |
+| File history chart       | The file's commits on a time axis by author, with lines added and deleted. Done (work queue item 13). | P2  |
+| Restore file             | Replace the working copy with the file from a chosen revision.                                        | P1  |
 
 ## 3. Sidebar views
 
@@ -191,7 +192,7 @@ VS Code has a built-in 3-way merge editor. We replace it only if our diff viewer
 
 ## Work queue from the PyCharm review
 
-Items found while comparing with PyCharm (see [pycharm-review.md](pycharm-review.md)), in the order we build them. Each one is done when everything under "Done when" works and is tested.
+Items found while comparing with PyCharm (see [pycharm-review.md](pycharm-review.md)), and later additions, in the order we build them. Each one is done when everything under "Done when" works and is tested.
 
 ### 1. Whitespace choices and blank lines in the diff (P1) — done
 
@@ -282,6 +283,12 @@ Items found while comparing with PyCharm (see [pycharm-review.md](pycharm-review
 - **Done when:** the `graph` test repo shows every branch with its merges, the same order and labels as PyCharm's log; filtering by a branch shows only its commits; clicking a file in the details opens its change.
 - **Notes:** the graph is a webview view (the Lineage tab in the panel), so it sits below the editor as PyCharm's Git tool window does. Commits come from `git log --date-order` over all branches, remote branches, tags, and HEAD (stashes are left out), 500 at a time. A commit's first parent continues its line; a line moves left when the branch next to it ends. Text, user, and path filters hide the lines, because commits between the shown ones are missing; branch and date filters keep them. Text that looks like the start of a SHA also finds that commit. View options are kept per webview (in its state), not in settings. Not built yet: PyCharm's "Long Edges" (hiding long lines), scroll markers, and dragging branches.
 
+### 13. File History Chart (P2, section 2) — done
+
+- **What:** GitLens's Visual File History in the panel: the active file's commits on a time axis, one row per author, with dots sized by the lines changed and bars for the lines added and deleted.
+- **Done when:** `src/ledger/report.py` in the `file-chart` test repo shows its 49 commits by four authors across the rename; zooming in on August 2024 separates the busy week's commits; clicking a commit opens its change with Older / Newer.
+- **Notes:** a webview view in its own panel tab, following the active editor like the File History view, and listing the same commits (merges that didn't change the file are left out). Line counts come from a second `git log --follow --numstat`, since Git can't print them with the file's status in one log. Zoom and the selection reset when the file changes, and stay when its history is read again after a commit.
+
 ## Out of scope
 
 These GitLens features depend on GitKraken's cloud account and servers, so they are not planned:
@@ -289,7 +296,6 @@ These GitLens features depend on GitKraken's cloud account and servers, so they 
 - Cloud Patches and Code Suggest (sharing changes without pushing)
 - Workspaces (groups of repos synced to an account)
 - Launchpad's cross-repo dashboard and Jira / Trello sync
-- Visual File History chart (could move to P2 later)
 
 ## Git commands behind the P0 features
 

@@ -7,16 +7,9 @@ import type { Repository } from '../git/vscode-git';
 import { autolinksFor } from '../remotes/issue-links';
 import { showRevisionChanges } from '../revisions/commit-changes';
 import type { RevisionDeps } from '../revisions/context';
-import { parseRevisionUri, revisionUri } from '../revisions/revision-documents';
+import { revisionUri } from '../revisions/revision-documents';
 import { commitItem } from './items';
-
-interface TrackedFile {
-  root: string;
-  workingPath: string;
-  languageId: string;
-  /** The commit shown, when the editor shows the file at a commit. */
-  shownSha?: string;
-}
+import { sameTrackedFile, type TrackedFile, trackedFileOf } from './tracked-file';
 
 export interface FileHistoryNode {
   file: TrackedFile;
@@ -132,38 +125,15 @@ export class FileHistoryView
   private follow(): void {
     const document = vscode.window.activeTextEditor?.document;
     if (!document) return;
-    let next: TrackedFile | undefined;
-    const revision = parseRevisionUri(document.uri);
-    if (revision) {
-      next = {
-        root: revision.root,
-        workingPath: revision.workingPath,
-        languageId: document.languageId,
-        shownSha: revision.sha,
-      };
-    } else if (document.uri.scheme === 'file') {
-      const repository = this.deps.gitApi.getRepository(document.uri);
-      if (repository) {
-        const root = repository.rootUri.fsPath;
-        next = {
-          root,
-          workingPath: path.relative(root, document.uri.fsPath).split(path.sep).join('/'),
-          languageId: document.languageId,
-        };
-      } else {
-        this.file = undefined;
-        this.view.description = undefined;
-        this.view.message = 'This file is not in a Git repository.';
-        this.refresh();
-        return;
-      }
+    const next = trackedFileOf(document, this.deps.gitApi);
+    if (next === 'outside') {
+      this.file = undefined;
+      this.view.description = undefined;
+      this.view.message = 'This file is not in a Git repository.';
+      this.refresh();
+      return;
     }
-    if (!next) return;
-    const same =
-      this.file?.root === next.root &&
-      this.file.workingPath === next.workingPath &&
-      this.file.shownSha === next.shownSha;
-    if (same) return;
+    if (!next || sameTrackedFile(this.file, next)) return;
     this.file = next;
     this.view.description = path.posix.basename(next.workingPath);
     this.refresh();

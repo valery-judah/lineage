@@ -42,14 +42,14 @@ Commands that change a test repo (merges, rebases, staging) leave it changed. Ru
 
 ## Webview preview
 
-`pnpm run preview` serves the webviews outside VS Code, for working on them in a browser. Run `pnpm run build` first, and restart the preview after changing the engine, the theme loader, the merge or graph helpers, or the preview script.
+`pnpm run preview` serves the webviews outside VS Code, for working on them in a browser. Run `pnpm run build` first, and restart the preview after changing the engine, the theme loader, the merge or graph helpers, the File History Chart's data, or the preview script.
 
 - The start page lists every diff fixture case (and the large file from the `structure-diff` test repo, if built); each opens the real viewer with the engine's output.
 - If VS Code is installed in `/Applications`, the start page lets you pick one of its built-in themes, read with the extension's own theme loader. Elsewhere, set `VSCODE_THEMES` to VS Code's `extensions/theme-defaults` folder.
 - **Changes page** shows all uncommitted changes of the `structure-diff` test repo the way a commit page shows a commit. **Changes page with staged counts** adds made-up staged counts to the first files.
 - **Merge commit page** shows the changes under a made-up merge, with the parent buttons and the "resolved" and "vs" marks.
 - **Comparison page** adds the commit lists of `old/experiment` and `main` from the `history` test repo. **Commit page** shows the changes under a made-up commit whose message has issue links.
-- The conflicts page and the merge tool show the conflicts of the `merge-conflict` and `rebase-conflict` test repos; they don't change the repos. Add `&apply=false` to a merge tool address to open it without applying the non-conflicting changes. The commit graph shows the `graph` and `history` test repos.
+- The conflicts page and the merge tool show the conflicts of the `merge-conflict` and `rebase-conflict` test repos; they don't change the repos. Add `&apply=false` to a merge tool address to open it without applying the non-conflicting changes. The commit graph shows the `graph` and `history` test repos, and the File History Chart a file of the `file-chart` and `history` test repos.
 - Add `&staging=unstaged` or `&staging=staged` to a viewer address to show the staging buttons; the messages they send appear in the browser console. Add `&list` to show the case as one file of a list of all cases, to try ↑ File, ↓ File, and F7 past the last change.
 - Toolbar settings are kept in the browser's local storage.
 

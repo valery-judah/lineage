@@ -6,8 +6,10 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   fileAtRevision,
   fileHistory,
+  fileLineCounts,
   listRefs,
   parseFileLog,
+  parseLineCounts,
   parseRefs,
   parseTags,
   tagsByCommit,
@@ -80,6 +82,16 @@ describe('fileHistory', () => {
   });
 });
 
+describe('fileLineCounts', () => {
+  it('counts the lines each commit added and deleted, across the rename', async () => {
+    const counts = await fileLineCounts(git, root, 'b.py');
+    expect(counts.get(shas.add as string)).toEqual({ added: 1, deleted: 0 });
+    expect(counts.get(shas.change as string)).toEqual({ added: 1, deleted: 1 });
+    expect(counts.get(shas.rename as string)).toEqual({ added: 0, deleted: 0 });
+    expect(counts.size).toBe(3);
+  });
+});
+
 describe('fileAtRevision', () => {
   it('reads the file at a commit or ref, and is undefined where it does not exist', async () => {
     expect(await fileAtRevision(git, root, shas.add as string, 'a.py')).toBe('x = 1\n');
@@ -112,6 +124,17 @@ describe('parsers', () => {
         committer: 'Carol',
         committerTime: 1700000100000,
       }),
+    ]);
+  });
+
+  it('parseLineCounts reads renames and marks binary files', () => {
+    const a = 'a'.repeat(40);
+    const b = 'b'.repeat(40);
+    const c = 'c'.repeat(40);
+    const output = `\x1e${a}\n\n3\t1\tsrc/{old.py => new.py}\n\x1e${b}\n\n-\t-\tlogo.png\n\x1e${c}\n`;
+    expect([...parseLineCounts(output)]).toEqual([
+      [a, { added: 3, deleted: 1 }],
+      [b, { added: 0, deleted: 0, binary: true }],
     ]);
   });
 

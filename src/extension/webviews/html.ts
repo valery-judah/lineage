@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import * as vscode from 'vscode';
 
-export type WebviewKind = 'diff' | 'changes' | 'conflicts' | 'merge' | 'graph';
+export type WebviewKind = 'diff' | 'changes' | 'conflicts' | 'merge' | 'graph' | 'historyChart';
 
 /** HTML page that loads the webview bundle (dist/webview) and tells it which view to show. */
 export function getWebviewHtml(
