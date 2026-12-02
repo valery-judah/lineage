@@ -10,6 +10,7 @@ All notable changes to Lineage are listed here.
 - Scala 2 and Scala 3 in the structure diff, the authors above functions and classes, and the merge tool's syntax check, and Scala colors in the diff and merge views. Optional semicolons, trailing commas, and Scala 3 `end` markers count as formatting.
 - Marks on the diff viewer's scrollbars show where the changes are; clicking one goes there.
 - The side by side diff of one file isn't padded with blank lines any more, as in PyCharm: the two sides scroll together and keep matching code level, shapes between them join each block's two sides, and a thin line shows where a block has no lines. **Align changes** in the gear menu (`lineage.diff.alignChanges`) brings back the padding. Commit and comparison pages always pad.
+- The two sides of a side by side diff, and the three panes of the merge tool, scroll sideways together, as in PyCharm.
 - Dragging the line next to the commit page's file list, or between the two sides of a side by side diff, changes their widths. A double-click on the line puts back the default width. Lineage remembers the widths between sessions.
 - A Changes view in the Lineage sidebar, as PyCharm's Commit window shows it with its staging area on: the staged files and the unstaged ones in two groups, with a partly staged file in both. Clicking a file opens its staged or unstaged diff; + and − stage or unstage a file or a whole group. `lineage.views.changes.enabled` turns it off.
 
