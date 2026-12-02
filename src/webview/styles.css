@@ -169,7 +169,7 @@ body {
 
 .side-headers {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: minmax(0, var(--diff-split, 50%)) minmax(0, 1fr);
   font-size: 0.9em;
   color: var(--vscode-descriptionForeground);
   border-bottom: 1px solid var(--diff-border);
@@ -188,10 +188,48 @@ body {
 }
 
 .panes {
+  position: relative;
   flex: 1;
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  /* --diff-split: set by dragging the line between the sides (see Sash.tsx). */
+  grid-template-columns: minmax(0, var(--diff-split, 50%)) minmax(0, 1fr);
   min-height: 0;
+}
+
+/* Lines between columns that can be dragged, as VS Code's: they show when pointed at for a
+   moment, and while dragged. */
+.sash {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 5;
+  width: 4px;
+  height: auto;
+  margin: 0 0 0 -2px;
+  border: none;
+  cursor: col-resize;
+  touch-action: none;
+}
+
+.sash:hover,
+.sash.dragging {
+  background: var(--vscode-sash-hoverBorder, var(--vscode-focusBorder));
+  transition: background-color 0.1s ease-out 0.3s;
+}
+
+.sash.dragging {
+  transition: none;
+}
+
+/* While dragging, the pointer keeps its shape and text isn't selected. */
+:root:has(.sash.dragging),
+:root:has(.sash.dragging) * {
+  cursor: col-resize;
+  user-select: none;
+}
+
+.diff-sash {
+  left: var(--diff-split, 50%);
 }
 
 .code-pane {
@@ -503,9 +541,16 @@ body {
 /* Changes page: a commit's or comparison's files */
 
 .changes-app {
+  --file-list-column: min(var(--file-list-width, 260px), calc(100% - 240px));
+  position: relative;
   display: grid;
-  grid-template-columns: minmax(180px, 260px) minmax(0, 1fr);
+  /* --file-list-width: set by dragging the line after the file list (see Sash.tsx). */
+  grid-template-columns: var(--file-list-column) minmax(0, 1fr);
   height: 100%;
+}
+
+.file-list-sash {
+  left: var(--file-list-column);
 }
 
 .file-list {
@@ -684,7 +729,8 @@ body {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .file-list {
+  .file-list,
+  .file-list-sash {
     display: none;
   }
 }

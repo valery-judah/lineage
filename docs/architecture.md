@@ -90,8 +90,8 @@ One package, with each part in its own folder and its own `tsconfig.json`. The e
 │   │   ├── graph/            commit graph: lanes, rows, branches panel, details
 │   │   ├── history-chart/    File History Chart: rows by author, time axis, zoom
 │   │   ├── merge/            conflicts page and three-pane merge tool
-│   │   └── shared/           theme colors, message client, popup menu, toolbar buttons
-│   └── protocol/             message types shared by the extension host and the webview
+│   │   └── shared/           theme colors, message client, popup menu, toolbar buttons, lines to drag between columns
+│   └── protocol/             message types, and the limits of the sizes set by dragging, shared by the extension host and the webview
 ├── grammars/                 tree-sitter .wasm files, copied from npm packages or GitHub releases by scripts/build-grammars.mjs and committed
 ├── test/
 │   ├── unit/                 Vitest: engine, git output parsers, templates, remote links, merge, graph

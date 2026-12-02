@@ -6,6 +6,7 @@ import type {
   DiffViewSettings,
   ExtensionToWebview,
   LineSelection,
+  PaneSizes,
   StagingAction,
   StagingKind,
   SyntaxTheme,
@@ -23,6 +24,7 @@ import {
 } from './diff-settings';
 import { type DiffStart, type FileList, fileListPosition } from './file-list';
 import { getWebviewHtml, webviewResourceRoots } from './html';
+import { onPaneSizesChange, readPaneSizes, savePaneSizes } from './pane-sizes';
 
 export type { DiffStart, FileList, ListPlacement } from './file-list';
 export { openFromList } from './file-list';
@@ -151,6 +153,7 @@ export class DiffPanel {
         this.postSettings();
         if (!sameEngineOptions(previous, this.settings)) this.recompute(true);
       }),
+      onPaneSizesChange((sizes) => this.postPaneSizes(sizes)),
       vscode.workspace.onDidChangeTextDocument((event) => {
         const uri = this.options.source?.uri;
         if (uri && event.document.uri.toString() === uri.toString()) this.scheduleRecompute();
@@ -168,9 +171,12 @@ export class DiffPanel {
     if (message.type === 'ready') {
       await this.postTheme();
       this.postSettings();
+      this.postPaneSizes(readPaneSizes());
       this.post();
     } else if (message.type === 'changeSettings') {
       await updateDiffSettings(message.settings);
+    } else if (message.type === 'savePaneSizes') {
+      await savePaneSizes(message.sizes);
     } else if (message.type === 'navigate') {
       await this.options.navigate?.(message.direction).catch((error: unknown) => {
         void vscode.window.showErrorMessage(`Couldn't open that change: ${errorText(error)}`);
@@ -267,6 +273,11 @@ export class DiffPanel {
 
   private postSettings(): void {
     const message: ExtensionToWebview = { type: 'settings', settings: this.settings };
+    void this.panel.webview.postMessage(message);
+  }
+
+  private postPaneSizes(sizes: PaneSizes): void {
+    const message: ExtensionToWebview = { type: 'paneSizes', sizes };
     void this.panel.webview.postMessage(message);
   }
 

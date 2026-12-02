@@ -8,6 +8,7 @@ import type {
   StagedCount,
   SyntaxTheme,
 } from '../../protocol/messages';
+import { fileListWidth } from '../../protocol/pane-sizes';
 import {
   CollapseToggle,
   DiffSettingsMenu,
@@ -17,6 +18,7 @@ import {
   useDiffSettings,
 } from '../diff/settings';
 import { ChangeSteps, FileSteps } from '../diff/step-buttons';
+import { Sash, usePaneSizes } from '../shared/Sash';
 import { ToolGroup, ToolSeparator } from '../shared/toolbar';
 import { onMessage, postMessage } from '../shared/vscode-api';
 import { CommitLists } from './CommitLists';
@@ -33,6 +35,7 @@ export function ChangesApp() {
   const [staged, setStaged] = useState<(StagedCount | null)[]>();
   const [theme, setTheme] = useState<SyntaxTheme | null>();
   const [settings, changeSettings] = useDiffSettings();
+  usePaneSizes();
   /** The file marked in the file list: the one at the top of the page. */
   const [activeFile, setActiveFile] = useState(0);
   /**
@@ -201,6 +204,15 @@ export function ChangesApp() {
           ))}
         </ul>
       </aside>
+      <Sash
+        className="file-list-sash"
+        size="fileListWidth"
+        label="File list width"
+        measure={(x, sash) => {
+          const page = sash.parentElement?.getBoundingClientRect();
+          return page ? fileListWidth(x - page.left, page.width) : x;
+        }}
+      />
       <div className="changes-main">
         <header className="toolbar">
           <ToolGroup>

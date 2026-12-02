@@ -8,6 +8,7 @@ All notable changes to Lineage are listed here.
 
 - A File History Chart in the panel: the active file's commits on a time axis, one row per author, with dots sized by the lines each commit changed and bars for the lines added and deleted. It zooms, pans, and opens a commit's change on click.
 - Scala 2 and Scala 3 in the structure diff, the authors above functions and classes, and the merge tool's syntax check, and Scala colors in the diff and merge views. Optional semicolons, trailing commas, and Scala 3 `end` markers count as formatting.
+- Dragging the line next to the commit page's file list, or between the two sides of a side by side diff, changes their widths. A double-click on the line puts back the default width. Lineage remembers the widths between sessions.
 
 ### Changed
 
