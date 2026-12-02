@@ -5,7 +5,9 @@ import type { LanguageConfig } from './languages/config';
 import { lineModeChanges } from './line/line-mode';
 import { extractChanges } from './match/changes';
 import { matchTrees } from './match/gumtree';
+import { outlineChanges } from './match/outline-changes';
 import { compareKey } from './options';
+import { definitionsOf } from './parse/outline';
 import { buildSyntaxTree, SubtreeHasher } from './parse/syntax-tree';
 import { detectLineEnding, lineIndexer, splitLines } from './text';
 
@@ -45,12 +47,13 @@ export function diffTexts(
   if (before.length + after.length > MAX_STRUCTURE_CHARS) return lineMode('too-large');
   if (before === after) {
     const alignment = splitLines(before).lines.map((_, line): [number, number] => [line, line]);
-    return { mode: 'structure', changes: [], alignment, ...extra };
+    return { mode: 'structure', changes: [], alignment, outline: [], ...extra };
   }
 
   const tree1 = syntax.parser.parse(before);
   const tree2 = syntax.parser.parse(after);
   try {
+    // No outline either: with syntax errors, definitions can be missing or cut short.
     if (!tree1 || !tree2 || tree1.rootNode.hasError || tree2.rootNode.hasError) {
       return lineMode('syntax-errors');
     }
@@ -63,13 +66,21 @@ export function diffTexts(
     const mapping = matchTrees(beforeTree, afterTree, kindsOf(syntax.language));
     const { changes, alignment } = extractChanges(mapping, syntax.language, key);
     const lines = { before: splitLines(before).lines, after: splitLines(after).lines };
+    const filled = fillAlignmentGaps(alignment, lines.before, lines.after, {
+      before: changedLines(changes, 'before', before),
+      after: changedLines(changes, 'after', after),
+    });
     return {
       mode: 'structure',
       changes,
-      alignment: fillAlignmentGaps(alignment, lines.before, lines.after, {
-        before: changedLines(changes, 'before', before),
-        after: changedLines(changes, 'after', after),
-      }),
+      alignment: filled,
+      outline: outlineChanges(
+        { text: before, definitions: definitionsOf(tree1.rootNode, syntax.language.outline) },
+        { text: after, definitions: definitionsOf(tree2.rootNode, syntax.language.outline) },
+        changes,
+        filled,
+        mapping,
+      ),
       ...extra,
     };
   } finally {

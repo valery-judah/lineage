@@ -272,6 +272,7 @@ const defaults = {
   ignoreLineEndings: true,
   continueToNextFile: true,
   alignChanges: false,
+  showOutline: true,
 };
 let settings = { ...defaults, ...JSON.parse(localStorage.getItem('lineage.diff') ?? '{}') };
 // Before it was a choice, ignoreWhitespace was true or false.

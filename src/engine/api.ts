@@ -66,7 +66,46 @@ export interface DiffResult {
   alignment: [number, number][];
   /** Set when the two texts use different line endings. Line endings never count as changes. */
   lineEndings?: { before: LineEnding; after: LineEnding };
+  /**
+   * The functions, classes, and methods with changes, in the order of the new version (see
+   * `OutlineChange`). Only the structure diff sets it: undefined for the line diff.
+   */
+  outline?: OutlineChange[];
   durationMs: number;
+}
+
+/** 0-based lines, inclusive. */
+export interface LineSpan {
+  startLine: number;
+  endLine: number;
+}
+
+/**
+ * A function, class, or method that a diff added, removed, changed, or moved. A class with
+ * changes in its methods counts as changed, and its methods are listed after it.
+ */
+export interface OutlineChange {
+  kind: 'function' | 'method' | 'class';
+  /** Its name in the new version; in the old one for removed definitions. */
+  name: string;
+  /** Set when the name changed: the old name. */
+  previousName?: string;
+  /**
+   * moved: it moved, with or without edits inside. changed: edits inside it, which may all be
+   * formatting (see `changes`).
+   */
+  status: 'added' | 'removed' | 'changed' | 'moved';
+  /** How many changes are inside it, formatting left out. Counts the changes in its methods too. */
+  changes: number;
+  /** How many formatting changes are inside it. */
+  formatting: number;
+  /** Where it is in each version; one side for added and removed definitions. */
+  before?: LineSpan;
+  after?: LineSpan;
+  /** The line to show for it: the first change inside it, or its first line. */
+  target: { side: 'before' | 'after'; line: number };
+  /** How many listed definitions it's inside: 1 for a method listed under its class. */
+  depth: number;
 }
 
 /** Differences to leave out of the comparison. */

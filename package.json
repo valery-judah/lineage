@@ -1208,6 +1208,11 @@
           "default": false,
           "markdownDescription": "In the side by side diff of one file and in the merge tool, pad the panes with blank lines so changed blocks sit side by side. When off, as in PyCharm, the panes aren't padded: they scroll together, and shapes between them join each block's lines. Commit and comparison pages always pad."
         },
+        "lineage.diff.showOutline": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "On commit and comparison pages, list the functions, classes, and methods with changes under each file in the file list. Works for the languages the structure diff supports."
+        },
         "lineage.merge.enabled": {
           "type": "boolean",
           "default": true,

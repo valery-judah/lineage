@@ -4,6 +4,10 @@ All notable changes to Lineage are listed here.
 
 ## Unreleased
 
+### Added
+
+- Commit and comparison pages name the functions, classes, and methods each file's change added, removed, changed, or moved, under the file in the file list. Click one to go to its first change. In the diff viewer, a toolbar button lists them for the file. This works for TypeScript, JavaScript, Python, and Scala. `lineage.diff.showOutline`, or the button at the top of the file list, turns the rows off.
+
 ### Fixed
 
 - In the structure diff, adding an argument to a call and renaming another one could pair the renamed argument with the added one. Every comma after the added argument then showed as changed, the renamed argument showed as added, and its lines joined into one changed block. Now the added argument shows as added and the renamed one as changed.

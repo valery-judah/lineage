@@ -13,6 +13,7 @@ import { TextButton, ToolGroup, ToolSeparator } from '../shared/toolbar';
 import { onMessage, postMessage } from '../shared/vscode-api';
 import { FileDiff, type FileDiffHandle } from './FileDiff';
 import { type Direction, stepPastEnd } from './file-steps';
+import { OutlineMenu } from './OutlineList';
 import {
   CollapseToggle,
   DiffSettingsMenu,
@@ -123,6 +124,19 @@ export function DiffApp() {
           )}
           <ToolSeparator />
           <CollapseToggle settings={settings} onChange={changeSettings} />
+          {result.outline && (
+            <>
+              <ToolSeparator />
+              <OutlineMenu
+                outline={result.outline}
+                showFormatting={settings.showFormatting}
+                onPick={({ target }) => {
+                  setNote(undefined);
+                  fileDiff.current?.showLine(target.side, target.line);
+                }}
+              />
+            </>
+          )}
         </ToolGroup>
         <span className="path">{data.path}</span>
         <span className="badge" title={modeTooltip(result)}>
