@@ -1247,6 +1247,7 @@
     "@codemirror/commands": "^6.11.2",
     "@codemirror/state": "^6.7.6",
     "@codemirror/view": "^6.44.2",
+    "@vscode/codicons": "0.0.46-24",
     "jsonc-parser": "^3.3.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",

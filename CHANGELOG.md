@@ -9,6 +9,10 @@ All notable changes to Lineage are listed here.
 - A File History Chart in the panel: the active file's commits on a time axis, one row per author, with dots sized by the lines each commit changed and bars for the lines added and deleted. It zooms, pans, and opens a commit's change on click.
 - Scala 2 and Scala 3 in the structure diff, the authors above functions and classes, and the merge tool's syntax check, and Scala colors in the diff and merge views. Optional semicolons, trailing commas, and Scala 3 `end` markers count as formatting.
 
+### Changed
+
+- The diff viewer, commit page, and merge tool toolbars use VS Code's icons, laid out as in PyCharm: ↑ ↓ for changes, ← 2/5 files → for files, and icon buttons for collapsing unchanged code, side by side or inline, and the settings menu. The collapse switch is no longer repeated in the settings menu.
+
 ## 0.1.0 (unreleased)
 
 The first release.

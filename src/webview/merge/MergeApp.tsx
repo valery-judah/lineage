@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { MergeViewData, SyntaxTheme } from '../../protocol/messages';
+import { IconButton, ToolGroup, ToolSeparator } from '../shared/toolbar';
 import { onMessage, postMessage } from '../shared/vscode-api';
 import { MergeEditor } from './merge-editor';
 import { type MergeProgress, progressText } from './merge-model';
@@ -82,22 +83,19 @@ export function MergeApp() {
     <div className="merge-app">
       {data ? (
         <header className="toolbar">
-          <span className="change-steps">
-            <button
-              type="button"
+          <ToolGroup>
+            <IconButton
+              icon="arrow-up"
               title="Previous open change (Shift+F7)"
               onClick={() => editor.current?.goTo(-1)}
-            >
-              ↑
-            </button>
-            <button
-              type="button"
+            />
+            <IconButton
+              icon="arrow-down"
               title="Next open change (F7)"
               onClick={() => editor.current?.goTo(1)}
-            >
-              ↓
-            </button>
-          </span>
+            />
+          </ToolGroup>
+          <ToolSeparator />
           <span className="merge-apply-group">
             <span className="muted">Apply non-conflicting changes:</span>
             <button

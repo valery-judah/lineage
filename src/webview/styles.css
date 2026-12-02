@@ -85,43 +85,72 @@ body {
   background: var(--vscode-button-secondaryHoverBackground);
 }
 
-.segmented {
-  display: flex;
-}
-
-.segment {
-  padding: 2px 8px;
-  border: 1px solid var(--vscode-button-border, transparent);
-  border-radius: 0;
-  background: var(--vscode-button-secondaryBackground);
-  color: var(--vscode-button-secondaryForeground);
-  cursor: pointer;
-}
-
-.segment:first-child {
-  border-radius: 2px 0 0 2px;
-}
-
-.segment:last-child {
-  border-radius: 0 2px 2px 0;
-}
-
-.segment:hover {
-  background: var(--vscode-button-secondaryHoverBackground);
-}
-
-.segment[aria-pressed="true"] {
-  background: var(--vscode-button-background);
-  color: var(--vscode-button-foreground);
-}
-
-.toolbar .history,
-.toolbar .staging,
-.toolbar .file-steps,
-.toolbar .change-steps {
+.toolbar .staging {
   display: flex;
   gap: 6px;
   align-items: center;
+}
+
+/* Buttons that belong together, such as ↑ and ↓, and the line between groups. */
+.tool-group {
+  display: flex;
+  gap: 2px;
+  align-items: center;
+}
+
+.tool-separator {
+  flex: none;
+  width: 1px;
+  height: 16px;
+  background: var(--vscode-menu-separatorBackground, var(--diff-border));
+}
+
+.tool-group > .tool-separator {
+  margin: 0 4px;
+}
+
+/* Buttons with an icon, as in VS Code's own toolbars: no border or background until pointed at. */
+.toolbar .tool-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 3px;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  background: none;
+  color: var(--vscode-icon-foreground, var(--vscode-foreground));
+}
+
+.toolbar .tool-button.text {
+  padding: 0 6px;
+  color: var(--vscode-foreground);
+}
+
+.toolbar .tool-button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.toolbar .tool-button:hover:not(:disabled),
+.toolbar .tool-button[aria-expanded="true"] {
+  background: var(--vscode-toolbar-hoverBackground, rgba(90, 93, 94, 0.31));
+}
+
+/* A toggle that's on, as the Match Case button in VS Code's find box. */
+.toolbar .tool-button[aria-pressed="true"],
+.toolbar .tool-button[aria-pressed="true"]:hover:not(:disabled) {
+  border-color: var(--vscode-inputOption-activeBorder, var(--vscode-focusBorder));
+  background: var(--vscode-inputOption-activeBackground, rgba(0, 120, 212, 0.3));
+  color: var(--vscode-inputOption-activeForeground, var(--vscode-foreground));
+}
+
+/* "2/5 files" between the ← and → buttons. */
+.tool-count {
+  padding: 0 4px;
+  color: var(--vscode-descriptionForeground);
+  font-variant-numeric: tabular-nums;
 }
 
 /* What a second F7 does, under the change buttons. Floats, so the toolbar doesn't move. */
@@ -1304,13 +1333,6 @@ body {
   text-decoration: underline;
 }
 
-/* A toolbar button that stays pressed while its option is on. */
-.toggle-button[aria-pressed="true"] {
-  border-color: var(--vscode-inputOption-activeBorder, var(--vscode-focusBorder));
-  background: var(--vscode-inputOption-activeBackground, rgba(0, 120, 212, 0.3));
-  color: var(--vscode-inputOption-activeForeground, var(--vscode-foreground));
-}
-
 .icon-button {
   min-width: 24px;
   padding: 1px 5px;
@@ -1332,10 +1354,10 @@ body {
   left: 0;
 }
 
-/* The viewer toggle and the ⚙ menu stay at the right, also when the toolbar wraps. */
+/* The layout toggle and the gear menu stay at the right, also when the toolbar wraps. */
 .toolbar .view-controls {
   display: flex;
-  gap: 6px;
+  gap: 2px;
   align-items: center;
   margin-left: auto;
 }

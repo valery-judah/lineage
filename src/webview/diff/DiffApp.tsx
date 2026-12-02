@@ -8,6 +8,7 @@ import type {
   StagingInfo,
   SyntaxTheme,
 } from '../../protocol/messages';
+import { TextButton, ToolGroup, ToolSeparator } from '../shared/toolbar';
 import { onMessage, postMessage } from '../shared/vscode-api';
 import { FileDiff, type FileDiffHandle } from './FileDiff';
 import { type Direction, stepPastEnd } from './file-steps';
@@ -20,6 +21,7 @@ import {
   useDiffSettings,
 } from './settings';
 import type { StagingControls } from './staging-ui';
+import { ChangeSteps, FileSteps } from './step-buttons';
 import { lineEndingNote, modeLabel, modeTooltip, summarize } from './summary';
 
 /** The diff viewer for one file. */
@@ -103,20 +105,23 @@ export function DiffApp() {
   return (
     <div className={`diff-app${settings.showFormatting ? '' : ' hide-formatting'}`}>
       <header className="toolbar">
-        <span className="change-steps">
-          <button
-            type="button"
-            title="Previous change (Shift+F7)"
-            onClick={() => stepRef.current(-1)}
-          >
-            ↑
-          </button>
-          <button type="button" title="Next change (F7)" onClick={() => stepRef.current(1)}>
-            ↓
-          </button>
-        </span>
-        {data.fileList && <FileListControls list={data.fileList} />}
-        <CollapseToggle settings={settings} onChange={changeSettings} />
+        <ToolGroup>
+          <ChangeSteps onStep={(direction) => stepRef.current(direction)} />
+          {data.fileList && (
+            <>
+              <ToolSeparator />
+              <FileListControls list={data.fileList} />
+            </>
+          )}
+          {data.history && (
+            <>
+              <ToolSeparator />
+              <HistoryControls history={data.history} />
+            </>
+          )}
+          <ToolSeparator />
+          <CollapseToggle settings={settings} onChange={changeSettings} />
+        </ToolGroup>
         <span className="path">{data.path}</span>
         <span className="badge" title={modeTooltip(result)}>
           {modeLabel(result)}
@@ -124,7 +129,6 @@ export function DiffApp() {
         <span className="grow" />
         <span className="muted">{summarize(data, settings)}</span>
         {endingNote && <span className="muted">{endingNote}</span>}
-        {data.history && <HistoryControls history={data.history} />}
         {data.staging && <StagingButtons staging={data.staging} picked={picked} />}
         <span className="view-controls">
           <LayoutToggle settings={settings} onChange={changeSettings} />
@@ -222,62 +226,56 @@ function countRows(picked: LineSelection): number {
   return Math.max(picked.before.length, picked.after.length);
 }
 
-/** ↑ File / ↓ File for the files before and after this one in the list it was opened from. */
+/** ← 2/5 files → for the files before and after this one in the list it was opened from. */
 function FileListControls({ list }: { list: FileListPosition }) {
-  const open = (direction: Direction) =>
-    postMessage({ type: 'openListFile', direction, start: 'first' });
   return (
-    <span className="file-steps">
-      <button
-        type="button"
-        disabled={list.previousPath === undefined}
-        title={list.previousPath ? `Previous file: ${list.previousPath}` : 'This is the first file'}
-        onClick={() => open(-1)}
-      >
-        ↑ File
-      </button>
-      <span className="muted" title={list.title}>
-        File {list.index} of {list.count}
-      </span>
-      <button
-        type="button"
-        disabled={list.nextPath === undefined}
-        title={list.nextPath ? `Next file: ${list.nextPath}` : 'This is the last file'}
-        onClick={() => open(1)}
-      >
-        ↓ File
-      </button>
-    </span>
+    <FileSteps
+      index={list.index}
+      count={list.count}
+      listTitle={list.title}
+      previous={{
+        title:
+          list.previousPath === undefined
+            ? 'This is the first file'
+            : `Previous file: ${list.previousPath}`,
+        enabled: list.previousPath !== undefined,
+      }}
+      next={{
+        title:
+          list.nextPath === undefined ? 'This is the last file' : `Next file: ${list.nextPath}`,
+        enabled: list.nextPath !== undefined,
+      }}
+      onStep={(direction) => postMessage({ type: 'openListFile', direction, start: 'first' })}
+    />
   );
 }
 
-/** Older / Newer buttons for stepping through the commits that changed the file. */
+/** Older / Newer for stepping through the commits that changed the file. */
 function HistoryControls({ history }: { history: HistoryPosition }) {
   const navigate = (direction: 'older' | 'newer') => postMessage({ type: 'navigate', direction });
   return (
-    <span className="history">
-      <button
-        type="button"
+    <ToolGroup>
+      <TextButton
         disabled={!history.hasOlder}
         title="The commit before this one that changed the file"
         onClick={() => navigate('older')}
       >
-        ← Older
-      </button>
+        Older
+      </TextButton>
       <span
-        className="muted"
+        className="tool-count"
         title={`${history.sha.slice(0, 7)} · ${history.author} · ${history.summary}`}
       >
-        Commit {history.count - history.index + 1} of {history.count}
+        {history.count - history.index + 1}/{history.count}{' '}
+        {history.count === 1 ? 'commit' : 'commits'}
       </span>
-      <button
-        type="button"
+      <TextButton
         disabled={!history.hasNewer}
         title="The commit after this one that changed the file"
         onClick={() => navigate('newer')}
       >
-        Newer →
-      </button>
-    </span>
+        Newer
+      </TextButton>
+    </ToolGroup>
   );
 }

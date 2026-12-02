@@ -6,6 +6,7 @@ import { GraphApp } from './graph/GraphApp';
 import { HistoryChartApp } from './history-chart/HistoryChartApp';
 import { ConflictsApp } from './merge/ConflictsApp';
 import { MergeApp } from './merge/MergeApp';
+import '@vscode/codicons/dist/codicon.css';
 import './styles.css';
 
 const root = document.getElementById('root');

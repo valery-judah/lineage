@@ -50,7 +50,7 @@ Commands that change a test repo (merges, rebases, staging) leave it changed. Ru
 - **Merge commit page** shows the changes under a made-up merge, with the parent buttons and the "resolved" and "vs" marks.
 - **Comparison page** adds the commit lists of `old/experiment` and `main` from the `history` test repo. **Commit page** shows the changes under a made-up commit whose message has issue links.
 - The conflicts page and the merge tool show the conflicts of the `merge-conflict` and `rebase-conflict` test repos; they don't change the repos. Add `&apply=false` to a merge tool address to open it without applying the non-conflicting changes. The commit graph shows the `graph` and `history` test repos, and the File History Chart a file of the `file-chart` and `history` test repos.
-- Add `&staging=unstaged` or `&staging=staged` to a viewer address to show the staging buttons; the messages they send appear in the browser console. Add `&list` to show the case as one file of a list of all cases, to try ↑ File, ↓ File, and F7 past the last change.
+- Add `&staging=unstaged` or `&staging=staged` to a viewer address to show the staging buttons; the messages they send appear in the browser console. Add `&list` to show the case as one file of a list of all cases, to try the ← and → file buttons and F7 past the last change.
 - Toolbar settings are kept in the browser's local storage.
 
 ## Continuous integration
