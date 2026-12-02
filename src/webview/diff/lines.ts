@@ -60,7 +60,7 @@ export function realLineCount(text: string, doc: Text): number {
  */
 export function changedLines(
   layouts: Record<Side, PaneLayout>,
-  endings: Record<Side, EndingChange[]>,
+  endings: Record<Side, readonly EndingChange[]>,
   settings: Pick<DiffViewSettings, 'showFormatting'>,
 ): Record<Side, Set<number>> {
   const result: Record<Side, Set<number>> = { before: new Set(), after: new Set() };
@@ -154,6 +154,49 @@ function coloredLines(
     for (const line of edited[side]) moved[side].delete(line);
   }
   return { edited, moved };
+}
+
+/** One line's share of a highlighted range (positions in the same doc). */
+export interface HighlightPiece {
+  from: number;
+  to: number;
+  /** Color the whole line, edge to edge. */
+  wholeLine: boolean;
+  /** The range goes on past the end of the line, so the color reaches the right edge. */
+  toEdge: boolean;
+}
+
+/**
+ * How a range of changed words is colored line by line, as in PyCharm: where the range goes on
+ * past the end of a line, the color reaches the right edge, and a line the range covers from
+ * start to end (such as a blank line inside it) is colored edge to edge. With `wholeLines`, a
+ * range of whole lines (indentation and trailing spaces aside), such as a line added inside a
+ * changed block, is colored edge to edge too.
+ */
+export function highlightPieces(
+  doc: Text,
+  from: number,
+  to: number,
+  wholeLines: boolean,
+): HighlightPiece[] {
+  const first = doc.lineAt(from);
+  const last = doc.lineAt(to);
+  const whole =
+    wholeLines &&
+    first.text.slice(0, from - first.from).trim() === '' &&
+    last.text.slice(to - last.from).trim() === '';
+  const pieces: HighlightPiece[] = [];
+  for (let number = first.number; number <= last.number; number++) {
+    const line = doc.line(number);
+    const pieceFrom = Math.max(from, line.from);
+    const pieceTo = Math.min(to, line.to);
+    const toEdge = to > line.to;
+    const wholeLine = whole || (pieceFrom === line.from && toEdge);
+    if (pieceTo > pieceFrom || wholeLine || toEdge) {
+      pieces.push({ from: pieceFrom, to: pieceTo, wholeLine, toEdge });
+    }
+  }
+  return pieces;
 }
 
 /**

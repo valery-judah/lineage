@@ -1,9 +1,13 @@
 # handlers.ts
 mode: structure
 updated               7:8-24        → 7:8-25         "const onDelete =" → "function onDelete"
+  updated               7:8-13        → 7:8-16         "const" → "function"
+  removed               7:22-24       → —              "="
 removed               7:53-55       → —              "=>"
 removed (formatting)  11:2-3        → —              ";"
 updated               13:8-24       → 13:8-25        "const onRename =" → "function onRename"
+  updated               13:8-13       → 13:8-16        "const" → "function"
+  removed               13:22-24      → —              "="
 updated               13:52-54      → 13:52-53       "=>" → "{"
 added (formatting)    —             → 14:42-43       ";"
 added                 —             → 15:1-2         "}"

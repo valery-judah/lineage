@@ -2,6 +2,7 @@
 import { join } from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { createEngine, type Engine } from '../../../src/engine';
+import { fillAlignmentGaps } from '../../../src/engine/align';
 import { caseNames, diffCase, projectRoot } from './fixture-cases';
 
 let engine: Engine;
@@ -11,6 +12,25 @@ beforeAll(async () => {
 
 const lineStartingWith = (text: string, prefix: string) =>
   text.split('\n').findIndex((line) => line.trimStart().startsWith(prefix));
+
+describe('fillAlignmentGaps', () => {
+  it('pairs blank lines in a gap, leaving out lines that hold a change', () => {
+    // Gap: before line 1 (blank); after lines 1 (blank, inside a changed docstring) and 2 (blank).
+    const before = ['a', '', 'b'];
+    const after = ['a', '', '', 'b'];
+    const alignment: [number, number][] = [
+      [0, 0],
+      [2, 3],
+    ];
+    expect(fillAlignmentGaps(alignment, before, after)).toContainEqual([1, 1]);
+    const changed = { before: new Set<number>(), after: new Set([1]) };
+    expect(fillAlignmentGaps(alignment, before, after, changed)).toEqual([
+      [0, 0],
+      [1, 2],
+      [2, 3],
+    ]);
+  });
+});
 
 describe('alignment', () => {
   it.each(caseNames())('%s: increasing on both sides', async (caseName) => {

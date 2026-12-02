@@ -2,9 +2,14 @@
 // changed line endings, and a short highlight ("flash") on a moved block's other end after a jump.
 import { type Extension, type Range, StateEffect, StateField, type Text } from '@codemirror/state';
 import { Decoration, type DecorationSet, EditorView, WidgetType } from '@codemirror/view';
+import type { ChangeKind } from '../../protocol/messages';
 import { otherSide, type PaneLayout, type PaneRange, type Side } from './layout';
 import {
+  changedLines,
   type EndingChange,
+  type HighlightPiece,
+  highlightPieces,
+  hunksOf,
   type InlineDoc,
   type Insertion,
   insertionMark,
@@ -84,15 +89,11 @@ function endingMark(label: string): Decoration {
   return mark;
 }
 
-/**
- * Highlight class and tooltip for a change on one side. In the side by side view, text replaced in
- * place is "changed" on both sides; in the inline view, old text is "removed" and new text "added".
- */
-function changeMark(
+/** The mark of a formatting change or of moved code; other changes are drawn by `highlights`. */
+function specialMark(
   change: PaneLayout['changes'][number]['change'],
   side: Side,
   partnerLine: number | undefined,
-  inline: boolean,
 ): Decoration {
   if (change.formatting) {
     return Decoration.mark({
@@ -100,20 +101,96 @@ function changeMark(
       attributes: { title: 'Formatting change' },
     });
   }
-  if (change.kind === 'moved') {
-    const title =
-      side === 'before'
-        ? `Moved to line ${partnerLine}. Click to go there.`
-        : `Moved from line ${partnerLine}. Click to go there.`;
-    return Decoration.mark({ class: 'cm-diff-moved', attributes: { title } });
-  }
-  if (change.kind === 'updated' && !inline) return changedMark;
-  return side === 'before' ? removedMark : addedMark;
+  const title =
+    side === 'before'
+      ? `Moved to line ${partnerLine}. Click to go there.`
+      : `Moved from line ${partnerLine}. Click to go there.`;
+  return Decoration.mark({ class: 'cm-diff-moved', attributes: { title } });
 }
 
-const changedMark = Decoration.mark({ class: 'cm-diff-changed' });
-const removedMark = Decoration.mark({ class: 'cm-diff-removed' });
-const addedMark = Decoration.mark({ class: 'cm-diff-added' });
+/** How changed words are colored: blue where replaced, green where added, gray where removed. */
+export type HighlightKind = 'changed' | 'added' | 'removed';
+
+const highlightMarks: Record<HighlightKind, Decoration> = {
+  changed: Decoration.mark({ class: 'cm-diff-changed' }),
+  added: Decoration.mark({ class: 'cm-diff-added' }),
+  removed: Decoration.mark({ class: 'cm-diff-removed' }),
+};
+
+/** Colors a line from the end of its text to the right edge of the pane. */
+class EdgeWidget extends WidgetType {
+  constructor(readonly kind: HighlightKind) {
+    super();
+  }
+
+  override eq(other: EdgeWidget): boolean {
+    return other.kind === this.kind;
+  }
+
+  override toDOM(): HTMLElement {
+    const element = document.createElement('span');
+    element.className = `cm-diff-edge cm-diff-edge-${this.kind}`;
+    element.setAttribute('aria-hidden', 'true');
+    return element;
+  }
+}
+
+/** A thin bar where code added or removed on the other side would be, as in PyCharm. */
+class BarWidget extends WidgetType {
+  constructor(readonly kind: 'added' | 'removed') {
+    super();
+  }
+
+  override eq(other: BarWidget): boolean {
+    return other.kind === this.kind;
+  }
+
+  override toDOM(): HTMLElement {
+    const element = document.createElement('span');
+    element.className = `cm-diff-bar cm-diff-bar-${this.kind}`;
+    element.setAttribute('aria-hidden', 'true');
+    element.title =
+      this.kind === 'added' ? 'Code was added here on the other side' : 'Code was removed here';
+    return element;
+  }
+}
+
+/** Lines that hold an edge fill or a bar, which are drawn positioned against the line. */
+const anchorLine = Decoration.line({ class: 'cm-diff-anchor-line' });
+
+/** Decorations that color the pieces of a range (from `highlightPieces`) in `doc`. */
+function pieceDecorations(
+  doc: Text,
+  pieces: readonly HighlightPiece[],
+  kind: HighlightKind,
+): Range<Decoration>[] {
+  const ranges: Range<Decoration>[] = [];
+  for (const piece of pieces) {
+    const line = doc.lineAt(piece.from);
+    if (piece.wholeLine) {
+      ranges.push(Decoration.line({ class: `cm-diff-whole-${kind}` }).range(line.from));
+      continue;
+    }
+    if (piece.to > piece.from) ranges.push(highlightMarks[kind].range(piece.from, piece.to));
+    if (piece.toEdge) {
+      ranges.push(anchorLine.range(line.from));
+      ranges.push(Decoration.widget({ widget: new EdgeWidget(kind), side: 1 }).range(line.to));
+    }
+  }
+  return ranges;
+}
+
+function barRanges(doc: Text, at: number, kind: 'added' | 'removed'): Range<Decoration>[] {
+  return [
+    anchorLine.range(doc.lineAt(at).from),
+    Decoration.widget({ widget: new BarWidget(kind), side: -1 }).range(at),
+  ];
+}
+
+/** The color of a change's words in the side by side view. */
+function sideBySideKind(kind: ChangeKind): HighlightKind {
+  return kind === 'updated' ? 'changed' : kind === 'added' ? 'added' : 'removed';
+}
 
 /** The line background class of each kind of line. */
 export const LINE_CLASSES: Record<LineKind, string> = {
@@ -133,11 +210,34 @@ export function changeDecorations(
 ): DecorationSet {
   const { doc } = layout;
   const ranges: Range<Decoration>[] = [];
+  /** Words are colored only in blocks with lines on both sides, as in PyCharm. */
+  const inChangedBlock = (from: number, to: number) => {
+    const last = doc.lineAt(to).number;
+    for (let line = doc.lineAt(from).number; line <= last; line++) {
+      if (kinds.get(line) === 'changed') return true;
+    }
+    return false;
+  };
 
-  for (const { change, range, partner } of layout.changes) {
+  for (const { change, range, partner, parts } of layout.changes) {
     if (range.to <= range.from) continue;
-    const partnerLine = partner && otherDoc.lineAt(partner.from).number;
-    ranges.push(changeMark(change, side, partnerLine, false).range(range.from, range.to));
+    if (change.formatting || change.kind === 'moved') {
+      const partnerLine = partner && otherDoc.lineAt(partner.from).number;
+      ranges.push(specialMark(change, side, partnerLine).range(range.from, range.to));
+      continue;
+    }
+    if (!inChangedBlock(range.from, range.to)) continue;
+    for (const piece of parts ?? [{ kind: change.kind, range }]) {
+      if (piece.range.to <= piece.range.from) continue;
+      const wholeLines = piece.kind !== 'updated';
+      const pieces = highlightPieces(doc, piece.range.from, piece.range.to, wholeLines);
+      ranges.push(...pieceDecorations(doc, pieces, sideBySideKind(piece.kind)));
+    }
+  }
+  for (const bar of layout.bars) {
+    if (kinds.get(doc.lineAt(bar.at).number) === 'changed') {
+      ranges.push(...barRanges(doc, bar.at, bar.kind));
+    }
   }
   for (const { line, label } of endings) {
     ranges.push(endingMark(label).range(doc.line(line + 1).to));
@@ -204,20 +304,58 @@ export function inlineDecorations(
   const edited = new Set<number>();
   const movedLines = new Set<number>();
 
+  // Words are colored only in blocks with changed lines on both sides, as in PyCharm.
+  const changed = changedLines(layouts, endings, { showFormatting });
+  const inChangedBlock = new Set<number>();
+  for (const hunk of hunksOf(lines)) {
+    if (
+      hunk.before.some((line) => changed.before.has(line)) &&
+      hunk.after.some((line) => changed.after.has(line))
+    ) {
+      const count = hunk.before.length + hunk.after.length;
+      for (let index = hunk.start; index < hunk.start + count; index++) inChangedBlock.add(index);
+    }
+  }
+  /** A position on one side → the inline view, when its line is in a changed block there. */
+  const toInline = (side: Side, position: number): number | undefined => {
+    const line = layouts[side].doc.lineAt(position);
+    const index = inline.lineOf[side].get(line.number - 1);
+    if (index === undefined || !inChangedBlock.has(index)) return undefined;
+    return doc.line(index + 1).from + position - line.from;
+  };
+
   for (const side of ['before', 'after'] as const) {
+    const sideDoc = layouts[side].doc;
     const otherDoc = layouts[otherSide(side)].doc;
-    for (const { change, range, partner } of layouts[side].changes) {
+    // Old code is gray, new code green.
+    const kind: HighlightKind = side === 'before' ? 'removed' : 'added';
+    for (const { change, range, partner, parts: words } of layouts[side].changes) {
       if (range.to <= range.from) continue;
       const parts = inline.mapRange(side, range.from, range.to);
       if (parts.length === 0) continue;
-      const partnerLine = partner && otherDoc.lineAt(partner.from).number;
-      const mark = changeMark(change, side, partnerLine, true);
       const counts = !change.formatting || showFormatting;
       for (const part of parts) {
-        if (part.to > part.from) ranges.push(mark.range(part.from, part.to));
         if (!counts) continue;
         const line = doc.lineAt(part.from).number - 1;
         (change.kind === 'moved' ? movedLines : edited).add(line);
+      }
+      if (change.formatting || change.kind === 'moved') {
+        const partnerLine = partner && otherDoc.lineAt(partner.from).number;
+        const mark = specialMark(change, side, partnerLine);
+        for (const part of parts) {
+          if (part.to > part.from) ranges.push(mark.range(part.from, part.to));
+        }
+      } else {
+        for (const word of words ?? [{ kind: change.kind, range }]) {
+          if (word.range.to <= word.range.from) continue;
+          const wholeLines = word.kind !== 'updated';
+          const pieces = highlightPieces(sideDoc, word.range.from, word.range.to, wholeLines);
+          const shown = pieces.flatMap((piece) => {
+            const from = toInline(side, piece.from);
+            return from === undefined ? [] : [{ ...piece, from, to: from + piece.to - piece.from }];
+          });
+          ranges.push(...pieceDecorations(doc, shown, kind));
+        }
       }
       if (change.kind === 'moved' && partner) {
         const partnerParts = inline.mapRange(otherSide(side), partner.from, partner.to);
@@ -228,6 +366,10 @@ export function inlineDecorations(
             moves.push({ range: part, partner: { from: first.from, to: last.to } });
         }
       }
+    }
+    for (const bar of layouts[side].bars) {
+      const at = toInline(side, bar.at);
+      if (at !== undefined) ranges.push(...barRanges(doc, at, kind));
     }
   }
 

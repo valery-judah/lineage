@@ -1,0 +1,11 @@
+# cache.py
+mode: structure
+added                 —             → 1:1-28         "\"\"\"A time-to-live cache.\"\"\""
+updated               5:8-21        → 7:8-9:67       "Simple cache." → "A dictionary whose entries expire. Entries are re…"
+  updated               5:8-20        → 7:8-9:66       "Simple cache" → "A dictionary whose entries expire. Entries are re…"
+removed               12:9-23       → —              "# check expiry"
+updated               9:26-40       → 13:26-55       "# key -> value" → "# key -> (value, expiry time)"
+  added                 —             → 13:35-36       "("
+  added                 —             → 13:41-55       ", expiry time)"
+added                 —             → 20:13-21:28    "# The entry is too old, # so remove it."
+added                 —             → 28:5-29:27     "def clear(self): self._data.clear()"

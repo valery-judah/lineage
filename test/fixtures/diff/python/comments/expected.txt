@@ -1,6 +1,10 @@
 # cache.py
 mode: structure
 updated               5:8-21        → 5:8-75         "Simple cache." → "A dictionary whose entries expire `ttl` seconds a…"
+  updated               5:8-20        → 5:8-74         "Simple cache" → "A dictionary whose entries expire `ttl` seconds a…"
 updated               9:26-40       → 9:26-55        "# key -> value" → "# key -> (value, expiry time)"
+  added                 —             → 9:35-36        "("
+  added                 —             → 9:41-55        ", expiry time)"
 updated               12:9-23       → 12:9-58        "# check expiry" → "# Expired entries are removed when they are read."
+  updated               12:11-23      → 12:11-58       "check expiry" → "Expired entries are removed when they are read."
 added                 —             → 23:9-70        "# monotonic() is not affected by changes to the s…"
