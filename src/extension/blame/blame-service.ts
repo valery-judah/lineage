@@ -1,16 +1,11 @@
 // Blame for open documents, cached per document version.
 import * as path from 'node:path';
 import * as vscode from 'vscode';
-import {
-  type BlameCommit,
-  blameFile,
-  commitMessage,
-  type FileBlame,
-  UNCOMMITTED_SHA,
-} from '../git/blame';
+import { blameFile, commitMessage, type FileBlame, uncommittedCommit } from '../git/blame';
 import { GitError, type GitRunner } from '../git/runner';
 import type { GitApi, Repository } from '../git/vscode-git';
 import { log } from '../log';
+import { blameEditedText } from './edited-text';
 import { blameSettings } from './settings';
 
 export interface DocumentBlame {
@@ -126,11 +121,13 @@ export class BlameService implements vscode.Disposable {
     const userEmail = await this.userEmail(root);
 
     try {
-      const blame = await blameFile(this.git, root, {
+      // Blame the last commit, then match its lines to the editor's text (see edited-text.ts).
+      const committed = await blameFile(this.git, root, {
         path: relativePath,
-        contents,
+        rev: 'HEAD',
         useIgnoreRevsFile: settings.useIgnoreRevsFile,
       });
+      const blame = blameEditedText(committed, contents, relativePath);
       return { version, root, path: relativePath, blame, userEmail };
     } catch (error) {
       // A file Git doesn't know yet: every line is uncommitted.
@@ -186,18 +183,7 @@ export class BlameService implements vscode.Disposable {
 }
 
 function allUncommitted(document: vscode.TextDocument, relativePath: string): FileBlame {
-  const commit: BlameCommit = {
-    sha: UNCOMMITTED_SHA,
-    uncommitted: true,
-    author: '',
-    authorEmail: '',
-    authorTime: Date.now(),
-    committer: '',
-    committerEmail: '',
-    committerTime: Date.now(),
-    summary: 'Not committed yet',
-    path: relativePath,
-  };
+  const commit = uncommittedCommit(relativePath, 'Not committed yet');
   const lines = Array.from({ length: document.lineCount }, (_, index) => ({
     commit,
     originalLine: index + 1,

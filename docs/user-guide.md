@@ -6,6 +6,8 @@ How each feature works, in full. The [README](../README.md) has the short versio
 
 The line with the cursor shows who last changed it and when, at the end of the line and in the status bar. Hovering either shows the full commit message, with links to open that commit's changes to the file and to copy the commit SHA. Unsaved and uncommitted edits show as "You · Uncommitted changes", and commits listed in `.git-blame-ignore-revs` are skipped.
 
+Lineage blames the file as it is in HEAD, then compares that with the editor's text: lines that match keep their commit, and the others are uncommitted. When added lines could go in more than one place, such as a blank line added next to another blank line, blame marks the same lines as VS Code's change bars in the gutter.
+
 Settings are under `lineage.blame.*` (text templates, on/off switches, size limit); **Lineage: Toggle Current Line Blame** turns the line text on and off. In the templates, `${initials}` is the author's initials ("AN" for Alice Ng, "You" for your own lines), `${ago}` is the relative date ("3 days ago") and `${date}` the full one, written with `lineage.dates.format` when it's set, such as `YYYY-MM-DD HH:mm` or `ddd D MMM [at] HH:mm`. The same format is used for dates in commit tooltips, commit pages, and commit pickers.
 
 `lineage.dates.source` chooses which date is shown everywhere: `authored` (when the change was written, the default) or `committed` (when the commit was made). For commits made separately from the change (a cherry-pick, a rebase, an amend), hovers, tooltips, and commit pages also name the other date and who committed it.
