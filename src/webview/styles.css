@@ -540,8 +540,11 @@ body {
   min-height: 0;
 }
 
+/* Isolated, so the file headers (z-index 300) stay above the code in it but below the toolbar's
+   menus. */
 .changes-scroller {
   position: relative;
+  isolation: isolate;
   flex: 1;
   min-height: 0;
   overflow-y: auto;
