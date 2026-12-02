@@ -52,6 +52,11 @@ export const FEATURE_SWITCHES: readonly FeatureSwitch[] = [
     detail: 'The current branch’s commits in the Lineage sidebar',
   },
   {
+    setting: 'lineage.views.stashes.enabled',
+    label: 'Stashes view',
+    detail: 'The repository’s stashes in the Lineage sidebar, to see, apply, pop, and drop them',
+  },
+  {
     setting: 'lineage.views.fileHistory.enabled',
     label: 'File History view',
     detail: 'The commits that changed the active file, in the Lineage sidebar',

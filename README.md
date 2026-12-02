@@ -38,6 +38,7 @@ The [user guide](docs/user-guide.md) describes each feature in full.
 - **Lineage: Open Unstaged Changes** and **Open Staged Changes** open the diff viewer for the active file (also in the editor's "…" menu and the Source Control view's right-click menu).
 - Each changed block has buttons between the two sides, as in PyCharm: **«** stages it and **»** discards it, and in staged changes **»** unstages it. Moved code is staged or discarded at both places at once.
 - Select lines and use **Stage Lines**, **Discard Lines**, or **Unstage Lines** to act on those lines only. Discarding edits the file in the editor, so Undo brings the lines back.
+- The **Stashes** view in the Lineage sidebar lists the repository's stashes with their branch and age. Click one to open its page, or expand it to list its files. Apply, pop, drop, or make a branch from a stash, and stash your changes from the view's title bar.
 
 ### Comparing branches and tags
 
@@ -55,7 +56,7 @@ The [user guide](docs/user-guide.md) describes each feature in full.
 
 ### Merge conflicts
 
-- **Lineage: Show Merge Conflicts** (also on Source Control's Merge Changes group, and in the Commits view during a merge, rebase, cherry-pick, or revert) lists the conflicted files with what each side did to them. From there: **Merge…**, **Accept Yours**, **Accept Theirs**, **Resolve Simple Conflicts**, **Abort**, **Skip This Commit**, and **Commit Merge** / **Continue Rebase**.
+- **Lineage: Show Merge Conflicts** (also on Source Control's Merge Changes group, and in the Commits view during a merge, rebase, cherry-pick, or revert) lists the conflicted files with what each side did to them, also those a stash left when it didn't apply cleanly. From there: **Merge…**, **Accept Yours**, **Accept Theirs**, **Resolve Simple Conflicts**, **Abort**, **Skip This Commit**, and **Commit Merge** / **Continue Rebase**.
 - The merge tool shows yours │ the result │ theirs, with shapes between the panes that join each block's lines, as in the diff. The result starts from the common ancestor with the changes only one side made already applied, and conflicts in import lists merged.
 - **»** / **«** apply a block from that side and **✕** leaves it out. **✦** merges a conflict where the two sides changed different words, unless that would add syntax errors. You can edit the result directly, and Undo brings back a block's state with its text.
 - **Apply** writes the result and marks the file resolved. **Cancel**, or closing the tab, leaves the file as it was.

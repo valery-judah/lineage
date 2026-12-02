@@ -102,20 +102,37 @@ export function statusFileUri(file: string, status: string): vscode.Uri {
 
 /** One file changed by a commit. Clicking it opens the file's change in the diff viewer. */
 export function changedFileItem(ref: FileChangeRef, id: string): vscode.TreeItem {
-  const { file } = ref;
+  const item = listedFileItem(ref.file, ref.file.status, id, {
+    command: OPEN_FILE_CHANGE_COMMAND,
+    title: 'Open Changes',
+    arguments: [ref],
+  });
+  item.contextValue = 'commitFile';
+  return item;
+}
+
+/**
+ * A changed file with its status letter, folder, and line counts. `status` can differ from the
+ * file's own, such as "U" for an untracked file.
+ */
+export function listedFileItem(
+  file: ChangedFile,
+  status: string,
+  id: string,
+  command: vscode.Command,
+): vscode.TreeItem {
   const item = new vscode.TreeItem(
-    statusFileUri(file.path, file.status),
+    statusFileUri(file.path, status),
     vscode.TreeItemCollapsibleState.None,
   );
   item.id = id;
   const directory = path.posix.dirname(file.path);
   const counts = file.added === undefined ? 'binary' : `+${file.added} −${file.deleted ?? 0}`;
   item.description = `${directory === '.' ? '' : `${directory} · `}${counts}`;
-  item.tooltip = `${STATUS_NAMES[file.status] ?? file.status}: ${
+  item.tooltip = `${STATUS_NAMES[status] ?? status}: ${
     file.previousPath && file.previousPath !== file.path ? `${file.previousPath} → ` : ''
   }${file.path}`;
-  item.command = { command: OPEN_FILE_CHANGE_COMMAND, title: 'Open Changes', arguments: [ref] };
-  item.contextValue = 'commitFile';
+  item.command = command;
   return item;
 }
 

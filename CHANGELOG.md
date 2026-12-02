@@ -7,6 +7,11 @@ All notable changes to Lineage are listed here.
 ### Added
 
 - A Line History view in the Lineage sidebar: the commits that changed the selected lines, newest first. Git follows the lines back through older versions of the file and across renames. Click a commit to open its change in the diff viewer at those lines, which are marked and kept visible, with Older / Newer through the same commits. Uncommitted changes to the lines are listed first. **Lineage: Show Line History** is in the editor's right-click menu, and `lineage.views.lineHistory.enabled` turns the view off.
+- A Stashes view in the Lineage sidebar: the repository's stashes, with the branch each one was made on. Click a stash to open its page with the diff of every file it changed, untracked files included, or expand it to list its files. Its inline buttons apply and pop a stash, and its right-click menu also drops it or makes a branch from it. **Stash Changes…** in its title bar stashes tracked files, also untracked files, or only staged changes. Before applying a stash or making a branch from it, Lineage checks that your changes and other files aren't in the way, since Git can otherwise apply part of a stash. `lineage.views.stashes.enabled` turns the view off.
+
+### Changed
+
+- The conflicts page lists conflicts that Git leaves without a merge, rebase, cherry-pick, or revert, such as when a stash doesn't apply cleanly. Before, it said there was nothing to merge.
 
 ## 0.3.0 (2026-12-02)
 
