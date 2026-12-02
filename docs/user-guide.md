@@ -26,6 +26,7 @@ VS Code doesn't report clicks on labels, so Lineage treats a click that puts the
 
 ## Lineage sidebar
 
+- **Changes**: the files with staged and unstaged changes, in two groups, as PyCharm's Commit window shows them with its staging area on. See [Staging](#staging).
 - **Commits**: the current branch with its upstream status (`↑2 ↓1 · origin/main`), incoming commits, and the branch's commits (unpushed ones marked), 50 at a time. Tagged commits show a tag icon and their tags first, and an author with "*" means someone else made the commit (a cherry-pick or an applied patch; the tooltip says who). Expand a commit to list its changed files with their status in that commit; click a file to open its change.
 - **File History**: the commits that changed the active file, following renames; the version on screen is marked. Click a commit to open its change (with Older / Newer); the inline button opens the file at that commit.
 
@@ -37,9 +38,11 @@ For a merge commit, **Compare with** switches between the merge's changes agains
 
 ## Staging
 
-**Lineage: Open Unstaged Changes** (index → working copy) and **Open Staged Changes** (HEAD → index) open the diff viewer for the active file; they're also in the editor's "…" menu and in the right-click menu of files in the Source Control view.
+The **Changes** view in the Lineage sidebar lists the files with staged changes under **Staged** and the files with unstaged changes (untracked ones too) under **Unstaged**. A file with staged and unstaged changes is in both. Each file shows its status letter and folder. Click a file to open its staged or unstaged diff; **+** stages a file and **−** unstages it, and the same buttons on a group stage or unstage all its files. The view follows the repository of the active editor's file, and updates when VS Code's Git extension sees a change. **+** stages the file as it's saved.
 
-Each changed block has controls between the two sides, as in PyCharm: a checkbox next to the new side's line numbers stages the block, and **»** next to the old side's numbers discards it (puts the old version back in the file). In staged changes the checkboxes are checked, and clearing one unstages its block. The inline view has **↶** on the block's first old line and the checkbox on its first new line. Moved code is staged, unstaged, or discarded at both places at once. Select lines in the diff and use **Stage Lines**, **Discard Lines**, or **Unstage Lines** to act on those lines only; picking a changed line in the side-by-side view picks its old and new version together. **Stage File**, **Discard File** (asks first), and **Unstage File** act on the whole file.
+**Lineage: Open Unstaged Changes** (index → working copy) and **Open Staged Changes** (HEAD → index) open the diff viewer for the active file; they're also in the editor's "…" menu and in the right-click menu of files in the Source Control view. The index side is labeled **Staged**, as in PyCharm.
+
+Each changed block has buttons between the two sides, as in PyCharm with its staging area on. Each one copies the block from one side to the other: in unstaged changes, **«** next to the new side's line numbers stages the block, and **»** next to the old side's numbers discards it (puts the staged version back in the file). In staged changes, **»** unstages it (puts HEAD's version back in the index). The inline view has **↶** (discard or unstage) on the block's first line and **✓** (stage) on its first new line. Moved code is staged, unstaged, or discarded at both places at once. Select lines in the diff and use **Stage Lines**, **Discard Lines**, or **Unstage Lines** to act on those lines only; picking a changed line in the side-by-side view picks its old and new version together. **Stage File**, **Discard File** (asks first), and **Unstage File** act on the whole file.
 
 Discarding edits the file in the editor, so Undo brings the lines back. Picking lines needs UTF-8 files; other encodings can only be staged as a whole file. The diff updates when the index or the file changes.
 
@@ -55,6 +58,7 @@ Discarding edits the file in the editor, so Undo brings the lines back. Picking 
 | `lineage.blame.gutter.enabled`      | File blame                           |
 | `lineage.codeLens.authors.enabled`  | Authors above functions              |
 | `lineage.revisions.enabled`         | The ← and → buttons                  |
+| `lineage.views.changes.enabled`     | Changes view                         |
 | `lineage.views.commits.enabled`     | Commits view                         |
 | `lineage.views.fileHistory.enabled` | File History view                    |
 | `lineage.remotes.enabled`           | Links to remote services             |
@@ -150,7 +154,7 @@ The colors are PyCharm's. In side by side mode, a block with lines on both sides
 
 TypeScript, JavaScript, Python, and Scala are compared by structure; other languages, and files with syntax errors, get a line diff. In Scala, optional semicolons, trailing commas, and Scala 3 `end` markers count as formatting. VS Code has no built-in Scala language, so Lineage registers `.scala`, `.sc`, `.sbt`, and `.mill` files as Scala. If Metals or the Scala Syntax extension is installed, VS Code combines their registration with Lineage's.
 
-When the diff was opened from a list of files (a commit page, a file in the Commits view, a comparison page, or the unstaged or staged changes), the toolbar shows ← and → buttons around the file's place in the list, such as **2/5 files**, and F7 at the last change says which file is next; a second F7 opens it at its first change. Shift+F7 at the first change goes back the same way, to the previous file's last change. Binary files are left out of the list. `lineage.diff.continueToNextFile` turns off moving on with F7 (the file buttons stay).
+When the diff was opened from a list of files (a commit page, a file in the Commits view, a comparison page, or the unstaged or staged changes), the toolbar shows ← and → buttons around the file's place in the list, such as **2/5 files**, and F7 at the last change says which file is next; a second F7 opens it at its first change. Shift+F7 at the first change goes back the same way, to the previous file's last change. Binary files are left out of the list. For staged and unstaged changes, the list has the staged files and then the unstaged ones, as the Changes view shows them, so a partly staged file is in it twice. `lineage.diff.continueToNextFile` turns off moving on with F7 (the file buttons stay).
 
 The toolbar uses VS Code's icons and is laid out as PyCharm's. On the left: ↑ and ↓ for changes, ← and → for files, Older and Newer for commits, and the collapse button (two chevrons), which hides unchanged code except a few lines around each change; click a hidden block to show it. Then the path and diff mode, and on the right the summary, the side by side and inline buttons (also **Alt+I**), and the gear menu. The menu holds what the comparison ignores (whitespace at line ends or all of it, blank lines, letter case, line endings), whether formatting changes are shown, whether changes are aligned (in the diff of one file), and whether F7 goes on to the next file. The commit page has the same controls.
 

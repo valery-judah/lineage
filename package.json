@@ -193,6 +193,36 @@
         "category": "Lineage"
       },
       {
+        "command": "lineage.changes.refresh",
+        "title": "Refresh",
+        "category": "Lineage",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "lineage.changes.open",
+        "title": "Open Changes",
+        "category": "Lineage",
+        "icon": "$(diff)"
+      },
+      {
+        "command": "lineage.changes.openFile",
+        "title": "Open File",
+        "category": "Lineage",
+        "icon": "$(go-to-file)"
+      },
+      {
+        "command": "lineage.changes.stage",
+        "title": "Stage",
+        "category": "Lineage",
+        "icon": "$(add)"
+      },
+      {
+        "command": "lineage.changes.unstage",
+        "title": "Unstage",
+        "category": "Lineage",
+        "icon": "$(remove)"
+      },
+      {
         "command": "lineage.fileHistory.refresh",
         "title": "Refresh",
         "category": "Lineage",
@@ -418,6 +448,26 @@
           "when": "false"
         },
         {
+          "command": "lineage.changes.refresh",
+          "when": "false"
+        },
+        {
+          "command": "lineage.changes.open",
+          "when": "false"
+        },
+        {
+          "command": "lineage.changes.openFile",
+          "when": "false"
+        },
+        {
+          "command": "lineage.changes.stage",
+          "when": "false"
+        },
+        {
+          "command": "lineage.changes.unstage",
+          "when": "false"
+        },
+        {
           "command": "lineage.fileHistory.openChanges",
           "when": "false"
         },
@@ -591,6 +641,11 @@
       ],
       "view/title": [
         {
+          "command": "lineage.changes.refresh",
+          "when": "view == lineage.changes",
+          "group": "navigation"
+        },
+        {
           "command": "lineage.compareRefs",
           "when": "view == lineage.commits",
           "group": "navigation@2"
@@ -622,7 +677,7 @@
         },
         {
           "command": "lineage.chooseFeatures",
-          "when": "view == lineage.commits || view == lineage.fileHistory",
+          "when": "view == lineage.changes || view == lineage.commits || view == lineage.fileHistory",
           "group": "9_settings@1"
         },
         {
@@ -632,6 +687,36 @@
         }
       ],
       "view/item/context": [
+        {
+          "command": "lineage.changes.stage",
+          "when": "view == lineage.changes && viewItem =~ /^unstaged(File|Group)$/",
+          "group": "inline"
+        },
+        {
+          "command": "lineage.changes.unstage",
+          "when": "view == lineage.changes && viewItem =~ /^staged(File|Group)$/",
+          "group": "inline"
+        },
+        {
+          "command": "lineage.changes.open",
+          "when": "view == lineage.changes && viewItem =~ /^(un)?stagedFile$/",
+          "group": "1_open@1"
+        },
+        {
+          "command": "lineage.changes.openFile",
+          "when": "view == lineage.changes && viewItem =~ /^(un)?stagedFile$/",
+          "group": "1_open@2"
+        },
+        {
+          "command": "lineage.changes.stage",
+          "when": "view == lineage.changes && viewItem =~ /^unstaged(File|Group)$/",
+          "group": "2_stage@1"
+        },
+        {
+          "command": "lineage.changes.unstage",
+          "when": "view == lineage.changes && viewItem =~ /^staged(File|Group)$/",
+          "group": "2_stage@1"
+        },
         {
           "command": "lineage.fileHistory.openFile",
           "when": "view == lineage.fileHistory && viewItem == fileRevision",
@@ -953,6 +1038,11 @@
           "default": true,
           "markdownDescription": "Show the buttons in the editor title for stepping through a file's history (← and →, the working copy, and the change of a revision), and their commands."
         },
+        "lineage.views.changes.enabled": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "Show the **Changes** view in the Lineage sidebar: the staged and unstaged files. It also needs `#lineage.staging.enabled#`."
+        },
         "lineage.views.commits.enabled": {
           "type": "boolean",
           "default": true,
@@ -1200,6 +1290,11 @@
     },
     "views": {
       "lineage": [
+        {
+          "id": "lineage.changes",
+          "name": "Changes",
+          "when": "config.lineage.views.changes.enabled && config.lineage.staging.enabled"
+        },
         {
           "id": "lineage.commits",
           "name": "Commits",

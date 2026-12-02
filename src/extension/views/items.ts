@@ -1,4 +1,4 @@
-// Tree items shared by the Commits and File History views.
+// Tree items shared by the Lineage views.
 import * as path from 'node:path';
 import * as vscode from 'vscode';
 import { absoluteDate, relativeTime, separateCommitNote, shownTime } from '../blame/format';
@@ -89,14 +89,22 @@ export function commitItem(
   return item;
 }
 
-/** URI scheme for files in a commit: shows their status in the commit, not in the working tree. */
-export const COMMIT_FILE_SCHEME = 'lineage-commit-file';
+/**
+ * URI scheme for listed files that show a status of their own (in a commit, or staged or
+ * unstaged), not their status in the working tree. The status letter is the query.
+ */
+export const STATUS_FILE_SCHEME = 'lineage-file-status';
+
+/** A URI that shows `status` next to the file in a tree view, with the file's icon. */
+export function statusFileUri(file: string, status: string): vscode.Uri {
+  return vscode.Uri.from({ scheme: STATUS_FILE_SCHEME, path: `/${file}`, query: status });
+}
 
 /** One file changed by a commit. Clicking it opens the file's change in the diff viewer. */
 export function changedFileItem(ref: FileChangeRef, id: string): vscode.TreeItem {
   const { file } = ref;
   const item = new vscode.TreeItem(
-    vscode.Uri.from({ scheme: COMMIT_FILE_SCHEME, path: `/${file.path}`, query: file.status }),
+    statusFileUri(file.path, file.status),
     vscode.TreeItemCollapsibleState.None,
   );
   item.id = id;
@@ -111,13 +119,14 @@ export function changedFileItem(ref: FileChangeRef, id: string): vscode.TreeItem
   return item;
 }
 
-const STATUS_NAMES: Record<string, string> = {
+export const STATUS_NAMES: Record<string, string> = {
   A: 'Added',
   M: 'Modified',
   D: 'Deleted',
   R: 'Renamed',
   C: 'Copied',
   T: 'Type changed',
+  U: 'Untracked',
 };
 
 const STATUS_COLORS: Record<string, string> = {
@@ -126,12 +135,13 @@ const STATUS_COLORS: Record<string, string> = {
   D: 'gitDecoration.deletedResourceForeground',
   R: 'gitDecoration.renamedResourceForeground',
   C: 'gitDecoration.addedResourceForeground',
+  U: 'gitDecoration.untrackedResourceForeground',
 };
 
-/** The status letter and color of files in a commit (A, M, D, R, ...). */
-export class CommitFileDecorations implements vscode.FileDecorationProvider {
+/** The status letter and color of listed files (A, M, D, R, ...). */
+export class StatusFileDecorations implements vscode.FileDecorationProvider {
   provideFileDecoration(uri: vscode.Uri): vscode.FileDecoration | undefined {
-    if (uri.scheme !== COMMIT_FILE_SCHEME) return undefined;
+    if (uri.scheme !== STATUS_FILE_SCHEME) return undefined;
     const status = uri.query;
     const color = STATUS_COLORS[status];
     return {

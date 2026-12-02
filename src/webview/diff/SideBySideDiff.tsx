@@ -37,8 +37,8 @@ import { goToChange, type NavigationState, stopPositions, type Target } from './
 import { changeOverview } from './overview';
 import {
   type BlockPlaces,
-  discardGutter,
   noPlaces,
+  oldVersionGutter,
   type StagingControls,
   selectionListener,
   stageGutter,
@@ -151,12 +151,12 @@ export const SideBySideDiff = forwardRef<FileDiffHandle, DiffViewProps>(function
         expand,
         fill,
         staging: controls && {
-          // As in PyCharm: » next to the old side's line numbers, the checkbox next to the new
-          // side's.
+          // As in PyCharm: » (discard or unstage) next to the old side's line numbers, « (stage)
+          // next to the new side's.
           gutter:
             side === 'before'
-              ? discardGutter(places.before, controls, '»', 'after')
-              : stageGutter(places.after, controls),
+              ? oldVersionGutter(places.before, controls, 'sideBySide', 'after')
+              : stageGutter(places.after, controls, 'sideBySide'),
           listener: selectionListener((lines) =>
             controls.onSelect(
               lines.length > 0

@@ -42,6 +42,11 @@ export const FEATURE_SWITCHES: readonly FeatureSwitch[] = [
     detail: 'The ← and → buttons in the editor title that step through a file’s history',
   },
   {
+    setting: 'lineage.views.changes.enabled',
+    label: 'Changes view',
+    detail: 'Staged and unstaged files in the Lineage sidebar, to open their diffs and stage them',
+  },
+  {
     setting: 'lineage.views.commits.enabled',
     label: 'Commits view',
     detail: 'The current branch’s commits in the Lineage sidebar',

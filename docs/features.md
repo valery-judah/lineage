@@ -226,7 +226,7 @@ Items found while comparing with PyCharm (see [pycharm-review.md](pycharm-review
 - **What:** in the single-file diff viewer, F7 at the last change (and Shift+F7 at the first) moves to the next (or previous) changed file, when the diff came from a list of files: a commit, a comparison, or the unstaged or staged changes.
 - **Settings:** `lineage.diff.continueToNextFile` (default on).
 - **Done when:** F7 steps through every change of every file of a commit opened from the commit page, and the toolbar says which file of how many is shown.
-- **Notes:** as in PyCharm, the first F7 past the last change shows which file is next, and a second F7 opens it. Older / Newer leave the list. Binary files aren't in the list. The unstaged and staged lists are read when a file is opened, from VS Code's Git extension.
+- **Notes:** as in PyCharm, the first F7 past the last change shows which file is next, and a second F7 opens it. Older / Newer leave the list. Binary files aren't in the list. The staged and unstaged files form one list, staged first, read from VS Code's Git extension when a file is opened.
 
 ### 6. Author CodeLens per function and class (P1) — done
 
