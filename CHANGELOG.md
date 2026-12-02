@@ -6,6 +6,7 @@ All notable changes to Lineage are listed here.
 
 ### Changed
 
+- The Commit Graph's view options (the eye button) are now settings: `lineage.graph.showBranchesPanel`, `showCommitDetails`, `showTagNames`, `referencesOnLeft`, `showAuthorColumn`, `showDateColumn`, `showHashColumn`, `highlightMyCommits`, `dimMergeCommits`, and `highlightCurrentBranch`. Set them in the Settings editor or a workspace's settings, and every window uses the same ones. Choices made in the menu before this version go back to their defaults once.
 - Commit and comparison pages don't pad the side by side diff with blank lines any more, so they look like the diff viewer: shapes between the sides join each block's two sides. Each file's diff is in a box no taller than the page, and a longer file scrolls inside its box. **Align changes** is now in these pages' gear menu too, and brings back the padding.
 
 ### Fixed
