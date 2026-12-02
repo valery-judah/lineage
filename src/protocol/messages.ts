@@ -22,6 +22,17 @@ export interface DiffInput {
   after: DiffSide;
   /** Set when the diff shows one commit's change to a file; the viewer can step through the file's history. */
   history?: HistoryPosition;
+  /**
+   * The lines a line history follows, in each version that has them. The viewer starts at them,
+   * keeps them from being hidden as unchanged code, and marks them.
+   */
+  followedLines?: { before?: LineRange; after?: LineRange };
+}
+
+/** Lines [start, end) (0-based). When empty, `start` is where lines would go: before that line. */
+export interface LineRange {
+  start: number;
+  end: number;
 }
 
 export interface DiffViewData extends DiffInput {
@@ -109,7 +120,9 @@ export interface DiffViewSettings {
 }
 
 export interface HistoryPosition {
-  /** 1 = the newest commit that changed the file. */
+  /** What the commits changed: the file (the default), or the lines a line history follows. */
+  of?: 'file' | 'lines';
+  /** 1 = the newest commit that changed the file (or the lines). */
   index: number;
   count: number;
   sha: string;
