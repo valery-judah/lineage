@@ -1206,7 +1206,7 @@
         "lineage.diff.alignChanges": {
           "type": "boolean",
           "default": false,
-          "markdownDescription": "In the side by side diff of one file, pad the two sides with blank lines so changed blocks sit side by side. When off, as in PyCharm, the sides aren't padded: they scroll together, and shapes between them join each block's two sides. Commit and comparison pages always pad."
+          "markdownDescription": "In the side by side diff of one file and in the merge tool, pad the panes with blank lines so changed blocks sit side by side. When off, as in PyCharm, the panes aren't padded: they scroll together, and shapes between them join each block's lines. Commit and comparison pages always pad."
         },
         "lineage.merge.enabled": {
           "type": "boolean",

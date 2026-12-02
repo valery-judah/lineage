@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import type { MergeViewData, SyntaxTheme } from '../../protocol/messages';
-import { IconButton, ToolGroup, ToolSeparator } from '../shared/toolbar';
+import { useDiffSettings } from '../diff/settings';
+import { MenuCheck, PopupMenu } from '../shared/PopupMenu';
+import { Icon, IconButton, ToolGroup, ToolSeparator } from '../shared/toolbar';
 import { onMessage, postMessage } from '../shared/vscode-api';
 import { MergeEditor } from './merge-editor';
 import { type MergeProgress, progressText } from './merge-model';
@@ -10,9 +12,12 @@ export function MergeApp() {
   const [data, setData] = useState<MergeViewData>();
   const [theme, setTheme] = useState<SyntaxTheme | null>();
   const [progress, setProgress] = useState<MergeProgress>();
+  const [settings, changeSettings] = useDiffSettings();
   const editor = useRef<MergeEditor | null>(null);
   const themeRef = useRef(theme);
   themeRef.current = theme;
+  const alignedRef = useRef(settings.alignChanges);
+  alignedRef.current = settings.alignChanges;
   const panes = {
     ours: useRef<HTMLDivElement>(null),
     result: useRef<HTMLDivElement>(null),
@@ -42,6 +47,7 @@ export function MergeApp() {
       data,
       parents: { ours, result, theirs },
       gaps: { left, right },
+      aligned: alignedRef.current,
       onProgress: setProgress,
     });
     editor.current = created;
@@ -56,6 +62,10 @@ export function MergeApp() {
   useEffect(() => {
     if (theme !== undefined) editor.current?.setTheme(theme);
   }, [theme]);
+
+  useEffect(() => {
+    editor.current?.setAligned(settings.alignChanges);
+  }, [settings.alignChanges]);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -134,6 +144,18 @@ export function MergeApp() {
             {data.title}
           </span>
           {progress && <span>{progressText(progress)}</span>}
+          <PopupMenu
+            label={<Icon name="settings-gear" />}
+            title="Merge tool settings"
+            className="tool-button"
+          >
+            <MenuCheck
+              label="Align changes"
+              title="Pad the panes with blank lines so each block sits side by side in all three, instead of joining them with shapes"
+              checked={settings.alignChanges}
+              onChange={(checked) => changeSettings({ alignChanges: checked })}
+            />
+          </PopupMenu>
         </header>
       ) : (
         <p className="status">Loading…</p>

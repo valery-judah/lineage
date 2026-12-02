@@ -1,10 +1,11 @@
-// The strip between the two sides of a side by side diff, with a shape for each changed block
-// that joins its lines on the left to its lines on the right, as in PyCharm. Also scrolls the
-// two sides together when they aren't padded to line up: the sides then have different heights,
-// so a position on one side is found on the other through the lines that match (`mapLine`).
+// The strip between the two sides of a side by side diff (and between the merge tool's panes),
+// with a shape for each changed block that joins its lines on the left to its lines on the right,
+// as in PyCharm. Also scrolls the panes together when they aren't padded to line up: the panes
+// then have different heights, so a position in one is found in the others through the lines
+// that match (`mapLine`).
 import type { EditorView } from '@codemirror/view';
-import { otherSide, type Side } from './layout';
-import { type DiffBlock, type LineRange, mapLine } from './lines';
+import type { Side } from './layout';
+import { type LineRange, mapLine } from './lines';
 
 /** Height in the document of a position in lines (2.5 is the middle of the third line). */
 export function heightAtLine(view: EditorView, line: number): number {
@@ -28,47 +29,89 @@ export function lineAtHeight(view: EditorView, height: number): number {
 }
 
 /**
- * Keeps the two sides at matching places while either scrolls. The place compared is at the
- * same share of each viewport as the scroll position is of the scroll range: the top at the top,
- * the bottom at the bottom, and the middle in between, so both sides reach their ends together.
- * Returns a function that stops it.
+ * Keeps the two sides at matching places while either scrolls (see `syncPanesByLines`), through
+ * `points`: where the sides line up (see `syncPoints`). Returns a function that stops it.
  */
 export function syncByLines(
   views: Record<Side, EditorView>,
   points: readonly [number, number][],
 ): () => void {
-  /** Where this code scrolled each side last, so the scroll event that follows is ignored. */
-  const setTo: Record<Side, number> = { before: Number.NaN, after: Number.NaN };
-  const follow = (from: Side) => () => {
-    const source = views[from];
+  return syncPanesByLines(
+    [views.before, views.after],
+    (pane, line) => (pane === 0 ? mapLine(points, 'before', line) : line),
+    (pane, line) => (pane === 0 ? mapLine(points, 'after', line) : line),
+  );
+}
+
+/**
+ * Keeps panes at matching places while any of them scrolls. The place compared is at the same
+ * share of each viewport as the scroll position is of the scroll range: the top at the top, the
+ * bottom at the bottom, and the middle in between, so the panes reach their ends together.
+ * Positions are matched through one of the panes: `toShared` turns a position in lines in pane
+ * `pane` into a position in that one, and `fromShared` turns it back. Returns a function that
+ * stops it.
+ */
+export function syncPanesByLines(
+  views: readonly EditorView[],
+  toShared: (pane: number, line: number) => number,
+  fromShared: (pane: number, line: number) => number,
+): () => void {
+  /** Where this code scrolled each pane last, so the scroll event that follows is ignored. */
+  const setTo = views.map(() => Number.NaN);
+  const follow = (from: number) => () => {
+    const source = views[from] as EditorView;
     const scroller = source.scrollDOM;
-    if (Math.abs(scroller.scrollTop - setTo[from]) < 1) {
+    if (Math.abs(scroller.scrollTop - (setTo[from] as number)) < 1) {
       setTo[from] = Number.NaN;
       return;
     }
-    const to = otherSide(from);
-    const target = views[to];
     const range = scroller.scrollHeight - scroller.clientHeight;
     const share = range > 0 ? Math.min(1, Math.max(0, scroller.scrollTop / range)) : 0;
     const place = scroller.scrollTop + scroller.clientHeight * share - source.documentPadding.top;
-    const line = mapLine(points, from, lineAtHeight(source, place));
-    const top =
-      heightAtLine(target, line) +
-      target.documentPadding.top -
-      target.scrollDOM.clientHeight * share;
-    const before = target.scrollDOM.scrollTop;
-    if (Math.abs(before - top) < 1) return;
-    target.scrollDOM.scrollTop = top;
-    if (target.scrollDOM.scrollTop !== before) setTo[to] = target.scrollDOM.scrollTop;
+    const shared = toShared(from, lineAtHeight(source, place));
+    for (const [to, target] of views.entries()) {
+      if (to === from) continue;
+      const top =
+        heightAtLine(target, fromShared(to, shared)) +
+        target.documentPadding.top -
+        target.scrollDOM.clientHeight * share;
+      const before = target.scrollDOM.scrollTop;
+      if (Math.abs(before - top) < 1) continue;
+      target.scrollDOM.scrollTop = top;
+      if (target.scrollDOM.scrollTop !== before) setTo[to] = target.scrollDOM.scrollTop;
+    }
   };
-  const onBefore = follow('before');
-  const onAfter = follow('after');
-  views.before.scrollDOM.addEventListener('scroll', onBefore);
-  views.after.scrollDOM.addEventListener('scroll', onAfter);
+  const listeners = views.map((_view, index) => follow(index));
+  views.forEach((view, index) => {
+    view.scrollDOM.addEventListener('scroll', listeners[index] as () => void);
+  });
   return () => {
-    views.before.scrollDOM.removeEventListener('scroll', onBefore);
-    views.after.scrollDOM.removeEventListener('scroll', onAfter);
+    views.forEach((view, index) => {
+      view.scrollDOM.removeEventListener('scroll', listeners[index] as () => void);
+    });
   };
+}
+
+/**
+ * A pane with no vertical scrollbar, next to a pane whose scrollbar serves both, so line number
+ * columns can sit next to each other: turning the wheel over `from` scrolls `to`, which `from`
+ * follows. Sideways scrolling scrolls `from` itself, and `syncSideways` moves the others with it.
+ * Returns a function that stops it.
+ */
+export function forwardWheel(from: HTMLElement, to: HTMLElement): () => void {
+  const onWheel = (event: WheelEvent) => {
+    if (Math.abs(event.deltaX) > Math.abs(event.deltaY)) return;
+    event.preventDefault();
+    const unit =
+      event.deltaMode === WheelEvent.DOM_DELTA_LINE
+        ? 20
+        : event.deltaMode === WheelEvent.DOM_DELTA_PAGE
+          ? to.clientHeight
+          : 1;
+    to.scrollTop += event.deltaY * unit;
+  };
+  from.addEventListener('wheel', onWheel, { passive: false });
+  return () => from.removeEventListener('wheel', onWheel);
 }
 
 const SVG = 'http://www.w3.org/2000/svg';
@@ -98,8 +141,18 @@ function across(width: number, from: number, to: number, leftToRight: boolean): 
 }
 
 /**
+ * A block for the shapes: its lines on each side (an empty range on a side where it has none),
+ * and its kind, which is also the shapes' class (such as "changed", see `DiffBlock`).
+ */
+export interface ConnectorBlock {
+  kind: string;
+  before: LineRange;
+  after: LineRange;
+}
+
+/**
  * Draws the shapes in `strip`, again whenever `schedule` is called (on scrolling, and when the
- * editors' heights change). Only the shapes in view are drawn.
+ * editors' heights change) or the blocks change (`update`). Only the shapes in view are drawn.
  */
 export class ConnectorStrip {
   readonly svg = document.createElementNS(SVG, 'svg');
@@ -109,14 +162,21 @@ export class ConnectorStrip {
   constructor(
     readonly strip: HTMLElement,
     readonly views: Record<Side, EditorView>,
-    readonly blocks: readonly DiffBlock[],
+    private blocks: readonly ConnectorBlock[],
     /** True when blank lines pad the sides, so each block is a straight band. */
-    readonly aligned: boolean,
+    private aligned: boolean,
   ) {
     this.svg.setAttribute('class', 'diff-connectors');
     this.svg.setAttribute('aria-hidden', 'true');
     strip.replaceChildren(this.svg);
     this.observer.observe(strip);
+    this.schedule();
+  }
+
+  /** Draws other blocks, such as after the merge tool's result changed. */
+  update(blocks: readonly ConnectorBlock[], aligned: boolean): void {
+    this.blocks = blocks;
+    this.aligned = aligned;
     this.schedule();
   }
 

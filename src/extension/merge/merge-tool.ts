@@ -17,6 +17,11 @@ import type { GitApi } from '../git/vscode-git';
 import { languageIdForPath } from '../languages';
 import { log } from '../log';
 import { loadActiveTheme, onThemeChange } from '../theme/active-theme';
+import {
+  onDiffSettingsChange,
+  readDiffSettings,
+  updateDiffSettings,
+} from '../webviews/diff-settings';
 import { getWebviewHtml, webviewResourceRoots } from '../webviews/html';
 import {
   abortOperation,
@@ -472,6 +477,12 @@ export class MergePanel extends Page {
     private readonly file: ConflictedFile,
   ) {
     super(deps, 'lineage.merge', `Merge: ${path.posix.basename(file.path)}`, 'merge');
+    // Align changes is the diff viewer's setting, so a change in either applies to both.
+    this.disposables.push(
+      onDiffSettingsChange(
+        () => void this.post({ type: 'settings', settings: readDiffSettings() }),
+      ),
+    );
   }
 
   protected disposed(): void {
@@ -481,7 +492,10 @@ export class MergePanel extends Page {
   protected async receive(message: WebviewToExtension): Promise<void> {
     if (message.type === 'ready') {
       await this.postTheme();
+      await this.post({ type: 'settings', settings: readDiffSettings() });
       if (this.data) await this.post({ type: 'showMerge', data: this.data });
+    } else if (message.type === 'changeSettings') {
+      await updateDiffSettings(message.settings);
     } else if (message.type === 'applyMerge') {
       await this.apply(message.text, message.conflicts, message.changes);
     } else if (message.type === 'acceptSide') {
