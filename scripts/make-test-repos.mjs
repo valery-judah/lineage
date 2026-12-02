@@ -184,8 +184,9 @@ CASES.md describes each case and what a structure diff should show.
   repo.as('alice', '2026-10-01T10:00:00').commit('Base versions of all diff cases');
 
   repo.git('switch', '-q', '-c', 'after');
-  await repo.remove('python');
-  await repo.remove('typescript');
+  for (const language of await readdir(fixturesDir, { withFileTypes: true })) {
+    if (language.isDirectory()) await repo.remove(language.name);
+  }
   await copyFixtures('after', repo);
   await repo.write('python/large/handlers.py', largePythonFile('after'));
   repo.as('bob', '2026-10-02T15:30:00').commit('Changed versions of all diff cases');

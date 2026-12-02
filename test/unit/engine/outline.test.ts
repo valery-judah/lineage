@@ -68,6 +68,53 @@ describe('engine.outline', () => {
     ]);
   });
 
+  it('lists Scala classes, objects, traits, enums, functions, and named lambdas', async () => {
+    const text = [
+      'package shop', //                                      0
+      '',
+      'import scala.util.Try',
+      '',
+      '/** An order. */',
+      '@SerialVersionUID(1L)', //                             5
+      'final case class Order(id: Long, items: List[Item]):',
+      '  def total: BigDecimal = items.map(_.price).sum', //  7
+      '',
+      '  private val double = (x: Int) => x * 2', //          9
+      '  val (a, b) = (1, 2)',
+      '',
+      'trait Shape {', //                                     12
+      '  def area: Double',
+      '  def describe(): String = {', //                      14
+      '    def inner = 1',
+      '    s"area $area"',
+      '  }',
+      '}',
+      '',
+      'object Order:', //                                     20
+      '  def empty: Order = Order(0, Nil)',
+      '',
+      'enum Color:', //                                       23
+      '  case Red, Green',
+      '',
+      'def main(args: Array[String]): Unit =', //             26
+      '  val f = (y: Int) => y + 1',
+      '  println(f(1))',
+      '',
+    ].join('\n');
+    expect(rows(await engine.outline('scala', text))).toEqual([
+      'class Order 5-10',
+      'method total 7-7',
+      'method double 9-9',
+      'class Shape 12-18',
+      'method area 13-13',
+      'method describe 14-17',
+      'class Order 20-21',
+      'method empty 21-21',
+      'class Color 23-24',
+      'function main 26-28',
+    ]);
+  });
+
   it('works for JavaScript and returns undefined without a grammar', async () => {
     expect(rows(await engine.outline('javascript', 'function f() {}\n'))).toEqual([
       'function f 0-0',

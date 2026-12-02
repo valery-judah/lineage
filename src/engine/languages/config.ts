@@ -14,7 +14,10 @@ export interface LanguageConfig {
    * The diff still reports the difference, marked as formatting.
    */
   normalizeToken?(type: string, text: string): { type: string; label: string };
-  /** True when adding or removing this token doesn't change the code, such as an optional semicolon. */
+  /**
+   * True when adding or removing this token or node doesn't change the code, such as an optional
+   * semicolon or a Scala 3 `end` marker.
+   */
   isFormattingToken?(node: SyntaxNode): boolean;
   outline: OutlineConfig;
 }
@@ -25,7 +28,8 @@ export interface OutlineConfig {
   definitions: Readonly<Record<string, 'function' | 'class'>>;
   /**
    * Nodes that give a function value a name (`const f = () => {}`, a class field `f = () => {}`),
-   * with the value in their `value` field. They count as functions when the value is one of
+   * with the value in their `value` field and the name in their `name` field (or, in Scala, a
+   * `pattern` field that holds only a name). They count as functions when the value is one of
    * `functionValues`.
    */
   namedValues?: readonly string[];

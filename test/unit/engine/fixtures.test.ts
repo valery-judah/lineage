@@ -12,6 +12,7 @@ const languageIds: Record<string, string> = {
   '.py': 'python',
   '.ts': 'typescript',
   '.tsx': 'typescriptreact',
+  '.scala': 'scala',
 };
 
 function fixtureFiles(): string[] {

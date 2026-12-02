@@ -19,6 +19,10 @@ const languageByExtension: Record<string, string> = {
   '.mjs': 'javascript',
   '.cjs': 'javascript',
   '.jsx': 'javascriptreact',
+  '.scala': 'scala',
+  '.sc': 'scala',
+  '.sbt': 'scala',
+  '.mill': 'scala',
 };
 
 const { values, positionals } = parseArgs({

@@ -1,0 +1,9 @@
+# Pricing.scala
+mode: structure
+removed (formatting)  5:107-108     → —              ";"
+added (formatting)    —             → 9:33-34        ","
+removed (formatting)  8:46-47       → —              ";"
+removed (formatting)  11:47-48      → —              ";"
+added (formatting)    —             → 23:58-59       ","
+removed (formatting)  16:44-45      → —              ";"
+added (formatting)    —             → 31:35-36       ","

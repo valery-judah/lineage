@@ -34,6 +34,17 @@ describe('engine.parse', () => {
     expect(result).toMatchObject({ grammar: 'python', hasErrors: false });
   });
 
+  it('parses Scala 2 and Scala 3 syntax', async () => {
+    const scala2 = 'object App {\n  def f(x: Int): Int = {\n    x + 1\n  }\n}\n';
+    const scala3 = 'object App:\n  def f(x: Int): Int =\n    x + 1\n  end f\n';
+    for (const text of [scala2, scala3]) {
+      expect(await engine.parse('scala', text)).toMatchObject({
+        grammar: 'scala',
+        hasErrors: false,
+      });
+    }
+  });
+
   it('reports syntax errors', async () => {
     const result = await engine.parse('typescript', 'const = ;\n');
     expect(result?.hasErrors).toBe(true);

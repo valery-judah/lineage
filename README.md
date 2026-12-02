@@ -23,7 +23,7 @@ The [user guide](docs/user-guide.md) describes each feature in full.
 
 ### Diff viewer
 
-- For TypeScript, JavaScript, and Python, the diff compares code by its structure: it finds moved code and links both places, and hides formatting-only changes (quote style, trailing commas) unless you turn them on. Other languages, and files with syntax errors, get a line diff.
+- For TypeScript, JavaScript, Python, and Scala, the diff compares code by its structure: it finds moved code and links both places, and hides formatting-only changes (quote style, trailing commas) unless you turn them on. Other languages, and files with syntax errors, get a line diff.
 - Both sides stay aligned and scroll together. **F7** / **Shift+F7** move between changes, and when the diff was opened from a list of files (a commit, a comparison, or your staged or unstaged changes), F7 at the last change moves on to the next file.
 - The toolbar has **Collapse Unchanged**, **Side by Side** / **Inline** (also **Alt+I**), and a **⚙** menu for what the comparison ignores (whitespace, blank lines, letter case, line endings).
 - Code is colored with your current VS Code theme, using the same grammars as the editor.
@@ -97,7 +97,7 @@ Lineage runs `git` on your computer and sends nothing over the network. It doesn
 
 ## Known limitations
 
-- The structure diff covers TypeScript, JavaScript, and Python. Other languages get a line diff.
+- The structure diff covers TypeScript, JavaScript, Python, and Scala. Other languages get a line diff.
 - Staging selected lines needs UTF-8 files. Files in other encodings can only be staged as a whole file.
 - In the Commit Graph, the lines between commits are hidden while a text, user, or path filter leaves commits out.
 - VS Code doesn't report clicks on file blame labels, so Lineage treats a click that puts the cursor at the start of a labeled line as a click on the label. Labels on empty lines don't respond. `lineage.blame.gutter.openCommitOnClick` turns this off.

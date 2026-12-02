@@ -3,9 +3,15 @@ import type { Node } from 'web-tree-sitter';
 import type { OutlineItem } from '../api';
 import type { OutlineConfig } from '../languages/config';
 
-/** The last line a node covers: a node that ends at the start of a line doesn't cover that line. */
+/**
+ * The last line a node covers: the line of its last token. In Scala 3's indentation syntax a
+ * body ends where the next line of code starts, so the node itself also covers the blank lines
+ * after its code. A token that ends at the start of a line doesn't cover that line.
+ */
 function lastLine(node: Node): number {
-  const end = node.endPosition;
+  let last = node;
+  while (last.lastChild) last = last.lastChild;
+  const end = last.endPosition;
   return end.column === 0 && end.row > node.startPosition.row ? end.row - 1 : end.row;
 }
 
@@ -28,7 +34,12 @@ function definitionOf(
   }
   if (config.namedValues?.includes(node.type)) {
     const value = node.childForFieldName('value');
-    const name = node.childForFieldName('name')?.text;
+    // Scala's `val f = …` keeps the name in a `pattern` field, which can also be a pattern such as
+    // `(a, b)`: only a plain name counts.
+    const pattern = node.childForFieldName('pattern');
+    const name = (
+      node.childForFieldName('name') ?? (pattern?.type === 'identifier' ? pattern : null)
+    )?.text;
     if (value && name && config.functionValues?.includes(value.type)) {
       return { kind: 'function', name };
     }

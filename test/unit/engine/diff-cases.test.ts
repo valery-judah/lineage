@@ -24,15 +24,18 @@ const ofKind = (changes: Change[], kind: Change['kind']) => changes.filter((c) =
 const real = (changes: Change[]) => changes.filter((c) => !c.formatting);
 
 describe('structure diff', () => {
-  it.each(['python/reformat', 'typescript/reformat', 'python/quote-style'])(
-    '%s: only formatting changes',
-    async (caseName) => {
-      const { result } = await diffOne(caseName);
-      expect(result.mode).toBe('structure');
-      expect(result.changes.length).toBeGreaterThan(0);
-      expect(real(result.changes)).toEqual([]);
-    },
-  );
+  it.each([
+    'python/reformat',
+    'typescript/reformat',
+    'python/quote-style',
+    'scala/reformat',
+    'scala/end-markers',
+  ])('%s: only formatting changes', async (caseName) => {
+    const { result } = await diffOne(caseName);
+    expect(result.mode).toBe('structure');
+    expect(result.changes.length).toBeGreaterThan(0);
+    expect(real(result.changes)).toEqual([]);
+  });
 
   it.each(['python/reindent-brackets', 'python/whitespace'])('%s: no changes', async (caseName) => {
     const { result } = await diffOne(caseName);
@@ -57,6 +60,7 @@ describe('structure diff', () => {
   it.each([
     ['python/move-function', 'def describe', ['.2f', '.2f']],
     ['typescript/move-function', 'export function average', ['0']],
+    ['scala/move-function', 'def average', ['0.0']],
   ])('%s: one function moved, edits inside it', async (caseName, movedStart, edited) => {
     const { result, before } = await diffOne(caseName);
     const moved = ofKind(result.changes, 'moved');
@@ -72,7 +76,7 @@ describe('structure diff', () => {
     }
   });
 
-  it.each(['python/reorder-methods', 'typescript/reorder-members'])(
+  it.each(['python/reorder-methods', 'typescript/reorder-members', 'scala/reorder-members'])(
     '%s: moves only',
     async (caseName) => {
       const { result } = await diffOne(caseName);
@@ -84,6 +88,7 @@ describe('structure diff', () => {
   it.each([
     ['python/rename-local', ['lst', 't'], ['items', 'subtotal']],
     ['typescript/rename-local', ['arr', 's'], ['items', 'sum']],
+    ['scala/rename-local', ['xs', 's'], ['items', 'sum']],
   ])('%s: only the renamed identifiers change', async (caseName, oldNames, newNames) => {
     const { result, before, after } = await diffOne(caseName);
     expect(result.changes.every((c) => c.kind === 'updated')).toBe(true);
