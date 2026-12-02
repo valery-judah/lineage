@@ -30,6 +30,7 @@ VS Code doesn't report clicks on labels, so Lineage treats a click that puts the
 - **Commits**: the current branch with its upstream status (`↑2 ↓1 · origin/main`), incoming commits, and the branch's commits (unpushed ones marked), 50 at a time. Tagged commits show a tag icon and their tags first, and an author with "*" means someone else made the commit (a cherry-pick or an applied patch; the tooltip says who). Expand a commit to list its changed files with their status in that commit; click a file to open its change.
 - **File History**: the commits that changed the active file, following renames; the version on screen is marked. Click a commit to open its change (with Older / Newer); the inline button opens the file at that commit.
 - **Line History**: the commits that changed the lines selected in the active editor. See [Line history](#line-history).
+- **Function History**: the commits that changed the function, method, or class at the cursor. See [Function history](#function-history).
 
 ## Line history
 
@@ -38,6 +39,12 @@ The **Line History** view lists the commits that changed the selected lines, new
 Click a commit to open its change in the diff viewer at the followed lines. A bar next to the line numbers marks those lines on each side, and they stay visible when unchanged code is collapsed. **Older** and **Newer** step through the commits that changed the lines. The inline button opens the file as it was at that commit, with the lines selected, so the view then follows them from that commit back.
 
 When the selected lines have changes that aren't committed, the view lists **Uncommitted changes** first, which compares the working copy with HEAD. The history follows the committed version of the lines: a changed line follows the line it replaced, and a new line has no history. In a file at a commit (from the File History view or the ← button), the history starts at that commit.
+
+## Function history
+
+The **Function History** view lists the commits that changed the function, method, or class at the cursor, newest first, in TypeScript, JavaScript, Python, and Scala files. It follows the function through the file's history, across renames of the file. When a commit changed the function's name, or moved it into another class, the view keeps following it under its old name, as the structure diff pairs the two, and the commit's tooltip says "Renamed from" the old name. A commit that only moved the function within the file isn't listed. The commit that added the function is the last one. A method is named with its class, such as `TTLCache.set`, and the view's title shows it.
+
+The view follows the cursor and reads the history again only when the cursor moves to another function. A long history takes a moment: the view says how many commits it has read. Click a commit to open its change at the function, which is marked and kept visible, with Older and Newer through the same commits. The inline button opens the file at that commit with the function selected. When the function has changes that aren't committed, **Uncommitted changes** comes first. **Lineage: Show Function History** (also in the editor's right-click menu) opens the view.
 
 ## Commit page
 
@@ -61,24 +68,25 @@ Discarding edits the file in the editor, so Undo brings the lines back. Picking 
 
 **Lineage: Turn Features On or Off…** (also in the "…" menu of the Lineage views) shows a checklist of the features. Each one is also a setting:
 
-| Setting                             | Feature                              |
-| ----------------------------------- | ------------------------------------ |
-| `lineage.blame.currentLine.enabled` | Blame at the end of the current line |
-| `lineage.blame.statusBar.enabled`   | Blame in the status bar              |
-| `lineage.blame.hover.enabled`       | Commit details on hover              |
-| `lineage.blame.gutter.enabled`      | File blame                           |
-| `lineage.codeLens.authors.enabled`  | Authors above functions              |
-| `lineage.revisions.enabled`         | The ← and → buttons                  |
-| `lineage.views.changes.enabled`     | Changes view                         |
-| `lineage.views.commits.enabled`     | Commits view                         |
-| `lineage.views.fileHistory.enabled` | File History view                    |
-| `lineage.views.lineHistory.enabled` | Line History view                    |
-| `lineage.remotes.enabled`           | Links to remote services             |
-| `lineage.autolinks.enabled`         | Issue links                          |
-| `lineage.staging.enabled`           | Unstaged and staged changes          |
-| `lineage.graph.enabled`             | Commit Graph                         |
-| `lineage.fileHistoryChart.enabled`  | File History Chart                   |
-| `lineage.merge.enabled`             | Conflicts page and merge tool        |
+| Setting                                 | Feature                              |
+| --------------------------------------- | ------------------------------------ |
+| `lineage.blame.currentLine.enabled`     | Blame at the end of the current line |
+| `lineage.blame.statusBar.enabled`       | Blame in the status bar              |
+| `lineage.blame.hover.enabled`           | Commit details on hover              |
+| `lineage.blame.gutter.enabled`          | File blame                           |
+| `lineage.codeLens.authors.enabled`      | Authors above functions              |
+| `lineage.revisions.enabled`             | The ← and → buttons                  |
+| `lineage.views.changes.enabled`         | Changes view                         |
+| `lineage.views.commits.enabled`         | Commits view                         |
+| `lineage.views.fileHistory.enabled`     | File History view                    |
+| `lineage.views.lineHistory.enabled`     | Line History view                    |
+| `lineage.views.functionHistory.enabled` | Function History view                |
+| `lineage.remotes.enabled`               | Links to remote services             |
+| `lineage.autolinks.enabled`             | Issue links                          |
+| `lineage.staging.enabled`               | Unstaged and staged changes          |
+| `lineage.graph.enabled`                 | Commit Graph                         |
+| `lineage.fileHistoryChart.enabled`      | File History Chart                   |
+| `lineage.merge.enabled`                 | Conflicts page and merge tool        |
 
 A feature that's off disappears from buttons, menus, views, and the Command Palette.
 
@@ -105,7 +113,7 @@ Double-click or Enter opens the commit's page; ↑ and ↓ move the selection; 5
 
 Right-click a commit to open it, compare it with HEAD or the working tree, switch to it, create a branch or tag there, cherry-pick or revert it, reset the current branch to it (soft, mixed, hard, or keep), copy its SHA, or open it on the remote. Right-click a branch label or a branch in the panel to check it out, branch from it, merge it into the current branch, rebase the current branch onto it, compare it with the current branch, or delete it. A cherry-pick, revert, merge, or rebase that stops on conflicts offers the conflicts page.
 
-**Show in Commit Graph** in the right-click menu of the Commits, File History, and Line History views selects a commit there. `lineage.graph.enabled` turns the graph off.
+**Show in Commit Graph** in the right-click menu of the Commits, File History, Line History, and Function History views selects a commit there. `lineage.graph.enabled` turns the graph off.
 
 ## File History Chart
 

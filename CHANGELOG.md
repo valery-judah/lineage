@@ -7,6 +7,7 @@ All notable changes to Lineage are listed here.
 ### Added
 
 - A Line History view in the Lineage sidebar: the commits that changed the selected lines, newest first. Git follows the lines back through older versions of the file and across renames. Click a commit to open its change in the diff viewer at those lines, which are marked and kept visible, with Older / Newer through the same commits. Uncommitted changes to the lines are listed first. **Lineage: Show Line History** is in the editor's right-click menu, and `lineage.views.lineHistory.enabled` turns the view off.
+- A Function History view in the Lineage sidebar: the commits that changed the function, method, or class at the cursor, in TypeScript, JavaScript, Python, and Scala files. It follows the function when it moves within the file, when its name changes, and across renames of the file, and stops at the commit that added it. Click a commit to open its change at the function, with Older / Newer through the same commits. **Lineage: Show Function History** is in the editor's right-click menu, and `lineage.views.functionHistory.enabled` turns the view off.
 
 ## 0.3.0 (2026-12-02)
 
