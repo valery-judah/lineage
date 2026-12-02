@@ -1,0 +1,11 @@
+# What PyCharm shows for this case: written by scripts/compare-pycharm.mjs.
+# Each block: its kind and its lines before → after. Under it, the colored words:
+# ~ changed, + added, - removed, with line:column.
+
+# timer.ts
+added    — → 3-5
+changed  5 → 8-13
+    ~ 5:20 "Date.now" → 8:20 "this.clock();⏎    this.stopp…   this.stopped = this.clock"
+changed  9 → 17
+    ~ 9:12 "Date.now" → 17:12 "(this.stopped ?? this.clock"
+    + 17:41 ")"

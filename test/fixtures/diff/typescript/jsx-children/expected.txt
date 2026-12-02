@@ -1,0 +1,7 @@
+# Card.tsx
+mode: structure
+added                 —             → 1:36-44        ", footer"
+added                 —             → 4:7-15         "<header>"
+added                 —             → 6:7-16         "</header>"
+added                 —             → 9:29-71        "className={item.done ? 'done' : undefined}"
+added                 —             → 14:7-44        "{footer && <footer>{footer}</footer>}"

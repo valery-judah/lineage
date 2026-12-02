@@ -1,0 +1,14 @@
+# What PyCharm shows for this case: written by scripts/compare-pycharm.mjs.
+# Each block: its kind and its lines before → after. Under it, the colored words:
+# ~ changed, + added, - removed, with line:column.
+
+# scores.py
+changed  2 → 2
+    + 2:15 "="
+changed  4-6 → 4-6
+    + 4:17 "-"
+    ~ 5:17 "equal" → 5:17 "negative"
+    + 6:13 "abs("
+    + 6:30 ")"
+changed  8 → 8
+    + 8:25 "="

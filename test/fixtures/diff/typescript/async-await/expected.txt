@@ -1,0 +1,15 @@
+# users.ts
+mode: structure
+added                 —             → 1:8-13         "async"
+updated               2:3-9         → 2:3-3:27       "return" → "try { const response = await"
+added (formatting)    —             → 3:53-54        ";"
+updated               3:5-24        → 4:5-23         ".then((response) =>" → "const data = await"
+added (formatting)    —             → 4:39-40        ";"
+updated               3:40-4:20     → 5:5-11         ") .then((data) =>" → "return"
+added (formatting)    —             → 5:27-28        ";"
+updated               4:36-5:22     → 6:3-18         ") .catch((error) =>" → "} catch (error)"
+  updated               4:36-5:6      → 6:3-5          ") ." → "}"
+  updated               5:11-12       → 6:10-11        "(" → ""
+  removed               5:19-22       → —              "=>"
+removed               8:6-7         → —              ")"
+removed (formatting)  8:7-8         → —              ";"

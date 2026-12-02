@@ -1,0 +1,14 @@
+# What PyCharm shows for this case: written by scripts/compare-pycharm.mjs.
+# Each block: its kind and its lines before → after. Under it, the colored words:
+# ~ changed, + added, - removed, with line:column.
+
+# stats.py
+changed  1-2 → 1-2
+    - 1:18 "    "
+    - 2:37 "    "
+removed  5 → —
+changed  7 → 6
+    - 7:29 "  "
+added    — → 11-12
+changed  13 → 14
+    - 13:46 "\t"

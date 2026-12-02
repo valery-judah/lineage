@@ -1,0 +1,7 @@
+# notify.py
+mode: structure
+updated               2:84-120      → 2:84-135       "EUR has shipped and will arrive on" → "{order.currency} has shipped and should arrive on"
+  updated               2:85-88       → 2:85-101       "EUR" → "{order.currency}"
+  updated               2:105-109     → 2:118-124      "will" → "should"
+updated               3:87-88       → 3:87-89        ">" → ">="
+  added                 —             → 3:88-89        "="

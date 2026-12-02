@@ -1,0 +1,5 @@
+# Codecs.scala
+mode: structure
+updated               2:3-15        → 2:3-8          "implicit val" → "given"
+updated               3:3-15        → 3:3-8          "implicit val" → "given"
+updated               5:27-35       → 5:27-32        "implicit" → "using"

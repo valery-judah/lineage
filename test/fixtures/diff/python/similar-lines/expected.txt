@@ -1,0 +1,7 @@
+# columns.py
+mode: structure
+added                 —             → 5:5-28         "(\"phone\", \"Phone\", 15),"
+updated               5:7-14        → 6:7-17         "created" → "created_at"
+updated               5:18-25       → 6:21-31        "Created" → "Created at"
+  added                 —             → 6:28-31        "at"
+updated               5:28-30       → 6:34-36        "12" → "16"

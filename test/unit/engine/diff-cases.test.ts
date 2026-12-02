@@ -148,7 +148,7 @@ describe('structure diff', () => {
           : `${part.kind} ${textOf(after, part.after) || textOf(before, part.before)}`,
       ),
     );
-    expect(parts).toEqual([['added TTL '], ['added =60'], [], ['monotonic → time']]);
+    expect(parts).toEqual([['added TTL '], [], []]);
     // Where code added or removed would be on the other side: the start of its line up to "|".
     const placeOf = (kind: 'added' | 'removed', text: string) => {
       const own = (c: Change) =>
@@ -158,6 +158,7 @@ describe('structure diff', () => {
       const at = change?.anchor ?? -1;
       return `${other.slice(other.lastIndexOf('\n', at - 1) + 1, at).trimStart()}|`;
     };
+    expect(placeOf('added', '=60')).toBe('def __init__(self, ttl|');
     expect(placeOf('added', ', None')).toBe('entry = self._data.get(key|');
     expect(placeOf('removed', '# key -> value')).toBe('self._data = {}|');
     expect(placeOf('removed', 'del self._data[key]')).toBe('if time.time() > expires:|');
@@ -172,6 +173,103 @@ describe('structure diff', () => {
       ['updated', 'total_score', 'transaction_total_score'],
       ['added', '', 'invoice_total_score=None,'],
       ['updated', 'total_score', 'statement_total_score'],
+    ]);
+  });
+
+  it('python/elif-chain: the changed elif keeps its partner, and the new elif is added', async () => {
+    const { result, before, after } = await diffOne('python/elif-chain');
+    expect(ofKind(result.changes, 'moved')).toEqual([]);
+    const updates = ofKind(result.changes, 'updated');
+    expect(updates.map((c) => [textOf(before, c.before), textOf(after, c.after)])).toContainEqual([
+      '==',
+      'in (',
+    ]);
+    const added = ofKind(result.changes, 'added').map((c) => textOf(after, c.after));
+    expect(added).toContain('elif country == "NL":\n        rate = 5.5');
+  });
+
+  it('python/call-arguments: swapped arguments show one move and no lone commas', async () => {
+    const { result, before, after } = await diffOne('python/call-arguments');
+    const texts = result.changes.flatMap((c) => [textOf(before, c.before), textOf(after, c.after)]);
+    expect(texts.filter((text) => text.trim() === ',')).toEqual([]);
+    expect(ofKind(result.changes, 'moved').map((c) => textOf(before, c.before))).toEqual([
+      'config.workers',
+    ]);
+  });
+
+  it('typescript/interface-fields: a union type extended at its end shows only the addition', async () => {
+    const { result, after } = await diffOne('typescript/interface-fields');
+    expect(ofKind(result.changes, 'moved')).toEqual([]);
+    expect(ofKind(result.changes, 'added').map((c) => textOf(after, c.after))).toContain(
+      "| 'cancelled'",
+    );
+  });
+
+  it('javascript/var-to-const: a function that became an arrow function keeps its ")" and "}"', async () => {
+    const { result, before, after } = await diffOne('javascript/var-to-const');
+    // The callbacks' last lines, `});`, stay unchanged.
+    const closing = (text: string) =>
+      [...text.matchAll(/^\}\);$/gm)].map((match) => match.index as number);
+    const touches = (range: TextRange | undefined, starts: number[]) =>
+      range !== undefined && starts.some((start) => range.end > start && range.start < start + 3);
+    expect(closing(before)).toHaveLength(2);
+    expect(
+      result.changes.filter(
+        (c) => touches(c.before, closing(before)) || touches(c.after, closing(after)),
+      ),
+    ).toEqual([]);
+    expect(ofKind(result.changes, 'removed').map((c) => textOf(before, c.before))).toEqual([
+      'function',
+      'function',
+    ]);
+  });
+
+  it('scala/givens: implicit val → given, with no "=" → "=" update', async () => {
+    const { result, before, after } = await diffOne('scala/givens');
+    expect(
+      result.changes.map((c) => [c.kind, textOf(before, c.before), textOf(after, c.after)]),
+    ).toEqual([
+      ['updated', 'implicit val', 'given'],
+      ['updated', 'implicit val', 'given'],
+      ['updated', 'implicit', 'using'],
+    ]);
+  });
+
+  it('scala/collection-chain: a call added on its own line leaves the line above alone', async () => {
+    const { result, after } = await diffOne('scala/collection-chain');
+    const added = ofKind(result.changes, 'added').find(
+      (c) => textOf(after, c.after) === '.filter(_.paid)',
+    );
+    expect(added?.after?.start).toBe(after.indexOf('.filter'));
+    expect(result.changes.some((c) => textOf(after, c.after).startsWith('orders'))).toBe(false);
+  });
+
+  it('python/similar-lines: a tuple added above a similar one is added, and the old one changes', async () => {
+    const { result, before, after } = await diffOne('python/similar-lines');
+    expect(ofKind(result.changes, 'added').map((c) => textOf(after, c.after))).toEqual([
+      '("phone", "Phone", 15),',
+    ]);
+    expect(
+      ofKind(result.changes, 'updated').map((c) => [
+        textOf(before, c.before),
+        textOf(after, c.after),
+      ]),
+    ).toEqual([
+      ['created', 'created_at'],
+      ['Created', 'Created at'],
+      ['12', '16'],
+    ]);
+  });
+
+  it('swapped names still show as changed, without their commas', async () => {
+    const before = 'g(a, b)\n';
+    const after = 'g(b, a)\n';
+    const result = await engine.diff('python', before, after);
+    expect(
+      result.changes.map((c) => [c.kind, textOf(before, c.before), textOf(after, c.after)]),
+    ).toEqual([
+      ['added', '', 'b'],
+      ['removed', 'b', ''],
     ]);
   });
 

@@ -1,0 +1,16 @@
+# What PyCharm shows for this case: written by scripts/compare-pycharm.mjs.
+# Each block: its kind and its lines before → after. Under it, the colored words:
+# ~ changed, + added, - removed, with line:column.
+
+# export.py
+changed  2-3 → 2-3
+    - 2:1 "    if compress:⏎    "
+    + 3:1 "    if compress:⏎"
+changed  5-7 → 5
+    - 5:1 "    "
+    - 6:1 "    else:⏎        write(path, encode(rows))⏎"
+changed  11-16 → 9-11
+    - 11:1 "    try:⏎    "
+    - 13:1 "    "
+    - 14:1 "    "
+    - 15:1 "    except OSError:⏎        return {}⏎"

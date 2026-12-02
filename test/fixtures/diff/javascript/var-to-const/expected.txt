@@ -1,0 +1,16 @@
+# server.js
+mode: structure
+updated               1:1-4         → 1:1-6          "var" → "const"
+updated               2:1-4         → 2:1-6          "var" → "const"
+removed               4:20-28       → —              "function"
+added                 —             → 4:31-33        "=>"
+updated               5:7-11        → 5:7-11         "send" → "json"
+added                 —             → 5:12-21        "{ status:"
+added                 —             → 5:27-28        "}"
+removed               8:18-26       → —              "function"
+added                 —             → 8:12-31        "process.env.PORT ||"
+added                 —             → 8:41-43        "=>"
+updated               9:15-34       → 9:15-57        "'listening on 3000'" → "`listening on ${process.env.PORT || 3000}`"
+  updated               9:15-16       → 9:15-16        "'" → "`"
+  added                 —             → 9:29-51        "${process.env.PORT ||"
+  updated               9:33-34       → 9:55-57        "'" → "}`"

@@ -1,0 +1,5 @@
+# account.py
+mode: structure
+added                 —             → 5:9-26         "self.history = []"
+added                 —             → 9:9-36         "self.history.append(amount)"
+added                 —             → 13:9-16:34     "self.history.append(-amount) def statement(self):…"

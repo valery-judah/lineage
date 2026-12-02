@@ -1,0 +1,10 @@
+# What PyCharm shows for this case: written by scripts/compare-pycharm.mjs.
+# Each block: its kind and its lines before → after. Under it, the colored words:
+# ~ changed, + added, - removed, with line:column.
+
+# Orders.scala
+changed  2 → 2
+    + 2:30 ", since: LocalDate"
+changed  6 → 6-8
+    ~ 6:5 "} yield" → 6:5 "  recent ="
+    + 6:23 "filter(_.date.isAfter(since)…nonEmpty⏎    } yield recent."

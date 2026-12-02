@@ -6,6 +6,7 @@ import type { ChangeKind } from '../../protocol/messages';
 import { otherSide, type PaneLayout, type PaneRange, type Side } from './layout';
 import {
   changedLines,
+  coversLine,
   type EndingChange,
   type HighlightPiece,
   highlightPieces,
@@ -300,7 +301,10 @@ export function inlineDecorations(
   const { doc, lines } = inline;
   const ranges: Range<Decoration>[] = [];
   const moves: InlineMove[] = [];
-  /** Inline lines (0-based) touched by an edit, and by a move. A line with only moves is purple. */
+  /**
+   * Inline lines (0-based) touched by an edit, and by a move. A line with only moved code is
+   * purple; a line that keeps code of its own next to moved code counts as edited.
+   */
   const edited = new Set<number>();
   const movedLines = new Set<number>();
 
@@ -336,8 +340,9 @@ export function inlineDecorations(
       const counts = !change.formatting || showFormatting;
       for (const part of parts) {
         if (!counts) continue;
-        const line = doc.lineAt(part.from).number - 1;
-        (change.kind === 'moved' ? movedLines : edited).add(line);
+        const line = doc.lineAt(part.from).number;
+        const movedLine = change.kind === 'moved' && coversLine(doc, line, part);
+        (movedLine ? movedLines : edited).add(line - 1);
       }
       if (change.formatting || change.kind === 'moved') {
         const partnerLine = partner && otherDoc.lineAt(partner.from).number;

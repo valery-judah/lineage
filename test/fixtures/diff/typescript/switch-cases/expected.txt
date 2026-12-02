@@ -1,0 +1,5 @@
+# reducer.ts
+mode: structure
+updated               6:53-54       → 6:53-57        "i" → "item"
+updated               6:59-60       → 6:62-66        "i" → "item"
+added                 —             → 7:5-8:38       "case 'clear': return { ...state, items: [] };"

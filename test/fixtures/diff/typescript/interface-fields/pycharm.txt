@@ -1,0 +1,11 @@
+# What PyCharm shows for this case: written by scripts/compare-pycharm.mjs.
+# Each block: its kind and its lines before → after. Under it, the colored words:
+# ~ changed, + added, - removed, with line:column.
+
+# order.ts
+changed  3-4 → 3-4
+    ~ 3:3 "customer" → 3:3 "customerId"
+    + 4:9 " readonly"
+added    — → 6
+changed  9 → 10
+    + 10:48 " | 'cancelled'"

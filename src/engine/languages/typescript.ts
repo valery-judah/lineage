@@ -37,6 +37,17 @@ export const typescript: LanguageConfig = {
   isFormattingToken(node) {
     return node.type === ';' || isTrailingComma(node);
   },
+
+  interchangeableTypes: [
+    [
+      'function_declaration',
+      'function_expression',
+      'arrow_function',
+      'generator_function',
+      'generator_function_declaration',
+    ],
+    ['variable_declaration', 'lexical_declaration'],
+  ],
 };
 
 /** TSX also parses JavaScript and JSX, because the TypeScript grammar is built on the JavaScript one. */

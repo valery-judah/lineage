@@ -110,12 +110,13 @@ export function extractChanges(
       const first1 = gap1[0];
       const first2 = gap2[0];
       if (free1 && free2 && first1 && first2 && !formattingOnly) {
-        // Something replaced in place: one change covering both sides.
-        changes.push({
-          kind: 'updated',
-          before: { start: first1.start, end: (gap1.at(-1) as SyntaxNode).end },
-          after: { start: first2.start, end: (gap2.at(-1) as SyntaxNode).end },
-        });
+        // Something replaced in place: one change covering both sides. Nothing to show when the
+        // text is the same, such as an "=" whose parent changed kind.
+        const range1 = { start: first1.start, end: (gap1.at(-1) as SyntaxNode).end };
+        const range2 = { start: first2.start, end: (gap2.at(-1) as SyntaxNode).end };
+        if (!sameText(before.text, range1, after.text, range2)) {
+          changes.push({ kind: 'updated', before: range1, after: range2 });
+        }
         continue;
       }
       for (const node of gap1) {
@@ -265,7 +266,8 @@ function alignLines(mapping: Mapping, moved: SyntaxNode[]): [number, number][] {
 
 /**
  * A removed piece and an added piece between the same unchanged tokens are one replacement,
- * such as `const f =` → `function f`. Reports them as one update.
+ * such as `const f =` → `function f`. Reports them as one update, or as nothing when the two
+ * texts are the same, such as the "=" of `implicit val x = …` → `given x = …`.
  */
 function pairReplacements(changes: Change[], mapping: Mapping): Change[] {
   const leaves1 = mapping.before.nodes.filter((n) => n.children.length === 0);
@@ -288,13 +290,19 @@ function pairReplacements(changes: Change[], mapping: Mapping): Change[] {
       const partner = addedByKey.get(key);
       if (partner?.after && !paired.has(partner)) {
         paired.add(partner);
-        result.push({ kind: 'updated', before: change.before, after: partner.after });
+        if (!sameText(mapping.before.text, change.before, mapping.after.text, partner.after)) {
+          result.push({ kind: 'updated', before: change.before, after: partner.after });
+        }
         continue;
       }
     }
     result.push(change);
   }
   return result.filter((change) => !paired.has(change));
+}
+
+function sameText(text1: string, range1: TextRange, text2: string, range2: TextRange): boolean {
+  return text1.slice(range1.start, range1.end) === text2.slice(range2.start, range2.end);
 }
 
 function rangeOf(node: SyntaxNode): TextRange {

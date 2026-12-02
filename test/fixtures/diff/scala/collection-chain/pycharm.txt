@@ -1,0 +1,13 @@
+# What PyCharm shows for this case: written by scripts/compare-pycharm.mjs.
+# Each block: its kind and its lines before → after. Under it, the colored words:
+# ~ changed, + added, - removed, with line:column.
+
+# Ranking.scala
+changed  2 → 2
+    + 2:38 ", limit: Int = 10"
+added    — → 4
+changed  7-8 → 8-9
+    + 8:14 " { case "
+    - 7:15 "-"
+    ~ 7:17 "._2)" → 8:24 ", total) => -total }"
+    ~ 8:13 "10" → 9:13 "limit"

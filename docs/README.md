@@ -16,5 +16,6 @@ The root [README](../README.md) is the Marketplace page: what Lineage does, in s
 
 - [features.md](features.md) is the feature list, with priorities and where each feature comes from, and the work queue from the PyCharm review. Mark an item done there when it ships.
 - [pycharm-review.md](pycharm-review.md) records what was compared with PyCharm, which settings and behaviors were worth adding, and which differences were kept on purpose.
+- [pycharm-diff.md](pycharm-diff.md) explains how PyCharm's diff pairs lines and words, and lists where Lineage's diff shows the test cases differently.
 
 Keep the user guide and the README in step with the code. The feature list and the PyCharm review are planning records; they can lag behind.

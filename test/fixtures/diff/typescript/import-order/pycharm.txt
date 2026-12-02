@@ -1,0 +1,11 @@
+# What PyCharm shows for this case: written by scripts/compare-pycharm.mjs.
+# Each block: its kind and its lines before → after. Under it, the colored words:
+# ~ changed, + added, - removed, with line:column.
+
+# index.ts
+changed  1-2 → 1
+    + 1:9 " readFile,"
+    - 2:1 "import { formatReport, type Report } from './report';⏎"
+changed  5 → 4
+    ~ 5:10 "readFile" → 4:10 "formatReport, type Report"
+    ~ 5:27 "node:fs/promises" → 4:44 "./report"

@@ -1,0 +1,14 @@
+# What PyCharm shows for this case: written by scripts/compare-pycharm.mjs.
+# Each block: its kind and its lines before → after. Under it, the colored words:
+# ~ changed, + added, - removed, with line:column.
+
+# invoice.py
+changed  11-14 → 11-14
+    ~ 11:19 "lst" → 11:19 "items"
+    ~ 12:5 "t" → 12:5 "subtotal"
+    ~ 13:17 "lst" → 13:17 "items"
+    ~ 14:9 "t" → 14:9 "subtotal"
+changed  16-18 → 16-18
+    ~ 16:9 "t -= t" → 16:9 "subtotal -= subtotal"
+    ~ 17:11 "t" → 17:11 "subtotal"
+    ~ 18:18 "t" → 18:18 "subtotal"

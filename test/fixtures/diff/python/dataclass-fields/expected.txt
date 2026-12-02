@@ -1,0 +1,8 @@
+# invoice.py
+mode: structure
+added                 —             → 4:11-24        "(frozen=True)"
+updated               7:5-13        → 7:5-16         "customer" → "customer_id"
+updated               7:15-18       → 7:18-21        "str" → "int"
+updated               8:13-18       → 8:13-20        "float" → "Decimal"
+added                 —             → 9:5-26         "currency: str = \"EUR\""
+added                 —             → 11:15-20       "[str]"

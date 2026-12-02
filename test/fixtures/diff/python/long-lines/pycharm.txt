@@ -1,0 +1,9 @@
+# What PyCharm shows for this case: written by scripts/compare-pycharm.mjs.
+# Each block: its kind and its lines before → after. Under it, the colored words:
+# ~ changed, + added, - removed, with line:column.
+
+# notify.py
+changed  2-3 → 2-3
+    ~ 2:85 "EUR" → 2:85 "{order.currency}"
+    ~ 2:105 "will" → 2:118 "should"
+    + 3:88 "="

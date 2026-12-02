@@ -1,0 +1,14 @@
+# What PyCharm shows for this case: written by scripts/compare-pycharm.mjs.
+# Each block: its kind and its lines before → after. Under it, the colored words:
+# ~ changed, + added, - removed, with line:column.
+
+# Card.tsx
+changed  1 → 1
+    + 1:36 ", footer"
+changed  4 → 4-6
+    + 4:1 "      <header>⏎  "
+    + 6:1 "      </header>⏎"
+changed  7 → 9-11
+    ~ 7:28 ">" → 9:28 " className={item.done ? 'done' : undefined}>⏎            "
+    + 10:25 "⏎          "
+added    — → 14

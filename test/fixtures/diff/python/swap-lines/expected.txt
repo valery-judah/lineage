@@ -1,0 +1,4 @@
+# client.py
+mode: structure
+moved                 2:5-26        → 3:5-26         "host = config[\"host\"]"
+moved                 8:5-29        → 7:5-29         "client.retries = retries"

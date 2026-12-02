@@ -10,10 +10,17 @@ export class Mapping {
   constructor(
     readonly before: SyntaxTree,
     readonly after: SyntaxTree,
+    /** The type nodes are matched by: types that can stand in for each other share one. */
+    readonly kindOf: (type: string) => string = (type) => type,
   ) {
     this.toAfter = new Int32Array(before.nodes.length).fill(-1);
     this.toBefore = new Int32Array(after.nodes.length).fill(-1);
     this.complete = new Uint8Array(before.nodes.length);
+  }
+
+  /** True when the two nodes have the same type, or types that can stand in for each other. */
+  sameKind(a: SyntaxNode, b: SyntaxNode): boolean {
+    return a.type === b.type || this.kindOf(a.type) === this.kindOf(b.type);
   }
 
   afterOf(node: SyntaxNode): SyntaxNode | undefined {
