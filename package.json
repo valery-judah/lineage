@@ -1331,6 +1331,7 @@
     "watch:webview": "vite build --watch",
     "grammars": "node scripts/build-grammars.mjs",
     "test-repos": "node scripts/make-test-repos.mjs",
+    "test-repos:pack": "node scripts/pack-test-repos.mjs",
     "diff": "node out/engine-cli.mjs",
     "preview": "node scripts/preview-webview.mjs",
     "typecheck": "tsc -p src/extension && tsc -p src/engine && tsc -p src/webview && tsc -p test/unit && tsc -p test/integration",

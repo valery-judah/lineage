@@ -33,6 +33,7 @@ if (!changes) {
 }
 
 const vsix = `${manifest.name}-${version}.vsix`;
+const testRepos = `${manifest.name}-test-repos-${version}.tar.gz`;
 const repository = (manifest.repository?.url ?? '').replace(/^git\+/, '').replace(/\.git$/, '');
 const vscodeVersion = (manifest.engines?.vscode ?? '').replace(/^\^/, '').replace(/\.0$/, '');
 
@@ -48,6 +49,10 @@ const notes = `## Installing
 3. Reload any VS Code windows that were already open.
 
 The same file works on macOS, Windows, and Linux. It needs VS Code ${vscodeVersion} or later, Git 2.30 or later, and VS Code's built-in Git extension turned on.
+
+## Test repositories
+
+\`${testRepos}\` has Git repositories for trying Lineage and showing it: blame and file history, a commit graph, a merge and a rebase stopped on conflicts, every case of the structure diff, and files with unusual names. Unpack it, then open one of its folders in VS Code; \`README.txt\` says what each one shows. To start over, unpack it again.
 
 ## Changes
 

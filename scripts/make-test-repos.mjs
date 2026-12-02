@@ -366,9 +366,11 @@ def truncate(text, length, suffix="…"):
   repo.commit('Add truncate()');
   repo.git('tag', 'v1.1.0');
 
-  // A local bare repo serves as "origin", so fetch and push work without a network.
+  // A local bare repo serves as "origin", so fetch and push work without a network. The path is
+  // relative, so the repos still work when moved or unpacked somewhere else (see
+  // pack-test-repos.mjs); Git reads it from the repo's top folder.
   const origin = await Repo.init('history-origin.git', { bare: true });
-  repo.git('remote', 'add', 'origin', origin.dir);
+  repo.git('remote', 'add', 'origin', '../history-origin.git');
   repo.git('push', '-q', '-u', 'origin', 'main');
   repo.git('push', '-q', 'origin', '--tags');
   // A second remote with a GitHub URL, for building "open on remote" links. Nothing is fetched from it.
@@ -478,7 +480,8 @@ def _is_word_boundary(text, start, end):
   );
   repo.git('stash', 'push', '-q', '-m', 'WIP: README badges');
 
-  // feature/search checked out in a second worktree.
+  // feature/search checked out in a second worktree. Git links worktrees with absolute paths, so
+  // pack-test-repos.mjs leaves it out.
   repo.git('worktree', 'add', '-q', join(outDir, 'history-worktree'), 'feature/search');
 
   // Working tree: unstaged, staged, partly staged, and untracked changes.
@@ -882,7 +885,7 @@ const PNG_A =
 const PNG_B =
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=';
 
-async function makeEdgeCases(submoduleUrl) {
+async function makeEdgeCases() {
   const repo = await Repo.init('edge-cases');
 
   repo.as('alice', '2026-11-02T10:00:00');
@@ -916,6 +919,9 @@ async function makeEdgeCases(submoduleUrl) {
   await chmod(join(repo.dir, 'run.sh'), 0o755);
   repo.commit('Edit files, replace the image, make run.sh executable');
 
+  // The history repo's origin as a submodule. Its URL is relative to this repo's folder, so the
+  // repos still work when moved; Git writes absolute ones to the local configs, which are made
+  // relative too.
   repo.as('carol', '2026-11-04T10:00:00');
   repo.git(
     '-c',
@@ -923,9 +929,14 @@ async function makeEdgeCases(submoduleUrl) {
     'submodule',
     'add',
     '-q',
-    submoduleUrl,
+    '../history-origin.git',
     'vendor/textkit',
   );
+  repo.git('config', 'submodule.vendor/textkit.url', '../history-origin.git');
+  execFileSync('git', ['config', 'remote.origin.url', '../../../history-origin.git'], {
+    cwd: join(repo.dir, 'vendor/textkit'),
+    env: { ...process.env, GIT_CONFIG_GLOBAL: devNull, GIT_CONFIG_NOSYSTEM: '1' },
+  });
   repo.commit('Add textkit as a submodule');
 
   repo.git('checkout', '-q', '--detach');
@@ -1055,7 +1066,7 @@ await makeGraph();
 await makeFileChart();
 await makeMergeConflict();
 await makeRebaseConflict();
-await makeEdgeCases(join(outDir, 'history-origin.git'));
+await makeEdgeCases();
 await makeEmpty();
 
 console.log(`Test repos in ${outDir}:`);

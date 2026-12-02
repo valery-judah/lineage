@@ -23,6 +23,7 @@ pnpm run build
 | `pnpm run package`                                    | Build a production `.vsix` (see [publishing](docs/publishing.md))                         |
 | `docker build --output type=local,dest=. .`           | Run every check and build the `.vsix` in Docker, the way CI does                          |
 | `pnpm run test-repos`                                 | Rebuild the test Git repos in `test/repos/` (see below)                                   |
+| `pnpm run test-repos:pack`                            | Pack the test repos into `lineage-test-repos-<version>.tar.gz` (see below)                |
 | `pnpm run diff -- <old> <new>`                        | Run the diff engine on two files and print the changes                                    |
 | `pnpm run preview`                                    | Show the webviews in a browser at http://localhost:5180 (see below)                       |
 
@@ -39,6 +40,8 @@ Webview code is loaded when a panel opens, so after changing it, rebuild and rel
 `pnpm run test-repos` builds Git repos in `test/repos/` (not committed) for trying the extension and comparing it with other Git tools. The list of repos and what each one contains is at the top of `scripts/make-test-repos.mjs`. The diff cases and their expected results are in `test/fixtures/diff/README.md`.
 
 Commands that change a test repo (merges, rebases, staging) leave it changed. Run `pnpm run test-repos` again to start over.
+
+The script needs only Node.js and Git, so it builds the same repos on another computer: clone this repository and run `node scripts/make-test-repos.mjs <folder>`. Each release also has them as `lineage-test-repos-<version>.tar.gz`, for trying Lineage or showing it on a computer without Node.js: unpack it and open a folder in VS Code. `pnpm run test-repos:pack` makes the same archive. It leaves out the history repo's second worktree, since Git links worktrees with absolute paths; `README.txt` in the archive says how to add it back. The repos' remote and submodule use relative paths, so they work wherever the archive is unpacked.
 
 ## Webview preview
 

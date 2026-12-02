@@ -1,8 +1,9 @@
 name: Release
 
 # Pushing a version tag, such as v0.2.0, runs CI and publishes a GitHub release with the .vsix it
-# built. The tag has to match "version" in package.json, and CHANGELOG.md needs a section for that
-# version: the release notes come from it (see scripts/release-notes.mjs).
+# built and an archive of the test repos (see scripts/pack-test-repos.mjs). The tag has to match
+# "version" in package.json, and CHANGELOG.md needs a section for that version: the release notes
+# come from it (see scripts/release-notes.mjs).
 
 on:
   push:
@@ -59,11 +60,14 @@ jobs:
           name: vsix
           path: package
 
+      - name: Pack the test repos
+        run: node scripts/pack-test-repos.mjs package
+
       - name: Publish the release
         run: |
           if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
-            # The release was made by hand: replace its .vsix and keep its notes.
-            gh release upload "$GITHUB_REF_NAME" package/*.vsix --clobber
+            # The release was made by hand: replace its files and keep its notes.
+            gh release upload "$GITHUB_REF_NAME" package/*.vsix package/*.tar.gz --clobber
             exit 0
           fi
           node scripts/release-notes.mjs "$VERSION" > "$RUNNER_TEMP/notes.md"
@@ -72,5 +76,5 @@ jobs:
           if [ "$(node -p "require('./package.json').preview === true")" = true ]; then
             flags+=(--prerelease)
           fi
-          gh release create "$GITHUB_REF_NAME" package/*.vsix --verify-tag \
+          gh release create "$GITHUB_REF_NAME" package/*.vsix package/*.tar.gz --verify-tag \
             --title "Lineage $VERSION" --notes-file "$RUNNER_TEMP/notes.md" "${flags[@]}"
