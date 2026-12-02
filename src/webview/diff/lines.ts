@@ -79,6 +79,86 @@ export function changedLines(
   return result;
 }
 
+/**
+ * How a line of the side by side view is colored, as in PyCharm: a block with lines on both
+ * sides is "changed"; a block with lines on one side only is "added" or "removed". Lines with
+ * only moved code are "moved".
+ */
+export type LineKind = 'added' | 'removed' | 'changed' | 'moved';
+
+/**
+ * The kind of each colored line on each side, by line number (1-based). Lines with only
+ * formatting changes aren't colored.
+ */
+export function lineKinds(
+  layouts: Record<Side, PaneLayout>,
+  alignment: readonly [number, number][],
+  endings: Record<Side, readonly EndingChange[]>,
+  lineCounts: Record<Side, number>,
+): Record<Side, Map<number, LineKind>> {
+  const sides = ['before', 'after'] as const;
+  /** Lines (0-based) with an edit, and lines with moved code. An edit wins over a move. */
+  const edited: Record<Side, Set<number>> = { before: new Set(), after: new Set() };
+  const moved: Record<Side, Set<number>> = { before: new Set(), after: new Set() };
+  for (const side of sides) {
+    const { doc, changes, modifiedLines } = layouts[side];
+    for (const { change, range } of changes) {
+      if (range.to <= range.from || change.formatting) continue;
+      const lines = change.kind === 'moved' ? moved[side] : edited[side];
+      const first = doc.lineAt(range.from).number - 1;
+      const last = doc.lineAt(range.to).number - 1;
+      for (let line = first; line <= last; line++) lines.add(line);
+    }
+    // Lines shown next to an edit, and changed line endings, unless the line has moved code.
+    const extra = [...modifiedLines.map((line) => line - 1), ...endings[side].map((e) => e.line)];
+    for (const line of extra) {
+      if (line < doc.lines && !moved[side].has(line)) edited[side].add(line);
+    }
+  }
+
+  const kinds: Record<Side, Map<number, LineKind>> = { before: new Map(), after: new Map() };
+  const oneSided = (side: Side): LineKind => (side === 'before' ? 'removed' : 'added');
+  for (const hunk of hunksOf(inlineLines(alignment, edited, lineCounts))) {
+    const both =
+      hunk.before.some((line) => edited.before.has(line)) &&
+      hunk.after.some((line) => edited.after.has(line));
+    for (const side of sides) {
+      for (const line of hunk[side]) {
+        if (edited[side].has(line)) kinds[side].set(line + 1, both ? 'changed' : oneSided(side));
+      }
+    }
+  }
+  for (const side of sides) {
+    // Lines outside the engine's line count, such as the empty line after a final line break.
+    for (const line of edited[side]) {
+      if (!kinds[side].has(line + 1)) kinds[side].set(line + 1, oneSided(side));
+    }
+    for (const line of moved[side]) {
+      if (!edited[side].has(line)) kinds[side].set(line + 1, 'moved');
+    }
+  }
+  return kinds;
+}
+
+/** Lines (1-based, inclusive) of one kind, for a mark on the scrollbar. */
+export interface KindSpan {
+  from: number;
+  to: number;
+  kind: LineKind;
+}
+
+/** Runs of neighboring lines of the same kind. */
+export function kindSpans(kinds: ReadonlyMap<number, LineKind>): KindSpan[] {
+  const spans: KindSpan[] = [];
+  for (const line of [...kinds.keys()].sort((a, b) => a - b)) {
+    const kind = kinds.get(line) as LineKind;
+    const last = spans.at(-1);
+    if (last && last.kind === kind && last.to === line - 1) last.to = line;
+    else spans.push({ from: line, to: line, kind });
+  }
+  return spans;
+}
+
 /** Hidden blocks must hide at least this many lines; a smaller one isn't worth a click. */
 export const MIN_FOLDED_LINES = 3;
 

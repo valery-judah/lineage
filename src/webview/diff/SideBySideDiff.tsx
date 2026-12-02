@@ -17,12 +17,16 @@ import {
   hunkActionLines,
   hunksOf,
   inlineLines,
+  kindSpans,
+  type LineKind,
+  lineKinds,
   moveLines,
   realLineCount,
   rowSelection,
   sideBySideFolds,
 } from './lines';
 import { goToChange, type NavigationState, stopPositions, type Target } from './navigation';
+import { changeOverview } from './overview';
 import { blockGutter, type StagingControls, selectionListener } from './staging-ui';
 import { applySyntax, syntaxExtension } from './syntax';
 import type { SyntaxRuns } from './use-syntax';
@@ -81,6 +85,7 @@ export const SideBySideDiff = forwardRef<FileDiffHandle, DiffViewProps>(function
       before: realLineCount(data.before.text, layouts.before.doc),
       after: realLineCount(data.after.text, layouts.after.doc),
     };
+    const kinds = lineKinds(layouts, data.result.alignment, endings, lineCounts);
     const regions = collapseUnchanged
       ? sideBySideFolds(data.result.alignment, changed, lineCounts, contextLines)
       : [];
@@ -106,6 +111,7 @@ export const SideBySideDiff = forwardRef<FileDiffHandle, DiffViewProps>(function
         side,
         layouts,
         endings: endings[side],
+        kinds: kinds[side],
         folds: regions.map((region, id) => ({ id, ...region[side] })),
         parent: parents[side],
         jump,
@@ -230,6 +236,7 @@ interface ViewOptions {
   side: Side;
   layouts: Record<Side, PaneLayout>;
   endings: EndingChange[];
+  kinds: Map<number, LineKind>;
   folds: Fold[];
   parent: HTMLElement;
   jump: (side: Side, from: number, to: number) => void;
@@ -243,6 +250,7 @@ function createView({
   side,
   layouts,
   endings,
+  kinds,
   folds,
   parent,
   jump,
@@ -265,8 +273,9 @@ function createView({
         vscodeTheme,
         fill ? [] : pageTheme,
         EditorView.decorations.of(
-          changeDecorations(side, layout, layouts[otherSide(side)].doc, endings),
+          changeDecorations(side, layout, layouts[otherSide(side)].doc, kinds, endings),
         ),
+        fill ? changeOverview(kindSpans(kinds)) : [],
         foldExtension(folds, expand),
         flashExtension,
         syntaxExtension,
