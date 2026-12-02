@@ -2,7 +2,7 @@
 // carried into the gutters, so a changed block reads as one band from side to side.
 import { type Extension, RangeSet, type Text } from '@codemirror/state';
 import { GutterMarker, gutter, gutterLineClass } from '@codemirror/view';
-import type { LineKind } from './lines';
+import { type Insertion, insertionMark, type LineKind } from './lines';
 
 export class NumberMarker extends GutterMarker {
   constructor(readonly text: string) {
@@ -31,23 +31,33 @@ export function lineNumberGutter(side: 'before' | 'after'): Extension {
   });
 }
 
-class KindClass extends GutterMarker {
+class LineClass extends GutterMarker {
   constructor(override elementClass: string) {
     super();
   }
 }
 
-const KIND_CLASSES: Record<LineKind, KindClass> = {
-  added: new KindClass('cm-diff-gutter-added'),
-  removed: new KindClass('cm-diff-gutter-removed'),
-  changed: new KindClass('cm-diff-gutter-changed'),
-  moved: new KindClass('cm-diff-gutter-moved'),
-};
-
-/** Gives the gutter next to each changed line (1-based, in `kinds`) its line's color. */
-export function kindGutterClasses(doc: Text, kinds: ReadonlyMap<number, LineKind>): Extension {
-  const ranges = [...kinds]
-    .filter(([line]) => line <= doc.lines)
-    .map(([line, kind]) => KIND_CLASSES[kind].range(doc.line(line).from));
+/**
+ * Gives the gutter next to each changed line (1-based, in `kinds`) its line's color, and draws
+ * the thin lines of `insertions` through the gutter too.
+ */
+export function kindGutterClasses(
+  doc: Text,
+  kinds: ReadonlyMap<number, LineKind>,
+  insertions: readonly Insertion[] = [],
+): Extension {
+  const classes = new Map<number, string[]>();
+  const add = (line: number, className: string) => {
+    if (line >= 1 && line <= doc.lines)
+      classes.set(line, [...(classes.get(line) ?? []), className]);
+  };
+  for (const [line, kind] of kinds) add(line, `cm-diff-gutter-${kind}`);
+  for (const insertion of insertions) {
+    const { line, className } = insertionMark(insertion, doc.lines);
+    add(line, className);
+  }
+  const ranges = [...classes].map(([line, names]) =>
+    new LineClass(names.join(' ')).range(doc.line(line).from),
+  );
   return gutterLineClass.of(RangeSet.of(ranges, true));
 }

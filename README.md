@@ -25,7 +25,7 @@ The [user guide](docs/user-guide.md) describes each feature in full.
 ### Diff viewer
 
 - For TypeScript, JavaScript, Python, and Scala, the diff compares code by its structure: it finds moved code and links both places, and hides formatting-only changes (quote style, trailing commas) unless you turn them on. Other languages, and files with syntax errors, get a line diff.
-- Both sides stay aligned and scroll together. **F7** / **Shift+F7** move between changes, and when the diff was opened from a list of files (a commit, a comparison, or your staged or unstaged changes), F7 at the last change moves on to the next file.
+- As in PyCharm, the two sides of a file's diff aren't padded: they scroll together, and shapes between them join each block's two sides. **Align changes** in the gear menu pads them with blank lines instead. **F7** / **Shift+F7** move between changes, and when the diff was opened from a list of files (a commit, a comparison, or your staged or unstaged changes), F7 at the last change moves on to the next file.
 - The toolbar uses VS Code's icons, laid out as in PyCharm: ↑ ↓ for changes, ← → for files, a button that collapses unchanged code, side by side or inline (also **Alt+I**), and a gear menu for what the comparison ignores (whitespace, blank lines, letter case, line endings). Drag the line between the two sides to change their widths.
 - Changes are colored as in PyCharm: changed lines blue on both sides, added lines green, removed lines gray, moved code purple. Marks on the scrollbars show where the changes are.
 - Code is colored with your current VS Code theme, using the same grammars as the editor.
@@ -80,14 +80,14 @@ The [user guide](docs/user-guide.md) describes each feature in full.
 
 Every setting is under **Lineage** in the Settings editor. The main groups:
 
-| Settings              | What they control                                                                                           |
-| --------------------- | ----------------------------------------------------------------------------------------------------------- |
-| `lineage.blame.*`     | Current line, status bar, and file blame: on/off switches, text templates, width, compact style, age colors |
-| `lineage.dates.*`     | Date format (such as `YYYY-MM-DD HH:mm`), and whether to show the authored or the committed date            |
-| `lineage.diff.*`      | Diff layout, collapsing unchanged code, what the comparison ignores, F7 moving on to the next file          |
-| `lineage.merge.*`     | What the merge tool applies when it opens                                                                   |
-| `lineage.remotes.*`   | Whether file links point to a commit or a branch, and self-hosted servers                                   |
-| `lineage.autolinks.*` | Issue links in commit messages                                                                              |
+| Settings              | What they control                                                                                                    |
+| --------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| `lineage.blame.*`     | Current line, status bar, and file blame: on/off switches, text templates, width, compact style, age colors          |
+| `lineage.dates.*`     | Date format (such as `YYYY-MM-DD HH:mm`), and whether to show the authored or the committed date                     |
+| `lineage.diff.*`      | Diff layout, aligning changes, collapsing unchanged code, what the comparison ignores, F7 moving on to the next file |
+| `lineage.merge.*`     | What the merge tool applies when it opens                                                                            |
+| `lineage.remotes.*`   | Whether file links point to a commit or a branch, and self-hosted servers                                            |
+| `lineage.autolinks.*` | Issue links in commit messages                                                                                       |
 
 ### Turning features off
 

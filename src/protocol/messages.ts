@@ -84,6 +84,11 @@ export interface DiffViewSettings {
   ignoreLineEndings: boolean;
   /** F7 at the last change (Shift+F7 at the first) moves to the next (previous) file of the list. */
   continueToNextFile: boolean;
+  /**
+   * Pads the sides of a side by side diff so changed blocks sit side by side. When off, as in
+   * PyCharm, shapes join the blocks' two sides. Pages of several diffs always pad.
+   */
+  alignChanges: boolean;
 }
 
 export interface HistoryPosition {

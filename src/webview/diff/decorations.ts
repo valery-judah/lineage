@@ -3,7 +3,13 @@
 import { type Extension, type Range, StateEffect, StateField, type Text } from '@codemirror/state';
 import { Decoration, type DecorationSet, EditorView, WidgetType } from '@codemirror/view';
 import { otherSide, type PaneLayout, type PaneRange, type Side } from './layout';
-import type { EndingChange, InlineDoc, LineKind } from './lines';
+import {
+  type EndingChange,
+  type InlineDoc,
+  type Insertion,
+  insertionMark,
+  type LineKind,
+} from './lines';
 
 /** Line height in em; the theme uses the same value, so spacer heights match real lines. */
 export const LINE_HEIGHT = 1.5;
@@ -155,6 +161,17 @@ export function changeDecorations(
   }
 
   return Decoration.set(ranges, true);
+}
+
+/** The thin lines that show where blocks with no lines on this side would be. */
+export function insertionDecorations(doc: Text, insertions: readonly Insertion[]): DecorationSet {
+  return Decoration.set(
+    insertions.map((insertion) => {
+      const { line, className } = insertionMark(insertion, doc.lines);
+      return Decoration.line({ class: className }).range(doc.line(line).from);
+    }),
+    true,
+  );
 }
 
 /** A moved block in the inline view, and where its other end is. */

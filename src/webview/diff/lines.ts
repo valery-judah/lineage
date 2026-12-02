@@ -2,7 +2,7 @@
 // inline layout (one column). No DOM code, so it can be tested on its own.
 import { Text } from '@codemirror/state';
 import type { DiffViewData, DiffViewSettings } from '../../protocol/messages';
-import { counterpartLine, type PaneLayout, type PaneRange, type Side } from './layout';
+import { counterpartLine, otherSide, type PaneLayout, type PaneRange, type Side } from './layout';
 
 /** What each line ends with: "\n", "\r\n", "\r", or "" for the last line. One entry per line. */
 export function lineTerminators(text: string): string[] {
@@ -97,24 +97,7 @@ export function lineKinds(
   lineCounts: Record<Side, number>,
 ): Record<Side, Map<number, LineKind>> {
   const sides = ['before', 'after'] as const;
-  /** Lines (0-based) with an edit, and lines with moved code. An edit wins over a move. */
-  const edited: Record<Side, Set<number>> = { before: new Set(), after: new Set() };
-  const moved: Record<Side, Set<number>> = { before: new Set(), after: new Set() };
-  for (const side of sides) {
-    const { doc, changes, modifiedLines } = layouts[side];
-    for (const { change, range } of changes) {
-      if (range.to <= range.from || change.formatting) continue;
-      const lines = change.kind === 'moved' ? moved[side] : edited[side];
-      const first = doc.lineAt(range.from).number - 1;
-      const last = doc.lineAt(range.to).number - 1;
-      for (let line = first; line <= last; line++) lines.add(line);
-    }
-    // Lines shown next to an edit, and changed line endings, unless the line has moved code.
-    const extra = [...modifiedLines.map((line) => line - 1), ...endings[side].map((e) => e.line)];
-    for (const line of extra) {
-      if (line < doc.lines && !moved[side].has(line)) edited[side].add(line);
-    }
-  }
+  const { edited, moved } = coloredLines(layouts, endings);
 
   const kinds: Record<Side, Map<number, LineKind>> = { before: new Map(), after: new Map() };
   const oneSided = (side: Side): LineKind => (side === 'before' ? 'removed' : 'added');
@@ -138,6 +121,172 @@ export function lineKinds(
     }
   }
   return kinds;
+}
+
+/**
+ * The colored lines (0-based) of each side: lines with an edit, and lines with moved code only.
+ * Lines with only formatting changes aren't colored.
+ */
+function coloredLines(
+  layouts: Record<Side, PaneLayout>,
+  endings: Record<Side, readonly EndingChange[]>,
+): { edited: Record<Side, Set<number>>; moved: Record<Side, Set<number>> } {
+  /** An edit wins over a move. */
+  const edited: Record<Side, Set<number>> = { before: new Set(), after: new Set() };
+  const moved: Record<Side, Set<number>> = { before: new Set(), after: new Set() };
+  const sides = ['before', 'after'] as const;
+  for (const side of sides) {
+    const { doc, changes, modifiedLines } = layouts[side];
+    for (const { change, range } of changes) {
+      if (range.to <= range.from || change.formatting) continue;
+      const lines = change.kind === 'moved' ? moved[side] : edited[side];
+      const first = doc.lineAt(range.from).number - 1;
+      const last = doc.lineAt(range.to).number - 1;
+      for (let line = first; line <= last; line++) lines.add(line);
+    }
+    // Lines shown next to an edit, and changed line endings, unless the line has moved code.
+    const extra = [...modifiedLines.map((line) => line - 1), ...endings[side].map((e) => e.line)];
+    for (const line of extra) {
+      if (line < doc.lines && !moved[side].has(line)) edited[side].add(line);
+    }
+  }
+  for (const side of sides) {
+    for (const line of edited[side]) moved[side].delete(line);
+  }
+  return { edited, moved };
+}
+
+/**
+ * A block with no lines on one side, where a thin line on that side shows where its lines would
+ * be: above `line` (0-based), or below the last line when `line` is past it.
+ */
+export interface Insertion {
+  line: number;
+  kind: LineKind;
+}
+
+/** The line (1-based) whose edge shows an insertion, and the classes that draw it. */
+export function insertionMark(
+  insertion: Insertion,
+  docLines: number,
+): { line: number; className: string } {
+  const below = insertion.line >= docLines;
+  return {
+    line: below ? docLines : insertion.line + 1,
+    className: `${below ? 'cm-diff-insert-below' : 'cm-diff-insert'} cm-diff-insert-${insertion.kind}`,
+  };
+}
+
+/** Lines [start, end) (0-based). When empty, `start` is where lines would go: before that line. */
+export interface LineRange {
+  start: number;
+  end: number;
+}
+
+/**
+ * A changed block, for the shapes that connect its two sides: its lines on each side (an empty
+ * range on a side where it has none), and its color: "changed" when it has edits on both sides,
+ * "added" or "removed" when only one side has edits, "moved" when it only has moved code.
+ */
+export interface DiffBlock {
+  kind: LineKind;
+  before: LineRange;
+  after: LineRange;
+}
+
+export function diffBlocks(
+  layouts: Record<Side, PaneLayout>,
+  alignment: readonly [number, number][],
+  endings: Record<Side, readonly EndingChange[]>,
+  lineCounts: Record<Side, number>,
+): DiffBlock[] {
+  const { edited, moved } = coloredLines(layouts, endings);
+  const colored: Record<Side, Set<number>> = {
+    before: new Set([...edited.before, ...moved.before]),
+    after: new Set([...edited.after, ...moved.after]),
+  };
+  return hunksOf(inlineLines(alignment, colored, lineCounts)).map((hunk) => {
+    const editedOn = (side: Side) => hunk[side].some((line) => edited[side].has(line));
+    const kind: LineKind =
+      editedOn('before') && editedOn('after')
+        ? 'changed'
+        : editedOn('after')
+          ? 'added'
+          : editedOn('before')
+            ? 'removed'
+            : 'moved';
+    const range = (side: Side): LineRange => {
+      const lines = hunk[side];
+      const first = lines[0];
+      if (first !== undefined) return { start: first, end: (lines.at(-1) as number) + 1 };
+      const other = otherSide(side);
+      const at = insertionLine(alignment, other, hunk[other][0] ?? 0, lineCounts[side]);
+      return { start: at, end: at };
+    };
+    return { kind, before: range('before'), after: range('after') };
+  });
+}
+
+/**
+ * Where a line of one side that has no partner sits on the other side: the other side's line
+ * (0-based) it comes before, the next aligned one, or `otherLines` past the end.
+ */
+export function insertionLine(
+  alignment: readonly [number, number][],
+  side: Side,
+  line: number,
+  otherLines: number,
+): number {
+  const own: 0 | 1 = side === 'before' ? 0 : 1;
+  const other: 0 | 1 = side === 'before' ? 1 : 0;
+  const next = alignment.find((pair) => pair[own] > line);
+  return next ? next[other] : otherLines;
+}
+
+/**
+ * Where the two sides line up, for scrolling them together when they aren't padded: pairs of
+ * positions in lines from the top ([before, after]; 2.5 is the middle of the third line). Each
+ * aligned line pair gives its top and bottom; the sides end together.
+ */
+export function syncPoints(
+  alignment: readonly [number, number][],
+  lineCounts: Record<Side, number>,
+): [number, number][] {
+  const points: [number, number][] = [[0, 0]];
+  const add = (b: number, a: number) => {
+    const last = points.at(-1) as [number, number];
+    if (last[0] !== b || last[1] !== a) points.push([b, a]);
+  };
+  for (const [b, a] of alignment) {
+    add(b, a);
+    add(b + 1, a + 1);
+  }
+  const last = points.at(-1) as [number, number];
+  add(Math.max(lineCounts.before, last[0]), Math.max(lineCounts.after, last[1]));
+  return points;
+}
+
+/**
+ * Maps a position in lines on one side to the other side, through `points` (from `syncPoints`):
+ * aligned lines map to each other, and positions in between are spread evenly. Where one side
+ * has no lines (an added or removed block), the other side's block is passed over at once.
+ */
+export function mapLine(points: readonly [number, number][], from: Side, line: number): number {
+  const own: 0 | 1 = from === 'before' ? 0 : 1;
+  const other: 0 | 1 = from === 'before' ? 1 : 0;
+  // The last point at or above the line, and the one after it.
+  let low = 0;
+  let high = points.length - 1;
+  while (low < high) {
+    const mid = (low + high + 1) >> 1;
+    if ((points[mid] as [number, number])[own] <= line) low = mid;
+    else high = mid - 1;
+  }
+  const p = points[low] as [number, number];
+  const q = points[low + 1];
+  if (!q || p[own] > line) return p[other] + (line - p[own]);
+  const span = q[own] - p[own];
+  return p[other] + ((line - p[own]) / span) * (q[other] - p[other]);
 }
 
 /** Lines (1-based, inclusive) of one kind, for a mark on the scrollbar. */
@@ -432,11 +581,8 @@ export function blockPlace(
   if (first !== undefined) return { line: first + 1 };
   // The block is all in a gap between aligned lines, so the spacer is drawn before the next
   // aligned line on this side.
-  const own: 0 | 1 = side === 'before' ? 0 : 1;
-  const other: 0 | 1 = side === 'before' ? 1 : 0;
-  const otherFirst = hunk[side === 'before' ? 'after' : 'before'][0] ?? 0;
-  const next = alignment.find((pair) => pair[other] > otherFirst);
-  return { spacer: next ? next[own] : docLines };
+  const other = otherSide(side);
+  return { spacer: insertionLine(alignment, other, hunk[other][0] ?? 0, docLines) };
 }
 
 /**

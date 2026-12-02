@@ -4,6 +4,7 @@ import type { DiffViewData } from '../../../src/protocol/messages';
 import { layoutPanes, spacersFor } from '../../../src/webview/diff/layout';
 import {
   blockPlace,
+  diffBlocks,
   endingChanges,
   foldSpan,
   hunkActionLines,
@@ -11,12 +12,15 @@ import {
   inlineDoc,
   inlineFolds,
   inlineLines,
+  insertionLine,
   kindSpans,
   lineKinds,
   lineTerminators,
+  mapLine,
   realLineCount,
   rowSelection,
   sideBySideFolds,
+  syncPoints,
 } from '../../../src/webview/diff/lines';
 
 const set = (...lines: number[]) => new Set(lines);
@@ -400,5 +404,93 @@ describe('blockPlace', () => {
     expect(blockPlace({ before: [1, 2], after: [] }, 'after', alignment, 3)).toEqual({
       spacer: 1,
     });
+  });
+});
+
+describe('insertionLine', () => {
+  const alignment: [number, number][] = [
+    [0, 0],
+    [1, 3],
+  ];
+
+  it('finds the line on the other side that an unpaired line comes before', () => {
+    expect(insertionLine(alignment, 'after', 1, 2)).toBe(1);
+    expect(insertionLine(alignment, 'after', 2, 2)).toBe(1);
+  });
+
+  it('is past the end after the last aligned line', () => {
+    expect(insertionLine(alignment, 'after', 4, 2)).toBe(2);
+  });
+});
+
+describe('diffBlocks', () => {
+  it('gives each block its lines on both sides, empty where it has none', () => {
+    const data = {
+      before: { label: '', text: 'a\nb\nc\n' },
+      after: { label: '', text: 'a\nB\nc\nd\n' },
+      result: {
+        alignment: [
+          [0, 0],
+          [1, 1],
+          [2, 2],
+        ],
+        changes: [
+          { kind: 'updated', before: { start: 2, end: 3 }, after: { start: 2, end: 3 } },
+          { kind: 'added', after: { start: 6, end: 7 } },
+        ],
+      },
+    } as unknown as DiffViewData;
+    const layouts = layoutPanes(data);
+    const blocks = diffBlocks(
+      layouts,
+      data.result.alignment,
+      { before: [], after: [] },
+      { before: 3, after: 4 },
+    );
+    expect(blocks).toEqual([
+      { kind: 'changed', before: { start: 1, end: 2 }, after: { start: 1, end: 2 } },
+      { kind: 'added', before: { start: 3, end: 3 }, after: { start: 3, end: 4 } },
+    ]);
+  });
+});
+
+describe('syncPoints and mapLine', () => {
+  // Two lines added after line 0; then one line removed after the next aligned line.
+  const alignment: [number, number][] = [
+    [0, 0],
+    [1, 3],
+    [3, 4],
+  ];
+  const points = syncPoints(alignment, { before: 4, after: 5 });
+
+  it('lists where the sides line up, ending together', () => {
+    expect(points).toEqual([
+      [0, 0],
+      [1, 1],
+      [1, 3],
+      [2, 4],
+      [3, 4],
+      [4, 5],
+    ]);
+  });
+
+  it('maps aligned lines to each other and spreads the rest evenly', () => {
+    expect(mapLine(points, 'before', 0.5)).toBe(0.5);
+    expect(mapLine(points, 'after', 3.5)).toBe(1.5);
+    expect(mapLine(points, 'before', 3.5)).toBe(4.5);
+  });
+
+  it('passes over a block the other side doesn’t have', () => {
+    // The added lines (after 1–3) all map to where they'd go on the old side.
+    expect(mapLine(points, 'after', 1.5)).toBe(1);
+    expect(mapLine(points, 'after', 2.9)).toBe(1);
+    // From the old side, the line before the gap ends there, and the next one starts after it.
+    expect(mapLine(points, 'before', 1)).toBe(3);
+    // The removed line (before 2) maps to the top of after line 4.
+    expect(mapLine(points, 'before', 2.5)).toBe(4);
+  });
+
+  it('carries on past the ends', () => {
+    expect(mapLine(points, 'before', 6)).toBe(7);
   });
 });

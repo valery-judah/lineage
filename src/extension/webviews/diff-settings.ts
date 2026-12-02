@@ -20,6 +20,7 @@ export function readDiffSettings(): DiffViewSettings {
     ignoreCase: config.get('ignoreCase', false),
     ignoreLineEndings: config.get('ignoreLineEndings', true),
     continueToNextFile: config.get('continueToNextFile', true),
+    alignChanges: config.get('alignChanges', false),
   };
 }
 
