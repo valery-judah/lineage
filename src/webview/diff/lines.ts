@@ -417,6 +417,29 @@ export function hunkActionLines(hunks: readonly Hunk[], moves: readonly Hunk[]):
 }
 
 /**
+ * Where a block's controls go on one side of the side by side view: its first line there
+ * (1-based), or, when it has no lines on that side, the blank lines drawn in their place,
+ * identified by the spacer's `line` (see `Spacer`). `docLines` is that side's line count in
+ * CodeMirror, which places a spacer after the last line there.
+ */
+export function blockPlace(
+  hunk: Hunk,
+  side: Side,
+  alignment: readonly [number, number][],
+  docLines: number,
+): { line: number } | { spacer: number } {
+  const first = hunk[side][0];
+  if (first !== undefined) return { line: first + 1 };
+  // The block is all in a gap between aligned lines, so the spacer is drawn before the next
+  // aligned line on this side.
+  const own: 0 | 1 = side === 'before' ? 0 : 1;
+  const other: 0 | 1 = side === 'before' ? 1 : 0;
+  const otherFirst = hunk[side === 'before' ? 'after' : 'before'][0] ?? 0;
+  const next = alignment.find((pair) => pair[other] > otherFirst);
+  return { spacer: next ? next[own] : docLines };
+}
+
+/**
  * Lines picked in one pane of the side-by-side view, as whole rows: each picked line with the
  * line shown next to it, so picking a changed line picks both its old and new version.
  */

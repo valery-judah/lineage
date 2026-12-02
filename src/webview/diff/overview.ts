@@ -1,5 +1,6 @@
 // Marks on a pane's scrollbar where its changes are, as PyCharm shows them. Clicking a mark
-// scrolls to that change.
+// scrolls to that change. The old side of a side by side diff has no vertical scrollbar, so its
+// marks are at its left edge, where PyCharm puts that side's scrollbar.
 import type { Extension } from '@codemirror/state';
 import {
   type BlockInfo,
@@ -26,8 +27,9 @@ class Overview {
   constructor(
     readonly view: EditorView,
     readonly spans: readonly KindSpan[],
+    readonly edge: 'left' | 'right',
   ) {
-    this.dom.className = 'cm-diff-overview';
+    this.dom.className = `cm-diff-overview ${edge}`;
     this.dom.setAttribute('aria-hidden', 'true');
     this.marks = spans.map((span) => {
       const mark = document.createElement('div');
@@ -73,7 +75,8 @@ class Overview {
       write: (result) => {
         this.dom.hidden = !result;
         if (!result) return;
-        this.dom.style.width = `${result.width}px`;
+        // On the left, the marks fill the gutter made for them (see the stylesheet).
+        if (this.edge === 'right') this.dom.style.width = `${result.width}px`;
         this.dom.style.height = `${result.track}px`;
         const scale = result.track / result.total;
         for (const [index, { top, bottom }] of result.spans.entries()) {
@@ -91,8 +94,14 @@ class Overview {
   }
 }
 
-/** Marks on the scrollbar for each run of changed lines (from `kindSpans`). */
-export function changeOverview(spans: readonly KindSpan[]): Extension {
+/**
+ * Marks for each run of changed lines (from `kindSpans`), on the scrollbar at the right edge, or
+ * at the left edge for a pane whose scrollbar is hidden.
+ */
+export function changeOverview(
+  spans: readonly KindSpan[],
+  edge: 'left' | 'right' = 'right',
+): Extension {
   if (spans.length === 0) return [];
-  return ViewPlugin.define((view) => new Overview(view, spans));
+  return ViewPlugin.define((view) => new Overview(view, spans, edge));
 }

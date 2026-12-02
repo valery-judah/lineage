@@ -333,29 +333,68 @@ body {
   }
 }
 
-/* Buttons next to each changed block: stage, discard, unstage. */
-.cm-diff-block-buttons {
+/*
+ * Controls next to each changed block, as in PyCharm: a checkbox that stages the block (checked
+ * in staged changes), and » (↶ in the inline view) that discards it.
+ */
+.cm-diff-stage-box {
   display: inline-flex;
-  gap: 2px;
-  padding: 0 2px;
-}
-
-.cm-diff-block-button {
-  min-width: 1.4em;
-  height: 1.3em;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 14px;
+  height: 14px;
+  margin: calc((1.5em - 14px) / 2) 4px;
   padding: 0;
-  border: 1px solid var(--vscode-button-border, transparent);
+  border: 1px solid var(--vscode-checkbox-border, var(--vscode-descriptionForeground));
   border-radius: 3px;
-  background: var(--vscode-button-secondaryBackground);
-  color: var(--vscode-button-secondaryForeground);
-  font: inherit;
-  line-height: 1;
+  background: var(--vscode-checkbox-background, transparent);
+  color: var(--vscode-checkbox-foreground, var(--vscode-foreground));
+  vertical-align: top;
   cursor: pointer;
 }
 
-.cm-diff-block-button:hover {
-  background: var(--vscode-button-background);
-  color: var(--vscode-button-foreground);
+.cm-diff-stage-box:hover {
+  border-color: var(--vscode-focusBorder);
+}
+
+.cm-diff-stage-box .codicon {
+  font-size: 12px;
+}
+
+.cm-diff-discard {
+  height: 1.5em;
+  padding: 0 4px;
+  border: none;
+  border-radius: 3px;
+  background: none;
+  color: var(--vscode-descriptionForeground);
+  font: inherit;
+  line-height: 1.5em;
+  vertical-align: top;
+  cursor: pointer;
+}
+
+.cm-diff-discard:hover {
+  background: var(--vscode-toolbar-hoverBackground, rgba(128, 128, 128, 0.2));
+  color: var(--vscode-foreground);
+}
+
+/* The colors of changed lines carry on through the gutters, so a block reads as one band. */
+.cm-gutterElement.cm-diff-gutter-added {
+  background: var(--diff-added-line);
+}
+
+.cm-gutterElement.cm-diff-gutter-removed {
+  background: var(--diff-removed-line);
+}
+
+.cm-gutterElement.cm-diff-gutter-changed {
+  background: var(--diff-changed-line);
+}
+
+.cm-gutterElement.cm-diff-gutter-moved {
+  background: color-mix(in srgb, var(--diff-moved) 12%, transparent);
 }
 
 /* A hidden block of unchanged code. */
@@ -392,6 +431,25 @@ body {
   right: 0;
   z-index: 1;
   pointer-events: none;
+}
+
+/* The old side of a scrolling diff has no scrollbar: its marks are at its left edge. */
+.cm-diff-overview.left {
+  left: 0;
+  right: auto;
+  width: 10px;
+}
+
+.cm-diff-overview-space {
+  width: 10px;
+}
+
+.cm-diff-overview-gutter .cm-gutterElement {
+  background: none;
+}
+
+.panes:not(.page) > .code-pane:first-child .cm-scroller {
+  overflow-y: hidden;
 }
 
 .cm-diff-overview-mark {

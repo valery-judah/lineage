@@ -20,8 +20,11 @@ function lineHeightPixels(): number {
   return (Number.isFinite(fontSize) && fontSize > 0 ? fontSize : 14) * LINE_HEIGHT;
 }
 
-class SpacerWidget extends WidgetType {
+/** Blank lines that keep the two sides aligned (see `Spacer`). */
+export class SpacerWidget extends WidgetType {
   constructor(
+    /** The spacer's place: the line (0-based) it's drawn before, or past the last line. */
+    readonly line: number,
     readonly lines: number,
     readonly lineHeight: number,
   ) {
@@ -29,7 +32,7 @@ class SpacerWidget extends WidgetType {
   }
 
   override eq(other: SpacerWidget): boolean {
-    return other.lines === this.lines;
+    return other.line === this.line && other.lines === this.lines;
   }
 
   override toDOM(): HTMLElement {
@@ -144,7 +147,7 @@ export function changeDecorations(
     const atEnd = spacer.line >= doc.lines;
     ranges.push(
       Decoration.widget({
-        widget: new SpacerWidget(spacer.count, lineHeight),
+        widget: new SpacerWidget(spacer.line, spacer.count, lineHeight),
         block: true,
         side: atEnd ? 1 : -1,
       }).range(atEnd ? doc.length : doc.line(spacer.line + 1).from),
