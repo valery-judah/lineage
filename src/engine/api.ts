@@ -34,7 +34,10 @@ export interface Change {
   kind: ChangeKind;
   before?: TextRange;
   after?: TextRange;
-  /** True when the change doesn't affect the code: quote style, trailing commas, optional semicolons. */
+  /**
+   * True when the change doesn't affect the code: quote style, trailing commas, optional
+   * semicolons, and imports in a new order (see match/imports.ts).
+   */
   formatting?: boolean;
   /**
    * Added and removed changes: the offset in the other text where the code would be. The viewer

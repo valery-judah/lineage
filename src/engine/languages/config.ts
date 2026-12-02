@@ -7,7 +7,7 @@ export interface LanguageConfig {
   grammarFile: string;
   /** Node types that hold comments. */
   commentNodeTypes: readonly string[];
-  /** Node types that hold imports. Used later to ignore import order. */
+  /** Node types that hold import statements. Imports that only changed order count as formatting. */
   importNodeTypes: readonly string[];
   /**
    * Rewrites a token so that spellings with the same meaning compare equal, such as 'x' and "x".

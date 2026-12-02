@@ -153,7 +153,7 @@ export function DiffSettingsMenu({
       <MenuTitle>Show</MenuTitle>
       <MenuCheck
         label="Formatting changes"
-        title="Highlight changes that don’t affect the code: quote style, trailing commas, optional semicolons"
+        title="Highlight changes that don’t affect the code: quote style, trailing commas, optional semicolons, the order of imports"
         checked={settings.showFormatting}
         onChange={(checked) => onChange({ showFormatting: checked })}
       />

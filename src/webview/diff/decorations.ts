@@ -97,10 +97,9 @@ function specialMark(
   partnerLine: number | undefined,
 ): Decoration {
   if (change.formatting) {
-    return Decoration.mark({
-      class: 'cm-diff-formatting',
-      attributes: { title: 'Formatting change' },
-    });
+    // A formatting change that moved is an import in a new place among the imports.
+    const title = change.kind === 'moved' ? 'Import order changed' : 'Formatting change';
+    return Decoration.mark({ class: 'cm-diff-formatting', attributes: { title } });
   }
   const title =
     side === 'before'
@@ -362,7 +361,7 @@ export function inlineDecorations(
           ranges.push(...pieceDecorations(doc, shown, kind));
         }
       }
-      if (change.kind === 'moved' && partner) {
+      if (change.kind === 'moved' && !change.formatting && partner) {
         const partnerParts = inline.mapRange(otherSide(side), partner.from, partner.to);
         const first = partnerParts[0];
         const last = partnerParts.at(-1);

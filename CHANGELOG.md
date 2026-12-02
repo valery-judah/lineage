@@ -7,6 +7,7 @@ All notable changes to Lineage are listed here.
 ### Added
 
 - Commit and comparison pages name the functions, classes, and methods each file's change added, removed, changed, or moved, under the file in the file list. Click one to go to its first change. In the diff viewer, a toolbar button lists them for the file. This works for TypeScript, JavaScript, Python, and Scala. `lineage.diff.showOutline`, or the button at the top of the file list, turns the rows off.
+- The structure diff counts imports in a new order as formatting, so sorted imports are hidden with the other formatting changes. An import added among them is shown on its own. Imports that only run a module, such as `import './setup'`, and imports moved past other code still show as moved.
 
 ### Fixed
 

@@ -7,6 +7,7 @@ import { diffTokens } from '../line/tokens';
 import { type CompareKey, endsLine } from '../options';
 import type { SyntaxNode, SyntaxTree } from '../parse/syntax-tree';
 import { lineIndexer } from '../text';
+import { type ImportLines, type ImportOrder, reorderedImportLines } from './imports';
 import type { Mapping } from './mapping';
 import { findMoves } from './moves';
 
@@ -21,6 +22,8 @@ export function extractChanges(
   language: LanguageConfig,
   /** Maps token text to what comparisons see; tokens with equal keys don't count as changed. */
   key: CompareKey = (text) => text,
+  /** Finds moves that only reorder imports, which are reported as formatting. */
+  imports?: ImportOrder,
 ): StructureChanges {
   const { before, after } = mapping;
   const changes: Change[] = [];
@@ -29,9 +32,15 @@ export function extractChanges(
   const unmatchedAfter = new UnmatchedCounter(after, (n) => mapping.hasAfter(n));
   const isFormatting = (node: SyntaxNode) => language.isFormattingToken?.(node) ?? false;
 
+  const reordered = new Set(moved.filter((node) => imports?.isReorder(mapping, node)));
   for (const node of moved) {
     const partner = mapping.afterOf(node) as SyntaxNode;
-    changes.push({ kind: 'moved', before: rangeOf(node), after: rangeOf(partner) });
+    changes.push({
+      kind: 'moved',
+      before: rangeOf(node),
+      after: rangeOf(partner),
+      ...(reordered.has(node) && { formatting: true }),
+    });
   }
 
   // Matched tokens whose text changed.
@@ -136,7 +145,11 @@ export function extractChanges(
   const final = sortChanges(coalesce(pairReplacements(merged, mapping), before.text, after.text));
   return {
     changes: addDetails(final, mapping, key),
-    alignment: alignLines(mapping, moved),
+    alignment: alignLines(
+      mapping,
+      moved,
+      imports && reorderedImportLines(mapping, [...reordered], imports, final),
+    ),
   };
 }
 
@@ -236,25 +249,26 @@ function neighbours(
 
 /**
  * Lines that hold matched tokens are shown side by side, except tokens inside moved code: a
- * moved function can't sit next to both its old and its new place.
+ * moved function can't sit next to both its old and its new place. Imports whose order changed
+ * are paired as `reorderedImportLines` says instead.
  */
-function alignLines(mapping: Mapping, moved: SyntaxNode[]): [number, number][] {
+function alignLines(
+  mapping: Mapping,
+  moved: SyntaxNode[],
+  imports: ImportLines = { statements: [], pairs: [] },
+): [number, number][] {
   const { before, after } = mapping;
-  const insideMove = new Uint8Array(before.nodes.length);
-  for (const node of moved) insideMove.fill(1, node.id, node.id + node.size);
+  /** Before-side tokens whose lines aren't paired by their partner's line. */
+  const skip = new Uint8Array(before.nodes.length);
+  for (const node of [...moved, ...imports.statements]) skip.fill(1, node.id, node.id + node.size);
 
   const beforeLine = lineIndexer(before.text);
   const afterLine = lineIndexer(after.text);
-  const pairs: [number, number][] = [];
+  const pairs: [number, number][] = [...imports.pairs];
   for (const node of before.nodes) {
     const partner = mapping.afterOf(node);
     // Tokens only: an empty file's root has no children, but it isn't a token.
-    if (
-      !partner ||
-      node.children.length > 0 ||
-      partner.children.length > 0 ||
-      insideMove[node.id]
-    ) {
+    if (!partner || node.children.length > 0 || partner.children.length > 0 || skip[node.id]) {
       continue;
     }
     pairs.push([beforeLine(node.start), afterLine(partner.start)]);
