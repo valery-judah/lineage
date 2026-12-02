@@ -23,6 +23,7 @@ All notable changes to Lineage are listed here.
 
 ### Fixed
 
+- In the side by side diff, blank lines in a changed block weren't colored, though the shape between the sides covered them.
 - In the diff, a blank line next to a changed docstring could be paired with a blank line inside the docstring, which pulled unchanged lines into the changed block.
 - Blame marks the same added lines as VS Code's change bars in the gutter. When blank lines were added next to other blank lines, blame could say an added line was committed and call an old blank line next to it uncommitted.
 

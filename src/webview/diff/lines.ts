@@ -4,6 +4,8 @@ import { Text } from '@codemirror/state';
 import type { DiffViewData, DiffViewSettings } from '../../protocol/messages';
 import { counterpartLine, otherSide, type PaneLayout, type PaneRange, type Side } from './layout';
 
+const SIDES = ['before', 'after'] as const;
+
 /** What each line ends with: "\n", "\r\n", "\r", or "" for the last line. One entry per line. */
 export function lineTerminators(text: string): string[] {
   const result: string[] = [];
@@ -87,8 +89,10 @@ export function changedLines(
 export type LineKind = 'added' | 'removed' | 'changed' | 'moved';
 
 /**
- * The kind of each colored line on each side, by line number (1-based). Lines with only
- * formatting changes aren't colored.
+ * The kind of each colored line on each side, by line number (1-based). Every line of a block
+ * (see `diffBlocks`) has the block's kind, so the colors cover the same lines as the shape
+ * between the sides, as in PyCharm: blank lines in the block too. Lines with only moved code are
+ * "moved". Lines with only formatting changes are colored only inside a block.
  */
 export function lineKinds(
   layouts: Record<Side, PaneLayout>,
@@ -96,28 +100,25 @@ export function lineKinds(
   endings: Record<Side, readonly EndingChange[]>,
   lineCounts: Record<Side, number>,
 ): Record<Side, Map<number, LineKind>> {
-  const sides = ['before', 'after'] as const;
-  const { edited, moved } = coloredLines(layouts, endings);
-
+  const colored = coloredLines(layouts, endings);
+  const { edited, moved } = colored;
   const kinds: Record<Side, Map<number, LineKind>> = { before: new Map(), after: new Map() };
-  const oneSided = (side: Side): LineKind => (side === 'before' ? 'removed' : 'added');
-  for (const hunk of hunksOf(inlineLines(alignment, edited, lineCounts))) {
-    const both =
-      hunk.before.some((line) => edited.before.has(line)) &&
-      hunk.after.some((line) => edited.after.has(line));
-    for (const side of sides) {
-      for (const line of hunk[side]) {
-        if (edited[side].has(line)) kinds[side].set(line + 1, both ? 'changed' : oneSided(side));
+  for (const block of blocksOf(colored, alignment, lineCounts)) {
+    for (const side of SIDES) {
+      for (let line = block[side].start; line < block[side].end; line++) {
+        kinds[side].set(line + 1, moved[side].has(line) ? 'moved' : block.kind);
       }
     }
   }
-  for (const side of sides) {
+  for (const side of SIDES) {
     // Lines outside the engine's line count, such as the empty line after a final line break.
     for (const line of edited[side]) {
-      if (!kinds[side].has(line + 1)) kinds[side].set(line + 1, oneSided(side));
+      if (!kinds[side].has(line + 1)) {
+        kinds[side].set(line + 1, side === 'before' ? 'removed' : 'added');
+      }
     }
     for (const line of moved[side]) {
-      if (!edited[side].has(line)) kinds[side].set(line + 1, 'moved');
+      if (!kinds[side].has(line + 1)) kinds[side].set(line + 1, 'moved');
     }
   }
   return kinds;
@@ -134,8 +135,7 @@ function coloredLines(
   /** An edit wins over a move. */
   const edited: Record<Side, Set<number>> = { before: new Set(), after: new Set() };
   const moved: Record<Side, Set<number>> = { before: new Set(), after: new Set() };
-  const sides = ['before', 'after'] as const;
-  for (const side of sides) {
+  for (const side of SIDES) {
     const { doc, changes, modifiedLines } = layouts[side];
     for (const { change, range } of changes) {
       if (range.to <= range.from || change.formatting) continue;
@@ -150,7 +150,7 @@ function coloredLines(
       if (line < doc.lines && !moved[side].has(line)) edited[side].add(line);
     }
   }
-  for (const side of sides) {
+  for (const side of SIDES) {
     for (const line of edited[side]) moved[side].delete(line);
   }
   return { edited, moved };
@@ -228,8 +228,10 @@ export interface LineRange {
 
 /**
  * A changed block, for the shapes that connect its two sides: its lines on each side (an empty
- * range on a side where it has none), and its color: "changed" when it has edits on both sides,
- * "added" or "removed" when only one side has edits, "moved" when it only has moved code.
+ * range on a side where it has none), and its color. A block with edits is "changed" when it has
+ * lines on both sides, as in PyCharm, even when one side has only blank lines; it's "added" or
+ * "removed" when it has lines on one side only. Lines with moved code don't count there. A block
+ * with only moved code is "moved".
  */
 export interface DiffBlock {
   kind: LineKind;
@@ -243,21 +245,29 @@ export function diffBlocks(
   endings: Record<Side, readonly EndingChange[]>,
   lineCounts: Record<Side, number>,
 ): DiffBlock[] {
-  const { edited, moved } = coloredLines(layouts, endings);
+  return blocksOf(coloredLines(layouts, endings), alignment, lineCounts);
+}
+
+/** The blocks from the colored lines (see `coloredLines`). */
+function blocksOf(
+  { edited, moved }: ReturnType<typeof coloredLines>,
+  alignment: readonly [number, number][],
+  lineCounts: Record<Side, number>,
+): DiffBlock[] {
   const colored: Record<Side, Set<number>> = {
     before: new Set([...edited.before, ...moved.before]),
     after: new Set([...edited.after, ...moved.after]),
   };
   return hunksOf(inlineLines(alignment, colored, lineCounts)).map((hunk) => {
-    const editedOn = (side: Side) => hunk[side].some((line) => edited[side].has(line));
-    const kind: LineKind =
-      editedOn('before') && editedOn('after')
+    const hasEdits = SIDES.some((side) => hunk[side].some((line) => edited[side].has(line)));
+    const linesOn = (side: Side) => hunk[side].some((line) => !moved[side].has(line));
+    const kind: LineKind = !hasEdits
+      ? 'moved'
+      : linesOn('before') && linesOn('after')
         ? 'changed'
-        : editedOn('after')
+        : linesOn('after')
           ? 'added'
-          : editedOn('before')
-            ? 'removed'
-            : 'moved';
+          : 'removed';
     const range = (side: Side): LineRange => {
       const lines = hunk[side];
       const first = lines[0];
