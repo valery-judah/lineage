@@ -309,7 +309,7 @@ body {
   box-shadow: inset 0 -1px 0 var(--insert-color);
 }
 
-/* Lines between columns that can be dragged, as VS Code's: they show when pointed at for a
+/* Lines between columns or rows that can be dragged, as VS Code's: they show when pointed at for a
    moment, and while dragged. */
 .sash {
   position: absolute;
@@ -334,11 +334,27 @@ body {
   transition: none;
 }
 
+/* A line between rows, placed by its `top`. */
+.sash.horizontal {
+  right: 0;
+  bottom: auto;
+  left: 0;
+  width: auto;
+  height: 4px;
+  margin: -2px 0 0;
+  cursor: row-resize;
+}
+
 /* While dragging, the pointer keeps its shape and text isn't selected. */
 :root:has(.sash.dragging),
 :root:has(.sash.dragging) * {
   cursor: col-resize;
   user-select: none;
+}
+
+:root:has(.sash.horizontal.dragging),
+:root:has(.sash.horizontal.dragging) * {
+  cursor: row-resize;
 }
 
 .diff-sash {
@@ -1209,10 +1225,31 @@ body {
 /* Commit graph */
 
 .graph-app {
+  /* --graph-branches-width and --graph-details-width: set by dragging the lines next to the side
+     panels (see Sash.tsx). The smallest widths are also in pane-sizes.ts. */
+  --graph-branches-column: minmax(100px, var(--graph-branches-width, 180px));
+  --graph-details-column: minmax(160px, var(--graph-details-width, 28%));
+  position: relative;
   display: grid;
   height: 100%;
   min-height: 0;
   font-size: var(--vscode-font-size);
+}
+
+/* Placed at the start of the commits and of the details through the grid's named lines. */
+.graph-branches-sash,
+.graph-details-sash {
+  left: 0;
+  grid-row: 1;
+  grid-column-end: auto;
+}
+
+.graph-branches-sash {
+  grid-column-start: commits;
+}
+
+.graph-details-sash {
+  grid-column-start: details;
 }
 
 .graph-branches,
@@ -1296,9 +1333,16 @@ body {
   font-weight: 600;
 }
 
+/* 14px wide and 4px from the label: a level of the tree is indented 18px (BranchesPanel.tsx). */
 .tree-chevron {
-  width: 10px;
-  color: var(--vscode-descriptionForeground);
+  display: inline-flex;
+  flex: none;
+  width: 14px;
+  color: var(--vscode-icon-foreground, var(--vscode-foreground));
+}
+
+.tree-chevron .codicon {
+  font-size: 14px;
 }
 
 .graph-toolbar {
@@ -1332,33 +1376,6 @@ body {
   background: var(--vscode-dropdown-background);
   color: var(--vscode-dropdown-foreground);
   font: inherit;
-}
-
-.graph-toggle,
-.graph-icon-button {
-  min-width: 24px;
-  padding: 1px 5px;
-  border: 1px solid transparent;
-  border-radius: 3px;
-  background: none;
-  color: var(--vscode-foreground);
-  font: inherit;
-  cursor: pointer;
-}
-
-.graph-toggle {
-  font-family: var(--vscode-editor-font-family);
-  font-size: 0.9em;
-}
-
-.graph-toggle:hover,
-.graph-icon-button:hover {
-  background: var(--vscode-toolbar-hoverBackground, rgba(128, 128, 128, 0.2));
-}
-
-.graph-toggle[aria-pressed="true"] {
-  border-color: var(--vscode-inputOption-activeBorder, var(--vscode-focusBorder));
-  background: var(--vscode-inputOption-activeBackground, rgba(0, 120, 212, 0.3));
 }
 
 .popup-anchor {
@@ -1523,13 +1540,9 @@ body {
   text-overflow: ellipsis;
 }
 
-.ref-icon {
+.ref-icon.codicon {
   flex: none;
-  width: 12px;
-  height: 12px;
-  fill: none;
-  stroke: currentcolor;
-  stroke-width: 1.2;
+  font-size: 12px;
 }
 
 .graph-hash {
@@ -1544,7 +1557,13 @@ body {
 }
 
 .graph-details {
+  position: relative;
   border-left: 1px solid var(--diff-border);
+}
+
+/* --graph-details-split: set by dragging the line between the files and the message. */
+.graph-details-split-sash {
+  top: var(--graph-details-split, 50%);
 }
 
 .graph-details.empty {
@@ -1553,7 +1572,7 @@ body {
 }
 
 .graph-files {
-  flex: 1 1 50%;
+  flex: 0 0 var(--graph-details-split, 50%);
   min-height: 0;
   overflow: auto;
   border-bottom: 1px solid var(--diff-border);
@@ -1589,7 +1608,7 @@ body {
 }
 
 .graph-commit {
-  flex: 1 1 50%;
+  flex: 1 1 0;
   min-height: 0;
   padding: 6px 10px;
   overflow: auto;

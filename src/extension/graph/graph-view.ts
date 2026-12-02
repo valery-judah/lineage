@@ -19,6 +19,7 @@ import { autolinksFor, messageLinks } from '../remotes/issue-links';
 import { showCommitDetails, showFileInCommits } from '../revisions/commit-changes';
 import type { RevisionDeps } from '../revisions/context';
 import { getWebviewHtml, webviewResourceRoots } from '../webviews/html';
+import { onPaneSizesChange, readPaneSizes, savePaneSizes } from '../webviews/pane-sizes';
 import {
   branchesContaining,
   filtersHideCommits,
@@ -77,6 +78,7 @@ export class GraphView implements vscode.WebviewViewProvider, vscode.Disposable 
       vscode.workspace.onDidChangeConfiguration((event) => {
         if (event.affectsConfiguration('lineage.dates')) this.scheduleRefresh();
       }),
+      onPaneSizesChange((sizes) => void this.post({ type: 'paneSizes', sizes })),
     );
     this.pickRepository();
   }
@@ -224,6 +226,7 @@ export class GraphView implements vscode.WebviewViewProvider, vscode.Disposable 
   private async receive(message: WebviewToExtension): Promise<void> {
     const root = this.root;
     if (message.type === 'ready') {
+      await this.post({ type: 'paneSizes', sizes: readPaneSizes() });
       await this.refresh();
       if (this.selected) await this.showDetails(this.selected);
     } else if (message.type === 'graphFilter') {
@@ -235,6 +238,8 @@ export class GraphView implements vscode.WebviewViewProvider, vscode.Disposable 
       await this.refresh();
     } else if (message.type === 'graphRefresh') {
       await this.refresh();
+    } else if (message.type === 'savePaneSizes') {
+      await savePaneSizes(message.sizes);
     } else if (message.type === 'graphSelectCommit') {
       await this.showDetails(message.sha);
     } else if (message.type === 'graphOpenCommit' && root) {

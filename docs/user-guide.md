@@ -83,9 +83,11 @@ When the comparison is with the working tree, each file with staged changes says
 The Lineage tab in the panel (**Lineage: Show Commit Graph**, or the graph button in the Commits view) shows every branch's commits with the lines between them, newest first, as PyCharm's Git log shows them. Each line has its own color; the current commit has a ring, merge commits are dimmed, the current branch's commits have a background, and your own commits are bold. Branch, remote branch, and tag labels sit next to the message.
 
 - **Left**: the branches and tags in folders (`feature/…`), with a search box; clicking one shows only its commits.
-- **Above the list**: **Text or hash** (with **.\*** for regular expressions and **Cc** for matching case), **Branch**, **User**, **Date**, and **Paths** filters. While a text, user, or path filter leaves commits out, the lines are hidden, since they wouldn't be true.
+- **Above the list**: **Text or hash** (with buttons for regular expressions and for matching case), **Branch**, **User**, **Date**, and **Paths** filters. While a text, user, or path filter leaves commits out, the lines are hidden, since they wouldn't be true.
 - **Right**: the selected commit's changed files (click one to open its change) and its message, people, labels, and the branches that contain it.
-- **View** turns the side panels, tag names, labels on the left, the Author, Date, and Hash columns, and each highlight on or off.
+- **View options** (the eye button) turns the side panels, tag names, labels on the left, the Author, Date, and Hash columns, and each highlight on or off.
+
+Drag the line next to a side panel to make it wider or narrower, or the line between the changed files and the message to share the height differently; double-click a line to go back to the default size. Lineage remembers the sizes between sessions.
 
 Double-click or Enter opens the commit's page; ↑ and ↓ move the selection; 500 more commits load when you scroll to the end.
 

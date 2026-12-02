@@ -1,4 +1,4 @@
-// Lines between columns that can be dragged to change their widths, as in VS Code. The sizes
+// Lines between columns or rows that can be dragged to change their sizes, as in VS Code. The sizes
 // apply as CSS variables on the page's root, so every diff on a page follows one drag.
 import { useEffect, useRef, useState } from 'react';
 import type { PaneSizes } from '../../protocol/messages';
@@ -28,19 +28,22 @@ export function usePaneSizes(): void {
 }
 
 /**
- * A vertical line to drag, placed by the stylesheet (`className`). `measure` turns the pointer's
- * position into the new size. A double-click puts back the default size.
+ * A line to drag, placed by the stylesheet (`className`): a vertical line between columns, or a
+ * horizontal one between rows. `measure` turns the pointer's position (its x for a vertical line,
+ * its y for a horizontal one) into the new size. A double-click puts back the default size.
  */
 export function Sash({
   className,
   size,
   label,
+  orientation = 'vertical',
   measure,
 }: {
   className: string;
   size: keyof PaneSizes;
   label: string;
-  measure(clientX: number, sash: HTMLElement): number;
+  orientation?: 'vertical' | 'horizontal';
+  measure(position: number, sash: HTMLElement): number;
 }) {
   const [dragging, setDragging] = useState(false);
   const moved = useRef(false);
@@ -49,8 +52,8 @@ export function Sash({
 
   return (
     <hr
-      className={`sash ${className}${dragging ? ' dragging' : ''}`}
-      aria-orientation="vertical"
+      className={`sash ${orientation} ${className}${dragging ? ' dragging' : ''}`}
+      aria-orientation={orientation}
       aria-label={label}
       onPointerDown={(event) => {
         if (event.button !== 0) return;
@@ -63,7 +66,8 @@ export function Sash({
       onPointerMove={(event) => {
         if (!event.currentTarget.hasPointerCapture(event.pointerId)) return;
         moved.current = true;
-        change(measure(event.clientX, event.currentTarget));
+        const position = orientation === 'vertical' ? event.clientX : event.clientY;
+        change(measure(position, event.currentTarget));
       }}
       // After the button is let go, and when the drag is cancelled.
       onLostPointerCapture={() => {

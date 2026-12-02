@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import type { GraphRef } from '../../protocol/messages';
+import { Icon } from '../shared/toolbar';
 import { RefIcon } from './GraphRow';
 import { refTree, type TreeNode } from './ref-tree';
 
@@ -9,6 +10,18 @@ interface Props {
   /** The ref the graph is filtered to; undefined for all branches. */
   selected: string | undefined;
   onSelect(ref: string | undefined): void;
+}
+
+/** Each level of the tree is indented by the width of a folder's arrow and the gap after it. */
+const INDENT = 18;
+
+/** The arrow before a folder, as in VS Code's trees. */
+function TreeChevron({ open }: { open: boolean }) {
+  return (
+    <span className="tree-chevron">
+      <Icon name={open ? 'chevron-down' : 'chevron-right'} />
+    </span>
+  );
 }
 
 /** The branches and tags, by kind and folder. Clicking one shows only its commits. */
@@ -63,7 +76,7 @@ export function BranchesPanel({ refs, root, selected, onSelect }: Props) {
           key={node.key}
           type="button"
           className={`tree-item${selected === node.ref.name ? ' selected' : ''}${node.ref.current ? ' current' : ''}`}
-          style={{ paddingLeft: 8 + depth * 14 }}
+          style={{ paddingLeft: 8 + depth * INDENT }}
           title={`Show only the commits of ${node.ref.name}`}
           onClick={() => onSelect(selected === node.ref?.name ? undefined : node.ref?.name)}
           data-vscode-context={JSON.stringify({
@@ -83,11 +96,11 @@ export function BranchesPanel({ refs, root, selected, onSelect }: Props) {
           <button
             type="button"
             className="tree-item folder"
-            style={{ paddingLeft: 8 + depth * 14 }}
+            style={{ paddingLeft: 8 + depth * INDENT }}
             aria-expanded={isOpen(node.key)}
             onClick={() => toggle(node.key)}
           >
-            <span className="tree-chevron">{isOpen(node.key) ? '▾' : '▸'}</span>
+            <TreeChevron open={isOpen(node.key)} />
             <span className="tree-label">{node.label}</span>
           </button>
           {isOpen(node.key) && renderNodes(node.children, depth + 1)}
@@ -128,7 +141,7 @@ export function BranchesPanel({ refs, root, selected, onSelect }: Props) {
               aria-expanded={isOpen(section.key)}
               onClick={() => toggle(section.key)}
             >
-              <span className="tree-chevron">{isOpen(section.key) ? '▾' : '▸'}</span>
+              <TreeChevron open={isOpen(section.key)} />
               <span className="tree-label">{section.label}</span>
             </button>
             {isOpen(section.key) && renderNodes(section.nodes, 1)}
