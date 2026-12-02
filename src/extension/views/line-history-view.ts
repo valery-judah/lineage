@@ -148,7 +148,13 @@ export class LineHistoryView
     const { file, range } = followed;
     const [history, tags] = await Promise.all([
       range
-        ? lineHistory(this.deps.git, file.root, file.workingPath, range, followed.revision).catch(
+        ? lineHistory(
+            this.deps.git,
+            file.root,
+            file.shownPath ?? file.workingPath,
+            range,
+            followed.revision,
+          ).catch(
             // The file isn't in HEAD yet.
             (): LineRevision[] => [],
           )
