@@ -379,6 +379,14 @@ body {
   flex: none;
 }
 
+/* Except a side by side diff without padding: its sides scroll on their own, in a box as tall as
+   the taller side, but no taller than the page below the file's header (100cqh is the height of
+   .changes-scroller). */
+.panes.page.boxed {
+  grid-template-rows: minmax(0, 1fr);
+  max-height: calc(100cqh - var(--file-header-height));
+}
+
 .cm-diff-numbers .cm-gutterElement {
   min-width: 20px;
   padding: 0 3px 0 5px;
@@ -599,7 +607,8 @@ body {
   overflow-y: hidden;
 }
 
-.panes:not(.page) > .code-pane:first-child .cm-scroller {
+.panes:not(.page) > .code-pane:first-child .cm-scroller,
+.panes.boxed > .code-pane:first-child .cm-scroller {
   overflow-y: hidden;
 }
 
@@ -894,6 +903,7 @@ body {
 
 .changes-app {
   --file-list-column: min(var(--file-list-width, 260px), calc(100% - 240px));
+  --file-header-height: 28px;
   position: relative;
   display: grid;
   /* --file-list-width: set by dragging the line after the file list (see Sash.tsx). */
@@ -939,10 +949,11 @@ body {
 }
 
 /* Isolated, so the file headers (z-index 300) stay above the code in it but below the toolbar's
-   menus. */
+   menus. A size container, so a diff's box can be as tall as the page (see .panes.page.boxed). */
 .changes-scroller {
   position: relative;
   isolation: isolate;
+  container-type: size;
   flex: 1;
   min-height: 0;
   overflow-y: auto;
@@ -1031,11 +1042,14 @@ body {
   border-bottom: 1px solid var(--diff-border);
 }
 
-/* Stays at the top while its file's diff scrolls by. Above CodeMirror's gutters. */
+/* Stays at the top while its file's diff scrolls by. Above CodeMirror's gutters. Its height is
+   fixed, so a diff's box fits on the page below it (see .panes.page.boxed). */
 .file-header {
   position: sticky;
   top: 0;
   z-index: 300;
+  box-sizing: border-box;
+  height: var(--file-header-height);
   display: flex;
   gap: 8px;
   align-items: center;
