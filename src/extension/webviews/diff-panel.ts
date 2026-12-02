@@ -1,0 +1,278 @@
+import * as path from 'node:path';
+import * as vscode from 'vscode';
+import type {
+  DiffInput,
+  DiffViewData,
+  DiffViewSettings,
+  ExtensionToWebview,
+  LineSelection,
+  StagingAction,
+  StagingKind,
+  SyntaxTheme,
+  WebviewToExtension,
+} from '../../protocol/messages';
+import type { EngineClient } from '../engine-client';
+import { log } from '../log';
+import { loadActiveTheme, onThemeChange } from '../theme/active-theme';
+import {
+  engineOptions,
+  onDiffSettingsChange,
+  readDiffSettings,
+  sameEngineOptions,
+  updateDiffSettings,
+} from './diff-settings';
+import { type DiffStart, type FileList, fileListPosition } from './file-list';
+import { getWebviewHtml, webviewResourceRoots } from './html';
+
+export type { DiffStart, FileList, ListPlacement } from './file-list';
+export { openFromList } from './file-list';
+
+export interface DiffPanelDeps {
+  extensionUri: vscode.Uri;
+  engine: EngineClient;
+}
+
+/** Where the shown versions come from, for diffs that change: the panel reads them again. */
+export interface DiffSource {
+  /** A document whose edits change the diff (the working copy). */
+  uri?: vscode.Uri;
+  /** Fires when the versions may have changed for another reason, such as the index changing. */
+  onDidChange?: vscode.Event<unknown>;
+  read(): DiffInput | Promise<DiffInput>;
+}
+
+/** Stages, unstages, or discards for a diff of the index and the working copy (or HEAD and the index). */
+export interface StagingHandler {
+  kind: StagingKind;
+  /** `current` holds the versions the viewer shows, just read again. */
+  apply(
+    action: StagingAction,
+    selection: LineSelection | 'file',
+    current: DiffInput,
+  ): Promise<void>;
+}
+
+export interface DiffPanelOptions {
+  /** Recompute the diff when the source changes. */
+  source?: DiffSource;
+  /** Show the change before or after this one in the file's history (the viewer's Older / Newer buttons). */
+  navigate?: (direction: 'older' | 'newer') => Promise<void>;
+  staging?: StagingHandler;
+  /** The list of files the diff belongs to; the viewer moves to the other files. */
+  fileList?: FileList;
+  /** Where the viewer starts: at the first change (the default) or the last. */
+  start?: DiffStart;
+}
+
+/** Wait this long after the last edit before recomputing the diff. */
+const REFRESH_DELAY_MS = 250;
+
+/** Compares the two versions with the engine, using the ignore settings. */
+export async function computeDiff(
+  engine: EngineClient,
+  input: DiffInput,
+  settings: DiffViewSettings,
+): Promise<DiffViewData> {
+  const result = await engine.request('diff', {
+    languageId: input.languageId,
+    before: input.before.text,
+    after: input.after.text,
+    options: engineOptions(settings),
+  });
+  return { ...input, result };
+}
+
+function errorText(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
+/** The diff viewer panel. One panel is reused for every diff. */
+export class DiffPanel {
+  private static current: DiffPanel | undefined;
+
+  private readonly panel: vscode.WebviewPanel;
+  private readonly disposables: vscode.Disposable[] = [];
+  private input: DiffInput | undefined;
+  private data: DiffViewData | undefined;
+  private settings = readDiffSettings();
+  private options: DiffPanelOptions = {};
+  /** Listens to the source's onDidChange. */
+  private sourceSubscription: vscode.Disposable | undefined;
+  private theme: Promise<SyntaxTheme | null> = loadActiveTheme(log);
+  private refreshTimer: ReturnType<typeof setTimeout> | undefined;
+  /** Increases with every new diff, so a slow, outdated result can't replace a newer one. */
+  private version = 0;
+  /** The texts of recently shown diffs, by version: staging requests name the diff they saw. */
+  private readonly shown = new Map<number, { before: string; after: string }>();
+
+  /** Computes the diff and shows it. Throws when the engine fails. */
+  static async show(
+    deps: DiffPanelDeps,
+    input: DiffInput,
+    options: DiffPanelOptions = {},
+  ): Promise<void> {
+    const settings = DiffPanel.current?.settings ?? readDiffSettings();
+    const data = await computeDiff(deps.engine, input, settings);
+    DiffPanel.current ??= new DiffPanel(deps);
+    const panel = DiffPanel.current;
+    clearTimeout(panel.refreshTimer);
+    panel.options = options;
+    panel.sourceSubscription?.dispose();
+    panel.sourceSubscription = options.source?.onDidChange?.(() => panel.scheduleRecompute());
+    const version = ++panel.version;
+    panel.input = input;
+    panel.update(data, version, true);
+  }
+
+  private constructor(private readonly deps: DiffPanelDeps) {
+    this.panel = vscode.window.createWebviewPanel(
+      'lineage.diff',
+      'Diff',
+      vscode.ViewColumn.Active,
+      {
+        enableScripts: true,
+        localResourceRoots: webviewResourceRoots(deps.extensionUri),
+      },
+    );
+    this.panel.webview.html = getWebviewHtml(this.panel.webview, deps.extensionUri, 'diff');
+
+    this.disposables.push(
+      // The webview sends "ready" each time it loads, including after it was hidden and shown again.
+      this.panel.webview.onDidReceiveMessage((message: WebviewToExtension) =>
+        this.onMessage(message),
+      ),
+      onThemeChange(() => {
+        this.theme = loadActiveTheme(log);
+        void this.postTheme();
+      }),
+      onDiffSettingsChange(() => {
+        const previous = this.settings;
+        this.settings = readDiffSettings();
+        this.postSettings();
+        if (!sameEngineOptions(previous, this.settings)) this.recompute(true);
+      }),
+      vscode.workspace.onDidChangeTextDocument((event) => {
+        const uri = this.options.source?.uri;
+        if (uri && event.document.uri.toString() === uri.toString()) this.scheduleRecompute();
+      }),
+    );
+    this.panel.onDidDispose(() => {
+      clearTimeout(this.refreshTimer);
+      this.sourceSubscription?.dispose();
+      for (const disposable of this.disposables) disposable.dispose();
+      DiffPanel.current = undefined;
+    });
+  }
+
+  private async onMessage(message: WebviewToExtension): Promise<void> {
+    if (message.type === 'ready') {
+      await this.postTheme();
+      this.postSettings();
+      this.post();
+    } else if (message.type === 'changeSettings') {
+      await updateDiffSettings(message.settings);
+    } else if (message.type === 'navigate') {
+      await this.options.navigate?.(message.direction).catch((error: unknown) => {
+        void vscode.window.showErrorMessage(`Couldn't open that change: ${errorText(error)}`);
+      });
+    } else if (message.type === 'staging') {
+      await this.applyStaging(message.action, message.selection, message.version);
+    } else if (message.type === 'openListFile') {
+      const list = this.options.fileList;
+      const index = list ? list.index + message.direction : -1;
+      if (!list || index < 0 || index >= list.paths.length) return;
+      await list.open(index, message.start).catch((error: unknown) => {
+        void vscode.window.showErrorMessage(`Couldn't open that file: ${errorText(error)}`);
+      });
+    }
+  }
+
+  /**
+   * Stages, unstages, or discards, after checking that the viewer shows the current versions:
+   * line numbers from an outdated diff would pick the wrong lines.
+   */
+  private async applyStaging(
+    action: StagingAction,
+    selection: LineSelection | 'file',
+    version: number,
+  ): Promise<void> {
+    const { staging, source } = this.options;
+    if (!staging || !source) return;
+    try {
+      const current = await source.read();
+      const shown = this.shown.get(version);
+      const outdated =
+        !shown || current.before.text !== shown.before || current.after.text !== shown.after;
+      if (outdated) {
+        this.recompute();
+        void vscode.window.showInformationMessage(
+          'The file changed after the diff was shown. Check the updated diff and try again.',
+        );
+        return;
+      }
+      await staging.apply(action, selection, current);
+    } catch (error) {
+      void vscode.window.showErrorMessage(`Couldn't ${action}: ${errorText(error)}`);
+    }
+    this.recompute();
+  }
+
+  private scheduleRecompute(): void {
+    clearTimeout(this.refreshTimer);
+    this.refreshTimer = setTimeout(() => this.recompute(), REFRESH_DELAY_MS);
+  }
+
+  /**
+   * Compares again after a change to the source, unless both texts are the same as before
+   * (`force`: also then, such as when an ignore setting changed).
+   */
+  private recompute(force = false): void {
+    clearTimeout(this.refreshTimer);
+    const version = ++this.version;
+    const source = this.options.source;
+    void (async () => {
+      const input = source ? await source.read() : this.input;
+      if (!input || version !== this.version) return;
+      const previous = this.input;
+      const unchanged =
+        previous?.before.text === input.before.text && previous.after.text === input.after.text;
+      if (unchanged && !force) return;
+      this.input = input;
+      const data = await computeDiff(this.deps.engine, input, this.settings);
+      if (version === this.version) this.update(data, version, false);
+    })().catch((error: unknown) => {
+      void vscode.window.showErrorMessage(`Couldn't update the diff: ${errorText(error)}`);
+    });
+  }
+
+  private update(data: DiffViewData, version: number, reveal: boolean): void {
+    this.shown.set(version, { before: data.before.text, after: data.after.text });
+    for (const old of this.shown.keys()) if (old < version - 10) this.shown.delete(old);
+    const { staging, fileList, start } = this.options;
+    this.data = {
+      ...data,
+      ...(staging && { staging: { kind: staging.kind, version } }),
+      ...(fileList && { fileList: fileListPosition(fileList) }),
+      ...(start && { start }),
+    };
+    this.panel.title = `${staging?.kind === 'staged' ? 'Staged' : staging ? 'Unstaged' : 'Diff'}: ${path.posix.basename(data.path)}`;
+    if (reveal) this.panel.reveal();
+    this.post();
+  }
+
+  private async postTheme(): Promise<void> {
+    const message: ExtensionToWebview = { type: 'theme', theme: await this.theme };
+    await this.panel.webview.postMessage(message);
+  }
+
+  private postSettings(): void {
+    const message: ExtensionToWebview = { type: 'settings', settings: this.settings };
+    void this.panel.webview.postMessage(message);
+  }
+
+  private post(): void {
+    if (!this.data) return;
+    const message: ExtensionToWebview = { type: 'showDiff', data: this.data };
+    void this.panel.webview.postMessage(message);
+  }
+}

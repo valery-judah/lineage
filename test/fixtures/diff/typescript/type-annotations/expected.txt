@@ -1,0 +1,10 @@
+# duration.ts
+mode: structure
+added                 —             → 1:1-36         "type Unit = 'ms' | 's' | 'm' | 'h';"
+moved                 6:3-63        → 3:1-83         "const factors = { ms: 1, s: 1000, m: 60_000, h: 3…"
+added                 —             → 3:14-36        ": Record<Unit, number>"
+added                 —             → 5:35-43        ": string"
+added                 —             → 5:44-59        ": number | null"
+added                 —             → 9:25-32        "as Unit"
+added                 —             → 13:34-42       ": number"
+added                 —             → 13:58-66       ": string"

@@ -1,0 +1,11 @@
+# api.ts
+mode: structure
+added (formatting)    —             → 5:18-19        ";"
+added (formatting)    —             → 12:26-27       ","
+added (formatting)    —             → 17:45-46       ","
+added (formatting)    —             → 18:5-6         ";"
+added (formatting)    —             → 20:44-45       ","
+added (formatting)    —             → 21:5-6         ";"
+added (formatting)    —             → 22:74-75       ";"
+added (formatting)    —             → 23:43-44       ";"
+added (formatting)    —             → 26:68-69       ";"

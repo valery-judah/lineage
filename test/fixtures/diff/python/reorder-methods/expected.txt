@@ -1,0 +1,4 @@
+# account.py
+mode: structure
+moved                 19:5-21:29    → 7:5-9:29       "@property def balance(self): return self._balance"
+moved                 23:5-24:35    → 11:5-12:35     "def history(self): return list(self._history)"

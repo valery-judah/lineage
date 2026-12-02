@@ -1,0 +1,8 @@
+{
+  // No "vscode" in types: importing vscode from the engine fails the build.
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "types": ["node"]
+  },
+  "include": ["."]
+}

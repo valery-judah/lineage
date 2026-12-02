@@ -1,0 +1,127 @@
+import {
+  forwardRef,
+  type RefObject,
+  useEffect,
+  useImperativeHandle,
+  useRef,
+  useState,
+} from 'react';
+import type {
+  CommitFile,
+  DiffViewSettings,
+  FileDiffState,
+  StagedCount,
+  SyntaxTheme,
+} from '../../protocol/messages';
+import { FileDiff, type FileDiffHandle } from '../diff/FileDiff';
+import { summarize } from '../diff/summary';
+import { FileLabel } from './FileLabel';
+
+export interface FileBlockHandle {
+  element: HTMLElement | null;
+  /** True once the diff is shown (it's created when it first comes near the screen). */
+  isShown(): boolean;
+  /** Screen positions (y) of the changes, when the diff is shown. */
+  changePositions(): number[];
+}
+
+interface Props {
+  file: CommitFile;
+  diff: FileDiffState;
+  settings: DiffViewSettings;
+  theme: SyntaxTheme | null | undefined;
+  /** The page's scrolling element. */
+  scrollRoot: RefObject<HTMLElement | null>;
+  onOpen: () => void;
+  /** For comparisons with the working tree: how much of the file's uncommitted change is staged. */
+  staged?: StagedCount | null | undefined;
+}
+
+/** Lines are about this high before the diff is shown; only used to size the empty space. */
+const ESTIMATED_LINE_HEIGHT = 18;
+
+/** One file on the changes page: a header, then its diff. */
+export const FileBlock = forwardRef<FileBlockHandle, Props>(function FileBlock(
+  { file, diff, settings, theme, scrollRoot, onOpen, staged },
+  ref,
+) {
+  const element = useRef<HTMLElement>(null);
+  const fileDiff = useRef<FileDiffHandle>(null);
+  const [near, setNear] = useState(false);
+  const [collapsed, setCollapsed] = useState(false);
+  const shown = near && !collapsed && diff.status === 'ready';
+
+  useImperativeHandle(
+    ref,
+    () => ({
+      element: element.current,
+      isShown: () => shown,
+      changePositions: () => fileDiff.current?.changePositions() ?? [],
+    }),
+    [shown],
+  );
+
+  // Create the diff when the block comes within a screen or so of the visible area. Diffs stay
+  // once created, so scrolling back doesn't redraw them.
+  useEffect(() => {
+    const target = element.current;
+    if (!target || near) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) setNear(true);
+      },
+      { root: scrollRoot.current, rootMargin: '1000px 0px' },
+    );
+    observer.observe(target);
+    return () => observer.disconnect();
+  }, [near, scrollRoot]);
+
+  return (
+    <section className="file-block" ref={element}>
+      <header className="file-header">
+        <button
+          type="button"
+          className="chevron"
+          aria-expanded={!collapsed}
+          title={collapsed ? 'Show this file’s diff' : 'Hide this file’s diff'}
+          onClick={() => setCollapsed(!collapsed)}
+        >
+          {collapsed ? '▸' : '▾'}
+        </button>
+        <FileLabel file={file} staged={staged} />
+        {diff.status === 'ready' && (
+          <span className="muted file-summary">{summarize(diff.data, settings)}</span>
+        )}
+        <span className="grow" />
+        <button
+          type="button"
+          className="header-button"
+          onClick={onOpen}
+          title="Open this file’s change in the diff viewer"
+        >
+          Open
+        </button>
+      </header>
+      {!collapsed && <FileBody diff={diff} />}
+      {shown && diff.status === 'ready' && (
+        <FileDiff ref={fileDiff} data={diff.data} settings={settings} theme={theme} fill={false} />
+      )}
+      {!shown && !collapsed && diff.status === 'ready' && (
+        <div
+          className="file-placeholder"
+          style={{
+            height:
+              Math.min(40, diff.data.after.text.split('\n').length + 2) * ESTIMATED_LINE_HEIGHT,
+          }}
+        />
+      )}
+    </section>
+  );
+});
+
+function FileBody({ diff }: { diff: FileDiffState }) {
+  if (diff.status === 'loading') return <p className="file-note muted">Comparing…</p>;
+  if (diff.status === 'binary') return <p className="file-note muted">Binary file not shown.</p>;
+  if (diff.status === 'error') return <p className="file-note muted">{diff.message}</p>;
+  return null;
+}

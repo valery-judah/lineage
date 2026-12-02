@@ -1,0 +1,1341 @@
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  font-family: var(--vscode-font-family);
+  font-size: var(--vscode-font-size);
+  color: var(--vscode-foreground);
+  background: var(--vscode-editor-background);
+
+  /* Diff colors from the VS Code theme, with fallbacks for themes that don't set them. */
+  --diff-added-text: var(--vscode-diffEditor-insertedTextBackground, rgba(156, 204, 44, 0.25));
+  --diff-removed-text: var(--vscode-diffEditor-removedTextBackground, rgba(255, 0, 0, 0.25));
+  --diff-added-line: var(--vscode-diffEditor-insertedLineBackground, rgba(155, 185, 85, 0.15));
+  --diff-removed-line: var(--vscode-diffEditor-removedLineBackground, rgba(255, 0, 0, 0.15));
+  --diff-moved: var(--vscode-charts-purple, #b180d7);
+  --diff-fill: var(--vscode-diffEditor-diagonalFill, rgba(204, 204, 204, 0.2));
+  --diff-border: var(--vscode-panel-border, rgba(128, 128, 128, 0.35));
+}
+
+.status,
+.muted {
+  color: var(--vscode-descriptionForeground);
+}
+
+.status {
+  padding: 8px;
+}
+
+.diff-app {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.toolbar {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  align-items: center;
+  padding: 4px 8px;
+  border-bottom: 1px solid var(--diff-border);
+  white-space: nowrap;
+}
+
+.toolbar .grow {
+  flex: 1;
+}
+
+.toolbar .badge {
+  padding: 1px 6px;
+  border-radius: 3px;
+  background: var(--vscode-badge-background);
+  color: var(--vscode-badge-foreground);
+  font-size: 0.9em;
+}
+
+.toolbar .toggle {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+}
+
+.toolbar button {
+  min-width: 26px;
+  padding: 2px 6px;
+  border: 1px solid var(--vscode-button-border, transparent);
+  border-radius: 2px;
+  background: var(--vscode-button-secondaryBackground);
+  color: var(--vscode-button-secondaryForeground);
+  cursor: pointer;
+}
+
+.toolbar button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.toolbar button:hover:not(:disabled) {
+  background: var(--vscode-button-secondaryHoverBackground);
+}
+
+.segmented {
+  display: flex;
+}
+
+.segment {
+  padding: 2px 8px;
+  border: 1px solid var(--vscode-button-border, transparent);
+  border-radius: 0;
+  background: var(--vscode-button-secondaryBackground);
+  color: var(--vscode-button-secondaryForeground);
+  cursor: pointer;
+}
+
+.segment:first-child {
+  border-radius: 2px 0 0 2px;
+}
+
+.segment:last-child {
+  border-radius: 0 2px 2px 0;
+}
+
+.segment:hover {
+  background: var(--vscode-button-secondaryHoverBackground);
+}
+
+.segment[aria-pressed="true"] {
+  background: var(--vscode-button-background);
+  color: var(--vscode-button-foreground);
+}
+
+.toolbar .history,
+.toolbar .staging,
+.toolbar .file-steps,
+.toolbar .change-steps {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+/* What a second F7 does, under the change buttons. Floats, so the toolbar doesn't move. */
+.toolbar .step-note {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 8px;
+  z-index: 10;
+  padding: 4px 8px;
+  border: 1px solid var(--vscode-editorWidget-border, var(--diff-border));
+  border-radius: 3px;
+  background: var(--vscode-editorWidget-background, var(--vscode-editor-background));
+  color: var(--vscode-editorWidget-foreground, var(--vscode-foreground));
+  box-shadow: 0 2px 8px var(--vscode-widget-shadow, rgba(0, 0, 0, 0.36));
+}
+
+.side-headers {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  font-size: 0.9em;
+  color: var(--vscode-descriptionForeground);
+  border-bottom: 1px solid var(--diff-border);
+}
+
+.side-headers > div {
+  padding: 2px 8px;
+}
+
+.side-headers > div + div {
+  border-left: 1px solid var(--diff-border);
+}
+
+.side-headers.single {
+  grid-template-columns: 1fr;
+}
+
+.panes {
+  flex: 1;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  min-height: 0;
+}
+
+.code-pane {
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.code-pane + .code-pane {
+  border-left: 1px solid var(--diff-border);
+}
+
+.inline-pane {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* In a page of several diffs, each diff is as tall as its content. */
+.panes.page,
+.inline-pane.page {
+  flex: none;
+}
+
+.cm-diff-numbers .cm-gutterElement {
+  min-width: 20px;
+  padding: 0 3px 0 5px;
+  text-align: right;
+}
+
+/* Changes */
+
+.cm-diff-added {
+  background: var(--diff-added-text);
+}
+
+.cm-diff-removed {
+  background: var(--diff-removed-text);
+}
+
+.cm-diff-line-added {
+  background: var(--diff-added-line);
+}
+
+.cm-diff-line-removed {
+  background: var(--diff-removed-line);
+}
+
+.cm-diff-line-moved {
+  background: color-mix(in srgb, var(--diff-moved) 12%, transparent);
+  box-shadow: inset 3px 0 0 var(--diff-moved);
+}
+
+.cm-diff-moved {
+  cursor: pointer;
+}
+
+.cm-diff-formatting {
+  text-decoration: underline dotted var(--vscode-descriptionForeground);
+  text-underline-offset: 3px;
+}
+
+.hide-formatting .cm-diff-formatting {
+  text-decoration: none;
+}
+
+.cm-diff-flash {
+  animation: diff-flash 1.5s ease-out;
+}
+
+@keyframes diff-flash {
+  from {
+    background: color-mix(in srgb, var(--diff-moved) 55%, transparent);
+  }
+  to {
+    background: transparent;
+  }
+}
+
+/* Buttons next to each changed block: stage, discard, unstage. */
+.cm-diff-block-buttons {
+  display: inline-flex;
+  gap: 2px;
+  padding: 0 2px;
+}
+
+.cm-diff-block-button {
+  min-width: 1.4em;
+  height: 1.3em;
+  padding: 0;
+  border: 1px solid var(--vscode-button-border, transparent);
+  border-radius: 3px;
+  background: var(--vscode-button-secondaryBackground);
+  color: var(--vscode-button-secondaryForeground);
+  font: inherit;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.cm-diff-block-button:hover {
+  background: var(--vscode-button-background);
+  color: var(--vscode-button-foreground);
+}
+
+/* A hidden block of unchanged code. */
+.cm-diff-fold {
+  display: flex;
+  align-items: center;
+  padding-left: 8px;
+  box-sizing: border-box;
+  color: var(--vscode-descriptionForeground);
+  background: var(--vscode-editorWidget-background, rgba(128, 128, 128, 0.12));
+  cursor: pointer;
+  user-select: none;
+}
+
+.cm-diff-fold:hover {
+  color: var(--vscode-foreground);
+  background: var(--vscode-list-hoverBackground, rgba(128, 128, 128, 0.2));
+}
+
+/* The line ending of a line whose ending changed. */
+.cm-diff-ending {
+  margin-left: 8px;
+  padding: 0 4px;
+  border: 1px solid var(--vscode-descriptionForeground);
+  border-radius: 3px;
+  color: var(--vscode-descriptionForeground);
+  font-size: 0.85em;
+}
+
+/* Blank lines that keep the two sides aligned. */
+.cm-diff-spacer {
+  background: repeating-linear-gradient(-45deg, transparent 0 6px, var(--diff-fill) 6px 7px);
+}
+
+.commit-summary {
+  margin: 0 0 8px;
+  font-size: 1.4em;
+  font-weight: 600;
+}
+
+/* Issue IDs in the commit message. */
+.commit-header a {
+  color: var(--vscode-textLink-foreground, #3794ff);
+  text-decoration: none;
+}
+
+.commit-header a:hover {
+  color: var(--vscode-textLink-activeForeground, #3794ff);
+  text-decoration: underline;
+}
+
+.commit-meta {
+  margin: 4px 0;
+}
+
+.commit-meta .person {
+  font-weight: 600;
+}
+
+.commit-meta .sha {
+  font-family: var(--vscode-editor-font-family);
+  font-size: 0.95em;
+}
+
+.commit-meta .copy-button {
+  margin-left: 6px;
+  padding: 1px 8px;
+  border: 1px solid var(--vscode-button-border, transparent);
+  border-radius: 2px;
+  background: var(--vscode-button-secondaryBackground);
+  color: var(--vscode-button-secondaryForeground);
+  cursor: pointer;
+}
+
+/* A merge commit's comparisons: one button per parent, and the resolved files. */
+.merge-chooser {
+  margin: 10px 0 4px;
+}
+
+.merge-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  align-items: center;
+}
+
+.merge-button {
+  padding: 2px 8px;
+  border: 1px solid var(--vscode-button-border, transparent);
+  border-radius: 2px;
+  background: var(--vscode-button-secondaryBackground);
+  color: var(--vscode-button-secondaryForeground);
+  cursor: pointer;
+}
+
+.merge-button[aria-pressed="true"] {
+  background: var(--vscode-button-background);
+  color: var(--vscode-button-foreground);
+}
+
+.merge-button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.merge-button code {
+  font-family: var(--vscode-editor-font-family);
+}
+
+.merge-note {
+  margin: 4px 0 0;
+}
+
+/* "vs first parent" and "resolved", after a file's name. */
+.file-tag {
+  flex: none;
+  padding: 0 5px;
+  border-radius: 3px;
+  background: var(--vscode-badge-background);
+  color: var(--vscode-badge-foreground);
+  font-size: 0.85em;
+  white-space: nowrap;
+}
+
+.file-tag.staged {
+  background: var(--vscode-gitDecoration-addedResourceForeground, #81b88b);
+  color: var(--vscode-editor-background, #1e1e1e);
+}
+
+.file-tag.resolved {
+  background: var(--vscode-editorWarning-foreground, #cca700);
+  color: var(--vscode-editor-background, #1e1e1e);
+}
+
+.commit-body {
+  margin: 16px 0;
+  padding: 10px 12px;
+  white-space: pre-wrap;
+  font-family: var(--vscode-editor-font-family);
+  font-size: var(--vscode-editor-font-size);
+  background: var(--vscode-textCodeBlock-background, rgba(128, 128, 128, 0.1));
+  border-radius: 3px;
+}
+
+.added {
+  color: var(--vscode-gitDecoration-addedResourceForeground, #81b88b);
+}
+
+.deleted {
+  color: var(--vscode-gitDecoration-deletedResourceForeground, #c74e39);
+}
+
+.file-row {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  width: 100%;
+  padding: 3px 6px;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.file-row:hover {
+  background: var(--vscode-list-hoverBackground);
+}
+
+.file-status {
+  width: 1.2em;
+  font-weight: 600;
+  font-family: var(--vscode-editor-font-family);
+}
+
+.status-A,
+.status-C {
+  color: var(--vscode-gitDecoration-addedResourceForeground, #81b88b);
+}
+
+.status-M,
+.status-T {
+  color: var(--vscode-gitDecoration-modifiedResourceForeground, #e2c08d);
+}
+
+.status-D {
+  color: var(--vscode-gitDecoration-deletedResourceForeground, #c74e39);
+}
+
+.status-R {
+  color: var(--vscode-gitDecoration-renamedResourceForeground, #73c991);
+}
+
+.file-dir {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.file-counts {
+  font-family: var(--vscode-editor-font-family);
+  white-space: nowrap;
+}
+
+/* Changes page: a commit's or comparison's files */
+
+.changes-app {
+  display: grid;
+  grid-template-columns: minmax(180px, 260px) minmax(0, 1fr);
+  height: 100%;
+}
+
+.file-list {
+  overflow-y: auto;
+  border-right: 1px solid var(--diff-border);
+  font-size: 0.95em;
+}
+
+.file-list ul {
+  list-style: none;
+  margin: 0;
+  padding: 0 0 8px;
+}
+
+.file-list-heading {
+  position: sticky;
+  top: 0;
+  padding: 6px 8px;
+  font-weight: 600;
+  background: var(--vscode-editor-background);
+  border-bottom: 1px solid var(--diff-border);
+}
+
+.file-row.active {
+  background: var(--vscode-list-inactiveSelectionBackground, rgba(128, 128, 128, 0.2));
+}
+
+.changes-main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.changes-scroller {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.commit-header {
+  padding: 12px 16px 8px;
+}
+
+/* A comparison's commits only in each version: side by side when there's room. */
+.commit-lists {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  gap: 8px 16px;
+  padding: 10px 16px 12px;
+}
+
+.commit-list {
+  min-width: 0;
+}
+
+.commit-list-heading {
+  margin: 0 0 4px;
+  font-size: 1em;
+  font-weight: 600;
+}
+
+.commit-list-heading .ref {
+  font-family: var(--vscode-editor-font-family);
+}
+
+.commit-list p {
+  margin: 4px 0;
+}
+
+/* Long lists scroll on their own, so the files stay close. */
+.commit-list ul {
+  max-height: 220px;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.commit-row {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  width: 100%;
+  padding: 2px 6px;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.commit-row:hover {
+  background: var(--vscode-list-hoverBackground);
+}
+
+.commit-row .sha {
+  flex: none;
+  font-family: var(--vscode-editor-font-family);
+  font-size: 0.95em;
+}
+
+.commit-row-summary {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.commit-row .muted {
+  /* Shrinks long before the summary does. */
+  flex: 0 1000 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.file-block {
+  border-bottom: 1px solid var(--diff-border);
+}
+
+/* Stays at the top while its file's diff scrolls by. Above CodeMirror's gutters. */
+.file-header {
+  position: sticky;
+  top: 0;
+  z-index: 300;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 3px 8px;
+  background: var(--vscode-sideBarSectionHeader-background, var(--vscode-editor-background));
+  border-top: 1px solid var(--diff-border);
+  border-bottom: 1px solid var(--diff-border);
+  white-space: nowrap;
+}
+
+.file-header .file-dir {
+  flex: 0 1 auto;
+}
+
+.file-header .grow {
+  flex: 1;
+}
+
+.header-button {
+  padding: 1px 8px;
+  border: 1px solid var(--vscode-button-border, transparent);
+  border-radius: 2px;
+  background: var(--vscode-button-secondaryBackground);
+  color: var(--vscode-button-secondaryForeground);
+  cursor: pointer;
+}
+
+.chevron {
+  min-width: 20px;
+  padding: 0 4px;
+  border: none;
+  background: none;
+  color: var(--vscode-foreground);
+  cursor: pointer;
+}
+
+.file-note {
+  margin: 0;
+  padding: 8px 16px;
+}
+
+@media (max-width: 700px) {
+  .changes-app {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .file-list {
+    display: none;
+  }
+}
+
+/* Buttons of pages and footers: the main action, and the others. */
+.page-button {
+  padding: 3px 12px;
+  border: 1px solid var(--vscode-button-border, transparent);
+  border-radius: 2px;
+  background: var(--vscode-button-secondaryBackground);
+  color: var(--vscode-button-secondaryForeground);
+  font: inherit;
+  cursor: pointer;
+}
+
+.page-button.primary {
+  background: var(--vscode-button-background);
+  color: var(--vscode-button-foreground);
+}
+
+.page-button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.page-button:hover:not(:disabled) {
+  background: var(--vscode-button-secondaryHoverBackground);
+}
+
+.page-button.primary:hover:not(:disabled) {
+  background: var(--vscode-button-hoverBackground);
+}
+
+/* Conflicts page */
+
+.conflicts-page {
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+  box-sizing: border-box;
+  padding: 12px 16px;
+}
+
+.conflicts-header h1 {
+  margin: 0 0 4px;
+  font-size: 1.3em;
+  font-weight: 600;
+}
+
+.conflicts-header p {
+  margin: 0 0 12px;
+}
+
+.conflicts-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.conflicts-table th {
+  padding: 4px 8px;
+  border-bottom: 1px solid var(--diff-border);
+  font-weight: 600;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.conflicts-table td {
+  padding: 4px 8px;
+  border-bottom: 1px solid var(--diff-border);
+  vertical-align: middle;
+}
+
+.conflicts-table tbody tr:hover {
+  background: var(--vscode-list-hoverBackground);
+}
+
+.conflict-path {
+  font-weight: 600;
+}
+
+.conflict-path .muted {
+  font-weight: normal;
+}
+
+.conflicts-table .row-actions {
+  display: flex;
+  gap: 4px;
+  justify-content: flex-end;
+  white-space: nowrap;
+}
+
+.conflicts-footer {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-top: 16px;
+}
+
+.conflicts-footer .grow,
+.merge-footer .grow {
+  flex: 1;
+}
+
+/* Merge tool */
+
+.merge-app {
+  --merge-conflict: color-mix(in srgb, var(--vscode-charts-red, #f14c4c) 22%, transparent);
+  --merge-modified: color-mix(in srgb, var(--vscode-charts-blue, #3794ff) 20%, transparent);
+  --merge-inserted: color-mix(in srgb, var(--vscode-charts-green, #89d185) 22%, transparent);
+  --merge-deleted: color-mix(in srgb, var(--vscode-descriptionForeground, #888) 20%, transparent);
+  --merge-handled: color-mix(in srgb, var(--vscode-descriptionForeground, #888) 9%, transparent);
+
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.merge-headers,
+.merge-panes {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 40px minmax(0, 1fr) 40px minmax(0, 1fr);
+}
+
+.merge-headers {
+  font-size: 0.9em;
+  border-bottom: 1px solid var(--diff-border);
+}
+
+.merge-header {
+  padding: 2px 8px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.merge-panes {
+  flex: 1;
+  min-height: 0;
+}
+
+/* The strips between the panes: each block's band and its » and ✕ buttons. */
+.merge-gap {
+  position: relative;
+  overflow: hidden;
+  border-left: 1px solid var(--diff-border);
+  border-right: 1px solid var(--diff-border);
+}
+
+.merge-band {
+  position: absolute;
+  left: 0;
+  right: 0;
+}
+
+.merge-block-buttons {
+  position: absolute;
+  left: 0;
+  right: 0;
+  z-index: 1;
+  display: flex;
+  gap: 2px;
+  justify-content: center;
+  padding-top: 1px;
+}
+
+.merge-block-button,
+.cm-merge-wand {
+  min-width: 16px;
+  height: 1.35em;
+  padding: 0 2px;
+  border: 1px solid var(--vscode-button-border, transparent);
+  border-radius: 3px;
+  background: var(--vscode-button-secondaryBackground);
+  color: var(--vscode-button-secondaryForeground);
+  font: inherit;
+  font-size: 0.9em;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.merge-block-button:hover,
+.cm-merge-wand:hover {
+  background: var(--vscode-button-background);
+  color: var(--vscode-button-foreground);
+}
+
+.cm-merge-wand-gutter .cm-gutterElement {
+  display: flex;
+  align-items: center;
+  padding: 0 2px;
+}
+
+.cm-merge-conflict {
+  background: var(--merge-conflict);
+}
+
+.cm-merge-modified {
+  background: var(--merge-modified);
+}
+
+.cm-merge-inserted {
+  background: var(--merge-inserted);
+}
+
+.cm-merge-deleted {
+  background: var(--merge-deleted);
+}
+
+.cm-merge-handled {
+  background: var(--merge-handled);
+}
+
+/* Blank space that keeps the blocks of the three panes side by side. */
+.cm-merge-spacer {
+  background-image: repeating-linear-gradient(-45deg, transparent 0 6px, var(--diff-fill) 6px 7px);
+}
+
+.merge-apply-group {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+}
+
+.merge-footer {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 6px 8px;
+  border-top: 1px solid var(--diff-border);
+}
+
+/* Commit graph */
+
+.graph-app {
+  display: grid;
+  height: 100%;
+  min-height: 0;
+  font-size: var(--vscode-font-size);
+}
+
+.graph-branches,
+.graph-log,
+.graph-details {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.graph-branches {
+  border-right: 1px solid var(--diff-border);
+}
+
+.graph-input {
+  box-sizing: border-box;
+  min-width: 0;
+  padding: 2px 6px;
+  border: 1px solid var(--vscode-input-border, transparent);
+  border-radius: 2px;
+  background: var(--vscode-input-background);
+  color: var(--vscode-input-foreground);
+  font: inherit;
+}
+
+.graph-input:focus {
+  outline: 1px solid var(--vscode-focusBorder);
+  outline-offset: -1px;
+}
+
+.graph-input.path {
+  width: 90px;
+}
+
+.graph-select.active,
+.graph-input.path.active {
+  border-color: var(--vscode-inputOption-activeBorder, var(--vscode-focusBorder));
+}
+
+.graph-branches > .graph-input {
+  margin: 4px 6px;
+}
+
+.tree {
+  flex: 1;
+  overflow: auto;
+}
+
+.tree-item {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  width: 100%;
+  min-height: 22px;
+  padding: 0 8px;
+  border: none;
+  background: none;
+  color: var(--vscode-foreground);
+  font: inherit;
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.tree-item:hover {
+  background: var(--vscode-list-hoverBackground);
+}
+
+.tree-item.selected {
+  background: var(--vscode-list-inactiveSelectionBackground);
+  color: var(--vscode-list-inactiveSelectionForeground, var(--vscode-foreground));
+}
+
+.tree-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tree-item.current .tree-label {
+  font-weight: 600;
+}
+
+.tree-chevron {
+  width: 10px;
+  color: var(--vscode-descriptionForeground);
+}
+
+.graph-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 6px;
+  align-items: center;
+  padding: 4px 6px;
+  border-bottom: 1px solid var(--diff-border);
+}
+
+.graph-toolbar .grow {
+  flex: 1;
+}
+
+.graph-search {
+  display: inline-flex;
+  gap: 2px;
+  align-items: center;
+}
+
+.graph-search .graph-input {
+  width: 150px;
+}
+
+.graph-select {
+  width: 92px;
+  padding: 1px 2px;
+  border: 1px solid var(--vscode-dropdown-border, transparent);
+  border-radius: 2px;
+  background: var(--vscode-dropdown-background);
+  color: var(--vscode-dropdown-foreground);
+  font: inherit;
+}
+
+.graph-toggle,
+.graph-icon-button {
+  min-width: 24px;
+  padding: 1px 5px;
+  border: 1px solid transparent;
+  border-radius: 3px;
+  background: none;
+  color: var(--vscode-foreground);
+  font: inherit;
+  cursor: pointer;
+}
+
+.graph-toggle {
+  font-family: var(--vscode-editor-font-family);
+  font-size: 0.9em;
+}
+
+.graph-toggle:hover,
+.graph-icon-button:hover {
+  background: var(--vscode-toolbar-hoverBackground, rgba(128, 128, 128, 0.2));
+}
+
+.graph-toggle[aria-pressed="true"] {
+  border-color: var(--vscode-inputOption-activeBorder, var(--vscode-focusBorder));
+  background: var(--vscode-inputOption-activeBackground, rgba(0, 120, 212, 0.3));
+}
+
+.popup-anchor {
+  position: relative;
+}
+
+.popup-menu {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  z-index: 10;
+  min-width: 210px;
+  max-height: calc(100vh - 48px);
+  padding: 4px 0;
+  overflow: auto;
+  border: 1px solid var(--vscode-menu-border, var(--diff-border));
+  border-radius: 4px;
+  background: var(--vscode-menu-background, var(--vscode-editorWidget-background));
+  color: var(--vscode-menu-foreground, var(--vscode-foreground));
+  box-shadow: 0 2px 8px var(--vscode-widget-shadow, rgba(0, 0, 0, 0.36));
+}
+
+.popup-menu-title {
+  padding: 4px 10px 2px;
+  color: var(--vscode-descriptionForeground);
+  font-size: 0.9em;
+}
+
+.popup-menu-item {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  padding: 2px 10px;
+  cursor: pointer;
+}
+
+.popup-menu-item:hover {
+  background: var(--vscode-menu-selectionBackground, var(--vscode-list-hoverBackground));
+  color: var(--vscode-menu-selectionForeground, var(--vscode-foreground));
+}
+
+.graph-list {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  outline: none;
+}
+
+.graph-row {
+  position: absolute;
+  user-select: none;
+  left: 0;
+  right: 0;
+  display: grid;
+  grid-template-columns: var(--graph-columns);
+  align-items: center;
+  height: 22px;
+  cursor: default;
+  white-space: nowrap;
+}
+
+.graph-row:hover {
+  background: var(--vscode-list-hoverBackground);
+}
+
+.graph-row.in-head {
+  background: color-mix(in srgb, var(--vscode-charts-blue, #3794ff) 9%, transparent);
+}
+
+.graph-row.selected {
+  background: var(--vscode-list-inactiveSelectionBackground);
+  color: var(--vscode-list-inactiveSelectionForeground, var(--vscode-foreground));
+}
+
+.graph-list:focus .graph-row.selected {
+  background: var(--vscode-list-activeSelectionBackground);
+  color: var(--vscode-list-activeSelectionForeground, var(--vscode-foreground));
+}
+
+.graph-summary {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.graph-author,
+.graph-date,
+.graph-hash {
+  padding-right: 8px;
+  overflow: hidden;
+  color: var(--vscode-descriptionForeground);
+  text-overflow: ellipsis;
+}
+
+.graph-row.merge .graph-summary,
+.graph-row.merge .graph-author,
+.graph-row.merge .graph-date {
+  color: var(--vscode-disabledForeground, var(--vscode-descriptionForeground));
+}
+
+.graph-row.mine .graph-summary {
+  font-weight: 600;
+}
+
+.graph-lanes line {
+  stroke-width: 1.6;
+}
+
+.graph-lanes .graph-head {
+  fill: var(--vscode-editor-background);
+  stroke-width: 2;
+}
+
+.graph-subject {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  min-width: 0;
+  padding-right: 8px;
+  overflow: hidden;
+}
+
+.graph-refs {
+  display: inline-flex;
+  flex: 0 1000 auto;
+  gap: 4px;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.graph-ref {
+  display: inline-flex;
+  gap: 3px;
+  align-items: center;
+  max-width: 180px;
+  padding: 0 5px;
+  border: 1px solid color-mix(in srgb, var(--ref-color) 70%, transparent);
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--ref-color) 14%, transparent);
+  color: var(--vscode-foreground);
+  font-size: 0.9em;
+  line-height: 16px;
+}
+
+.graph-ref.current {
+  background: color-mix(in srgb, var(--ref-color) 40%, transparent);
+  font-weight: 600;
+}
+
+.graph-ref.remote {
+  border-style: dashed;
+}
+
+.graph-ref.tag {
+  border-color: var(--vscode-descriptionForeground);
+  background: none;
+}
+
+.graph-ref-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ref-icon {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 1.2;
+}
+
+.graph-hash {
+  font-family: var(--vscode-editor-font-family);
+}
+
+.graph-note {
+  margin: 0;
+  padding: 2px 8px;
+  border-top: 1px solid var(--diff-border);
+  font-size: 0.9em;
+}
+
+.graph-details {
+  border-left: 1px solid var(--diff-border);
+}
+
+.graph-details.empty {
+  align-items: center;
+  justify-content: center;
+}
+
+.graph-files {
+  flex: 1 1 50%;
+  min-height: 0;
+  overflow: auto;
+  border-bottom: 1px solid var(--diff-border);
+}
+
+.graph-section-title {
+  padding: 4px 8px;
+  font-weight: 600;
+}
+
+.graph-file {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  width: 100%;
+  padding: 1px 8px 1px 16px;
+  border: none;
+  background: none;
+  color: var(--vscode-foreground);
+  font: inherit;
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.graph-file:hover {
+  background: var(--vscode-list-hoverBackground);
+}
+
+.graph-file-dir {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.graph-commit {
+  flex: 1 1 50%;
+  min-height: 0;
+  padding: 6px 10px;
+  overflow: auto;
+}
+
+.graph-commit p {
+  margin: 0 0 6px;
+}
+
+.graph-commit-summary {
+  font-family: var(--vscode-editor-font-family);
+  font-weight: 600;
+}
+
+.graph-commit-body {
+  font-family: var(--vscode-editor-font-family);
+  white-space: pre-wrap;
+}
+
+.graph-link {
+  color: var(--vscode-textLink-foreground);
+}
+
+.link-button {
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--vscode-textLink-foreground);
+  font: inherit;
+  cursor: pointer;
+}
+
+.link-button:hover {
+  text-decoration: underline;
+}
+
+/* A toolbar button that stays pressed while its option is on. */
+.toggle-button[aria-pressed="true"] {
+  border-color: var(--vscode-inputOption-activeBorder, var(--vscode-focusBorder));
+  background: var(--vscode-inputOption-activeBackground, rgba(0, 120, 212, 0.3));
+  color: var(--vscode-inputOption-activeForeground, var(--vscode-foreground));
+}
+
+.icon-button {
+  min-width: 24px;
+  padding: 1px 5px;
+  border: 1px solid transparent;
+  border-radius: 3px;
+  background: none;
+  color: var(--vscode-foreground);
+  font: inherit;
+  cursor: pointer;
+}
+
+.icon-button:hover,
+.icon-button[aria-expanded="true"] {
+  background: var(--vscode-toolbar-hoverBackground, rgba(128, 128, 128, 0.2));
+}
+
+.popup-menu.to-right {
+  right: auto;
+  left: 0;
+}
+
+/* The viewer toggle and the ⚙ menu stay at the right, also when the toolbar wraps. */
+.toolbar .view-controls {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  margin-left: auto;
+}

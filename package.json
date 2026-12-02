@@ -1,0 +1,1213 @@
+{
+  "name": "lineage",
+  "displayName": "Lineage (working name)",
+  "description": "Git blame, file and commit history, a commit graph, a merge tool, and a diff that compares code by its structure.",
+  "version": "0.1.0",
+  "publisher": "lineage-dev",
+  "private": true,
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/valery-judah/lineage.git"
+  },
+  "bugs": {
+    "url": "https://github.com/valery-judah/lineage/issues"
+  },
+  "homepage": "https://github.com/valery-judah/lineage#readme",
+  "packageManager": "pnpm@12.25.1",
+  "engines": {
+    "vscode": "^1.107.0"
+  },
+  "icon": "media/icon.png",
+  "galleryBanner": {
+    "color": "#1f2d4d",
+    "theme": "dark"
+  },
+  "preview": true,
+  "pricing": "Free",
+  "categories": [
+    "SCM Providers",
+    "Visualization"
+  ],
+  "keywords": [
+    "git",
+    "blame",
+    "history",
+    "file history",
+    "commit graph",
+    "git log",
+    "diff",
+    "structural diff",
+    "moved code",
+    "staging",
+    "merge",
+    "merge conflicts",
+    "three-way merge",
+    "annotate",
+    "compare branches"
+  ],
+  "extensionKind": [
+    "workspace"
+  ],
+  "extensionDependencies": [
+    "vscode.git"
+  ],
+  "main": "./dist/extension.js",
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "contributes": {
+    "commands": [
+      {
+        "command": "lineage.showDiffWithHead",
+        "title": "Compare with HEAD",
+        "category": "Lineage"
+      },
+      {
+        "command": "lineage.toggleCurrentLineBlame",
+        "title": "Toggle Current Line Blame",
+        "category": "Lineage"
+      },
+      {
+        "command": "lineage.blame.openChanges",
+        "title": "Open Changes of Blamed Commit",
+        "category": "Lineage"
+      },
+      {
+        "command": "lineage.copySha",
+        "title": "Copy Commit SHA",
+        "category": "Lineage"
+      },
+      {
+        "command": "lineage.toggleFileBlame",
+        "title": "Toggle File Blame",
+        "category": "Lineage",
+        "icon": "$(person)"
+      },
+      {
+        "command": "lineage.hideFileBlame",
+        "title": "Hide File Blame",
+        "category": "Lineage",
+        "icon": "$(person-filled)"
+      },
+      {
+        "command": "lineage.compareWithPrevious",
+        "title": "Compare with Previous Revision",
+        "category": "Lineage",
+        "icon": "$(compare-changes)"
+      },
+      {
+        "command": "lineage.compareWithRef",
+        "title": "Compare with Branch or Tag…",
+        "category": "Lineage"
+      },
+      {
+        "command": "lineage.compareRefs",
+        "title": "Compare Branches or Tags (All Files)…",
+        "category": "Lineage",
+        "icon": "$(git-compare)"
+      },
+      {
+        "command": "lineage.compareWithCurrentBranch",
+        "title": "Compare Branch or Tag with Current Branch (All Files)…",
+        "category": "Lineage"
+      },
+      {
+        "command": "lineage.showUnstagedChanges",
+        "title": "Open Unstaged Changes",
+        "category": "Lineage"
+      },
+      {
+        "command": "lineage.showStagedChanges",
+        "title": "Open Staged Changes",
+        "category": "Lineage"
+      },
+      {
+        "command": "lineage.compareWithCommit",
+        "title": "Compare with Commit…",
+        "category": "Lineage"
+      },
+      {
+        "command": "lineage.openLineCommit",
+        "title": "Open Changes of the Line's Commit",
+        "category": "Lineage"
+      },
+      {
+        "command": "lineage.openFileAtRevision",
+        "title": "Open File at Commit…",
+        "category": "Lineage"
+      },
+      {
+        "command": "lineage.openPreviousRevision",
+        "title": "Open Previous Revision",
+        "category": "Lineage",
+        "icon": "$(arrow-left)"
+      },
+      {
+        "command": "lineage.openNextRevision",
+        "title": "Open Next Revision",
+        "category": "Lineage",
+        "icon": "$(arrow-right)"
+      },
+      {
+        "command": "lineage.openWorkingFile",
+        "title": "Open Working File",
+        "category": "Lineage",
+        "icon": "$(go-to-file)"
+      },
+      {
+        "command": "lineage.showCommitDetails",
+        "title": "Show Commit Details",
+        "category": "Lineage",
+        "icon": "$(info)"
+      },
+      {
+        "command": "lineage.openFileChange",
+        "title": "Open Changes",
+        "category": "Lineage"
+      },
+      {
+        "command": "lineage.commits.refresh",
+        "title": "Refresh",
+        "category": "Lineage",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "lineage.commits.loadMore",
+        "title": "Load More Commits",
+        "category": "Lineage"
+      },
+      {
+        "command": "lineage.fileHistory.refresh",
+        "title": "Refresh",
+        "category": "Lineage",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "lineage.fileHistory.openChanges",
+        "title": "Open Changes",
+        "category": "Lineage",
+        "icon": "$(diff)"
+      },
+      {
+        "command": "lineage.fileHistory.openFile",
+        "title": "Open File at Commit",
+        "category": "Lineage",
+        "icon": "$(go-to-file)"
+      },
+      {
+        "command": "lineage.openFileOnRemote",
+        "title": "Open File on Remote",
+        "category": "Lineage",
+        "icon": "$(globe)"
+      },
+      {
+        "command": "lineage.copyFileLink",
+        "title": "Copy Remote File Link",
+        "category": "Lineage",
+        "icon": "$(link)"
+      },
+      {
+        "command": "lineage.openCommitOnRemote",
+        "title": "Open Commit on Remote",
+        "category": "Lineage",
+        "icon": "$(globe)"
+      },
+      {
+        "command": "lineage.copyCommitLink",
+        "title": "Copy Remote Commit Link",
+        "category": "Lineage",
+        "icon": "$(link)"
+      },
+      {
+        "command": "lineage.openBranchOnRemote",
+        "title": "Open Branch on Remote",
+        "category": "Lineage"
+      },
+      {
+        "command": "lineage.copyBranchLink",
+        "title": "Copy Remote Branch Link",
+        "category": "Lineage"
+      },
+      {
+        "command": "lineage.openRepositoryOnRemote",
+        "title": "Open Repository on Remote",
+        "category": "Lineage",
+        "icon": "$(globe)"
+      },
+      {
+        "command": "lineage.openComparisonOnRemote",
+        "title": "Open Comparison on Remote…",
+        "category": "Lineage"
+      },
+      {
+        "command": "lineage.chooseFeatures",
+        "title": "Turn Features On or Off…",
+        "category": "Lineage"
+      },
+      {
+        "command": "lineage.showConflicts",
+        "title": "Show Merge Conflicts",
+        "category": "Lineage",
+        "icon": "$(git-merge)"
+      },
+      {
+        "command": "lineage.openMergeTool",
+        "title": "Open in Merge Tool",
+        "category": "Lineage",
+        "icon": "$(merge)"
+      },
+      {
+        "command": "lineage.showGraph",
+        "title": "Show Commit Graph",
+        "category": "Lineage",
+        "icon": "$(git-merge)"
+      },
+      {
+        "command": "lineage.graph.showCommit",
+        "title": "Show in Commit Graph",
+        "category": "Lineage"
+      },
+      {
+        "command": "lineage.graph.switchToCommit",
+        "title": "Switch to This Commit…",
+        "category": "Lineage"
+      },
+      {
+        "command": "lineage.graph.createBranch",
+        "title": "New Branch Here…",
+        "category": "Lineage"
+      },
+      {
+        "command": "lineage.graph.createTag",
+        "title": "New Tag Here…",
+        "category": "Lineage"
+      },
+      {
+        "command": "lineage.graph.cherryPick",
+        "title": "Cherry-Pick",
+        "category": "Lineage"
+      },
+      {
+        "command": "lineage.graph.revert",
+        "title": "Revert Commit",
+        "category": "Lineage"
+      },
+      {
+        "command": "lineage.graph.reset",
+        "title": "Reset Current Branch to Here…",
+        "category": "Lineage"
+      },
+      {
+        "command": "lineage.graph.compareWithHead",
+        "title": "Compare with HEAD",
+        "category": "Lineage"
+      },
+      {
+        "command": "lineage.graph.compareWithWorkingTree",
+        "title": "Compare with Working Tree",
+        "category": "Lineage"
+      },
+      {
+        "command": "lineage.graph.switchToRef",
+        "title": "Check Out",
+        "category": "Lineage"
+      },
+      {
+        "command": "lineage.graph.mergeIntoCurrent",
+        "title": "Merge into Current Branch",
+        "category": "Lineage"
+      },
+      {
+        "command": "lineage.graph.rebaseOnto",
+        "title": "Rebase Current Branch onto This…",
+        "category": "Lineage"
+      },
+      {
+        "command": "lineage.graph.compareWithCurrent",
+        "title": "Compare with Current Branch",
+        "category": "Lineage"
+      },
+      {
+        "command": "lineage.graph.deleteRef",
+        "title": "Delete…",
+        "category": "Lineage"
+      }
+    ],
+    "menus": {
+      "commandPalette": [
+        {
+          "command": "lineage.blame.openChanges",
+          "when": "false"
+        },
+        {
+          "command": "lineage.copySha",
+          "when": "false"
+        },
+        {
+          "command": "lineage.hideFileBlame",
+          "when": "false"
+        },
+        {
+          "command": "lineage.showDiffWithHead",
+          "when": "resourceScheme == file || resourceScheme == lineage-rev"
+        },
+        {
+          "command": "lineage.compareWithPrevious",
+          "when": "resourceScheme == file || resourceScheme == lineage-rev"
+        },
+        {
+          "command": "lineage.compareWithRef",
+          "when": "resourceScheme == file || resourceScheme == lineage-rev"
+        },
+        {
+          "command": "lineage.compareWithCommit",
+          "when": "resourceScheme == file || resourceScheme == lineage-rev"
+        },
+        {
+          "command": "lineage.openLineCommit",
+          "when": "resourceScheme == file"
+        },
+        {
+          "command": "lineage.openFileAtRevision",
+          "when": "resourceScheme == file || resourceScheme == lineage-rev"
+        },
+        {
+          "command": "lineage.openPreviousRevision",
+          "when": "config.lineage.revisions.enabled && (resourceScheme == file || resourceScheme == lineage-rev)"
+        },
+        {
+          "command": "lineage.openNextRevision",
+          "when": "config.lineage.revisions.enabled && (resourceScheme == lineage-rev)"
+        },
+        {
+          "command": "lineage.openWorkingFile",
+          "when": "config.lineage.revisions.enabled && (resourceScheme == lineage-rev)"
+        },
+        {
+          "command": "lineage.showCommitDetails",
+          "when": "false"
+        },
+        {
+          "command": "lineage.openFileChange",
+          "when": "false"
+        },
+        {
+          "command": "lineage.commits.loadMore",
+          "when": "false"
+        },
+        {
+          "command": "lineage.fileHistory.openChanges",
+          "when": "false"
+        },
+        {
+          "command": "lineage.fileHistory.openFile",
+          "when": "false"
+        },
+        {
+          "command": "lineage.openFileOnRemote",
+          "when": "config.lineage.remotes.enabled && (resourceScheme == file || resourceScheme == lineage-rev)"
+        },
+        {
+          "command": "lineage.copyFileLink",
+          "when": "config.lineage.remotes.enabled && (resourceScheme == file || resourceScheme == lineage-rev)"
+        },
+        {
+          "command": "lineage.openCommitOnRemote",
+          "when": "config.lineage.remotes.enabled && (resourceScheme == file)"
+        },
+        {
+          "command": "lineage.copyCommitLink",
+          "when": "config.lineage.remotes.enabled && (resourceScheme == file)"
+        },
+        {
+          "command": "lineage.showUnstagedChanges",
+          "when": "config.lineage.staging.enabled && (resourceScheme == file || resourceScheme == lineage-rev)"
+        },
+        {
+          "command": "lineage.showStagedChanges",
+          "when": "config.lineage.staging.enabled && (resourceScheme == file || resourceScheme == lineage-rev)"
+        },
+        {
+          "command": "lineage.openBranchOnRemote",
+          "when": "config.lineage.remotes.enabled"
+        },
+        {
+          "command": "lineage.copyBranchLink",
+          "when": "config.lineage.remotes.enabled"
+        },
+        {
+          "command": "lineage.openRepositoryOnRemote",
+          "when": "config.lineage.remotes.enabled"
+        },
+        {
+          "command": "lineage.openComparisonOnRemote",
+          "when": "config.lineage.remotes.enabled"
+        },
+        {
+          "command": "lineage.toggleFileBlame",
+          "when": "config.lineage.blame.gutter.enabled && resourceScheme == file"
+        },
+        {
+          "command": "lineage.showConflicts",
+          "when": "config.lineage.merge.enabled"
+        },
+        {
+          "command": "lineage.openMergeTool",
+          "when": "config.lineage.merge.enabled && resourcePath in lineage.conflictedFiles"
+        },
+        {
+          "command": "lineage.showGraph",
+          "when": "config.lineage.graph.enabled"
+        },
+        {
+          "command": "lineage.graph.showCommit",
+          "when": "false"
+        },
+        {
+          "command": "lineage.graph.switchToCommit",
+          "when": "false"
+        },
+        {
+          "command": "lineage.graph.createBranch",
+          "when": "false"
+        },
+        {
+          "command": "lineage.graph.createTag",
+          "when": "false"
+        },
+        {
+          "command": "lineage.graph.cherryPick",
+          "when": "false"
+        },
+        {
+          "command": "lineage.graph.revert",
+          "when": "false"
+        },
+        {
+          "command": "lineage.graph.reset",
+          "when": "false"
+        },
+        {
+          "command": "lineage.graph.compareWithHead",
+          "when": "false"
+        },
+        {
+          "command": "lineage.graph.compareWithWorkingTree",
+          "when": "false"
+        },
+        {
+          "command": "lineage.graph.switchToRef",
+          "when": "false"
+        },
+        {
+          "command": "lineage.graph.mergeIntoCurrent",
+          "when": "false"
+        },
+        {
+          "command": "lineage.graph.rebaseOnto",
+          "when": "false"
+        },
+        {
+          "command": "lineage.graph.compareWithCurrent",
+          "when": "false"
+        },
+        {
+          "command": "lineage.graph.deleteRef",
+          "when": "false"
+        }
+      ],
+      "editor/title": [
+        {
+          "command": "lineage.toggleFileBlame",
+          "when": "config.lineage.blame.gutter.enabled && (resourceScheme == file && !lineage.fileBlameShown && !isInDiffEditor)",
+          "group": "navigation@100"
+        },
+        {
+          "command": "lineage.hideFileBlame",
+          "when": "config.lineage.blame.gutter.enabled && (resourceScheme == file && lineage.fileBlameShown && !isInDiffEditor)",
+          "group": "navigation@100"
+        },
+        {
+          "command": "lineage.openPreviousRevision",
+          "when": "config.lineage.revisions.enabled && (resourceScheme == file || resourceScheme == lineage-rev) && !isInDiffEditor",
+          "group": "navigation@90"
+        },
+        {
+          "command": "lineage.openNextRevision",
+          "when": "config.lineage.revisions.enabled && (resourceScheme == lineage-rev && !isInDiffEditor)",
+          "group": "navigation@91"
+        },
+        {
+          "command": "lineage.openWorkingFile",
+          "when": "config.lineage.revisions.enabled && (resourceScheme == lineage-rev && !isInDiffEditor)",
+          "group": "navigation@92"
+        },
+        {
+          "command": "lineage.compareWithPrevious",
+          "when": "config.lineage.revisions.enabled && (resourceScheme == lineage-rev && !isInDiffEditor)",
+          "group": "navigation@93"
+        },
+        {
+          "command": "lineage.showUnstagedChanges",
+          "when": "config.lineage.staging.enabled && (resourceScheme == file && !isInDiffEditor)",
+          "group": "lineage@1"
+        },
+        {
+          "command": "lineage.showStagedChanges",
+          "when": "config.lineage.staging.enabled && (resourceScheme == file && !isInDiffEditor)",
+          "group": "lineage@2"
+        },
+        {
+          "command": "lineage.openMergeTool",
+          "when": "config.lineage.merge.enabled && resourcePath in lineage.conflictedFiles && !isInDiffEditor",
+          "group": "navigation@80"
+        }
+      ],
+      "view/title": [
+        {
+          "command": "lineage.compareRefs",
+          "when": "view == lineage.commits",
+          "group": "navigation@2"
+        },
+        {
+          "command": "lineage.compareWithCurrentBranch",
+          "when": "view == lineage.commits",
+          "group": "1_compare@1"
+        },
+        {
+          "command": "lineage.commits.refresh",
+          "when": "view == lineage.commits",
+          "group": "navigation"
+        },
+        {
+          "command": "lineage.fileHistory.refresh",
+          "when": "view == lineage.fileHistory",
+          "group": "navigation"
+        },
+        {
+          "command": "lineage.openRepositoryOnRemote",
+          "when": "config.lineage.remotes.enabled && (view == lineage.commits)",
+          "group": "navigation@1"
+        },
+        {
+          "command": "lineage.chooseFeatures",
+          "when": "view == lineage.commits || view == lineage.fileHistory",
+          "group": "9_settings@1"
+        },
+        {
+          "command": "lineage.showGraph",
+          "when": "config.lineage.graph.enabled && view == lineage.commits",
+          "group": "navigation@3"
+        }
+      ],
+      "view/item/context": [
+        {
+          "command": "lineage.fileHistory.openFile",
+          "when": "view == lineage.fileHistory && viewItem == fileRevision",
+          "group": "inline"
+        },
+        {
+          "command": "lineage.fileHistory.openFile",
+          "when": "view == lineage.fileHistory && viewItem == fileRevision",
+          "group": "1_open@1"
+        },
+        {
+          "command": "lineage.showCommitDetails",
+          "when": "view == lineage.fileHistory && viewItem == fileRevision",
+          "group": "1_open@2"
+        },
+        {
+          "command": "lineage.copySha",
+          "when": "view == lineage.fileHistory && viewItem == fileRevision",
+          "group": "2_copy@1"
+        },
+        {
+          "command": "lineage.showCommitDetails",
+          "when": "view == lineage.commits && viewItem == commit",
+          "group": "inline"
+        },
+        {
+          "command": "lineage.showCommitDetails",
+          "when": "view == lineage.commits && viewItem == commit",
+          "group": "1_open@1"
+        },
+        {
+          "command": "lineage.copySha",
+          "when": "view == lineage.commits && viewItem == commit",
+          "group": "2_copy@1"
+        },
+        {
+          "command": "lineage.openCommitOnRemote",
+          "when": "config.lineage.remotes.enabled && (view == lineage.commits && viewItem == commit)",
+          "group": "3_remote@1"
+        },
+        {
+          "command": "lineage.copyCommitLink",
+          "when": "config.lineage.remotes.enabled && (view == lineage.commits && viewItem == commit)",
+          "group": "3_remote@2"
+        },
+        {
+          "command": "lineage.openCommitOnRemote",
+          "when": "config.lineage.remotes.enabled && (view == lineage.fileHistory && viewItem == fileRevision)",
+          "group": "3_remote@1"
+        },
+        {
+          "command": "lineage.copyCommitLink",
+          "when": "config.lineage.remotes.enabled && (view == lineage.fileHistory && viewItem == fileRevision)",
+          "group": "3_remote@2"
+        },
+        {
+          "command": "lineage.graph.showCommit",
+          "when": "config.lineage.graph.enabled && view == lineage.commits && viewItem == commit",
+          "group": "1_open@3"
+        },
+        {
+          "command": "lineage.graph.showCommit",
+          "when": "config.lineage.graph.enabled && view == lineage.fileHistory && viewItem == fileRevision",
+          "group": "1_open@3"
+        }
+      ],
+      "editor/context": [
+        {
+          "command": "lineage.openFileOnRemote",
+          "when": "config.lineage.remotes.enabled && (resourceScheme == file || resourceScheme == lineage-rev)",
+          "group": "lineage@1"
+        },
+        {
+          "command": "lineage.copyFileLink",
+          "when": "config.lineage.remotes.enabled && (resourceScheme == file || resourceScheme == lineage-rev)",
+          "group": "lineage@2"
+        }
+      ],
+      "scm/resourceState/context": [
+        {
+          "command": "lineage.showUnstagedChanges",
+          "when": "config.lineage.staging.enabled && (scmProvider == git && scmResourceGroup =~ /^(workingTree|untracked)$/)",
+          "group": "lineage@1"
+        },
+        {
+          "command": "lineage.showStagedChanges",
+          "when": "config.lineage.staging.enabled && (scmProvider == git && scmResourceGroup == index)",
+          "group": "lineage@1"
+        },
+        {
+          "command": "lineage.openMergeTool",
+          "when": "config.lineage.merge.enabled && (scmProvider == git && scmResourceGroup == merge)",
+          "group": "lineage@1"
+        },
+        {
+          "command": "lineage.showConflicts",
+          "when": "config.lineage.merge.enabled && (scmProvider == git && scmResourceGroup == merge)",
+          "group": "lineage@2"
+        }
+      ],
+      "scm/resourceGroup/context": [
+        {
+          "command": "lineage.showConflicts",
+          "when": "config.lineage.merge.enabled && (scmProvider == git && scmResourceGroup == merge)",
+          "group": "inline"
+        }
+      ],
+      "webview/context": [
+        {
+          "command": "lineage.showCommitDetails",
+          "when": "config.lineage.graph.enabled && webviewId == 'lineage.graph' && webviewSection == 'commit'",
+          "group": "1_open@1"
+        },
+        {
+          "command": "lineage.graph.compareWithHead",
+          "when": "config.lineage.graph.enabled && webviewId == 'lineage.graph' && webviewSection == 'commit'",
+          "group": "2_compare@1"
+        },
+        {
+          "command": "lineage.graph.compareWithWorkingTree",
+          "when": "config.lineage.graph.enabled && webviewId == 'lineage.graph' && webviewSection == 'commit'",
+          "group": "2_compare@2"
+        },
+        {
+          "command": "lineage.graph.switchToCommit",
+          "when": "config.lineage.graph.enabled && webviewId == 'lineage.graph' && webviewSection == 'commit'",
+          "group": "3_change@1"
+        },
+        {
+          "command": "lineage.graph.createBranch",
+          "when": "config.lineage.graph.enabled && webviewId == 'lineage.graph' && webviewSection == 'commit'",
+          "group": "3_change@2"
+        },
+        {
+          "command": "lineage.graph.createTag",
+          "when": "config.lineage.graph.enabled && webviewId == 'lineage.graph' && webviewSection == 'commit'",
+          "group": "3_change@3"
+        },
+        {
+          "command": "lineage.graph.cherryPick",
+          "when": "config.lineage.graph.enabled && webviewId == 'lineage.graph' && webviewSection == 'commit'",
+          "group": "4_apply@1"
+        },
+        {
+          "command": "lineage.graph.revert",
+          "when": "config.lineage.graph.enabled && webviewId == 'lineage.graph' && webviewSection == 'commit'",
+          "group": "4_apply@2"
+        },
+        {
+          "command": "lineage.graph.reset",
+          "when": "config.lineage.graph.enabled && webviewId == 'lineage.graph' && webviewSection == 'commit'",
+          "group": "4_apply@3"
+        },
+        {
+          "command": "lineage.copySha",
+          "when": "config.lineage.graph.enabled && webviewId == 'lineage.graph' && webviewSection == 'commit'",
+          "group": "5_copy@1"
+        },
+        {
+          "command": "lineage.openCommitOnRemote",
+          "when": "config.lineage.remotes.enabled && config.lineage.graph.enabled && webviewId == 'lineage.graph' && webviewSection == 'commit'",
+          "group": "6_remote@1"
+        },
+        {
+          "command": "lineage.copyCommitLink",
+          "when": "config.lineage.remotes.enabled && config.lineage.graph.enabled && webviewId == 'lineage.graph' && webviewSection == 'commit'",
+          "group": "6_remote@2"
+        },
+        {
+          "command": "lineage.graph.switchToRef",
+          "when": "config.lineage.graph.enabled && webviewId == 'lineage.graph' && webviewSection == 'ref' && !current",
+          "group": "1_switch@1"
+        },
+        {
+          "command": "lineage.graph.createBranch",
+          "when": "config.lineage.graph.enabled && webviewId == 'lineage.graph' && webviewSection == 'ref'",
+          "group": "1_switch@2"
+        },
+        {
+          "command": "lineage.graph.mergeIntoCurrent",
+          "when": "config.lineage.graph.enabled && webviewId == 'lineage.graph' && webviewSection == 'ref' && !current",
+          "group": "2_apply@1"
+        },
+        {
+          "command": "lineage.graph.rebaseOnto",
+          "when": "config.lineage.graph.enabled && webviewId == 'lineage.graph' && webviewSection == 'ref' && !current",
+          "group": "2_apply@2"
+        },
+        {
+          "command": "lineage.graph.compareWithCurrent",
+          "when": "config.lineage.graph.enabled && webviewId == 'lineage.graph' && webviewSection == 'ref' && !current",
+          "group": "3_compare@1"
+        },
+        {
+          "command": "lineage.graph.deleteRef",
+          "when": "config.lineage.graph.enabled && webviewId == 'lineage.graph' && webviewSection == 'ref' && !current && refKind != 'remote'",
+          "group": "4_delete@1"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "Lineage",
+      "properties": {
+        "lineage.blame.currentLine.enabled": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "Show who last changed the line with the cursor, at the end of that line."
+        },
+        "lineage.blame.currentLine.format": {
+          "type": "string",
+          "default": "${author}, ${ago} • ${message}",
+          "markdownDescription": "Text of the current line blame. Placeholders: `${author}`, `${initials}` (such as \"AN\" for Alice Ng), `${ago}` (such as \"3 days ago\"), `${date}`, `${message}` (first line of the commit message), `${sha}` (short)."
+        },
+        "lineage.blame.statusBar.enabled": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "Show the current line's blame in the status bar."
+        },
+        "lineage.blame.statusBar.format": {
+          "type": "string",
+          "default": "${author}, ${ago}",
+          "markdownDescription": "Text of the status bar blame. Same placeholders as `#lineage.blame.currentLine.format#`."
+        },
+        "lineage.blame.hover.enabled": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "Show the commit's details when hovering the current line blame or the status bar blame."
+        },
+        "lineage.blame.gutter.enabled": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "Show the **File Blame** button in the editor title and its command. Turning it off also hides file blame where it's shown."
+        },
+        "lineage.blame.gutter.style": {
+          "type": "string",
+          "enum": [
+            "full",
+            "compact"
+          ],
+          "markdownEnumDescriptions": [
+            "The text of `#lineage.blame.gutter.format#`, `#lineage.blame.gutter.width#` characters wide.",
+            "Only the author's initials (\"You\" for your own lines), three characters wide."
+          ],
+          "default": "full",
+          "markdownDescription": "How file blame (**Lineage: Toggle File Blame**) labels each group of lines. Both styles show the age bar and the commit on hover."
+        },
+        "lineage.blame.gutter.format": {
+          "type": "string",
+          "default": "${author}, ${ago} • ${message}",
+          "markdownDescription": "Text of file blame (**Lineage: Toggle File Blame**), shown on the first line of each group of lines from the same commit. Same placeholders as `#lineage.blame.currentLine.format#`. Not used when `#lineage.blame.gutter.style#` is `compact`."
+        },
+        "lineage.blame.gutter.width": {
+          "type": "number",
+          "default": 40,
+          "minimum": 10,
+          "markdownDescription": "Width of file blame text, in characters. Longer text is cut off with \"…\"."
+        },
+        "lineage.blame.gutter.ageColors": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "Show a colored bar next to file blame for each line's age: orange for today, through green, to dim blue for more than two years."
+        },
+        "lineage.blame.gutter.openCommitOnClick": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "Clicking a file blame label opens that commit's page. VS Code can't tell a click on the label from a click at the start of the line, so turn this off if it gets in the way when placing the cursor."
+        },
+        "lineage.codeLens.authors.enabled": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "Above each function, method, and class, show who last changed most of its lines, `+N` when others changed it too, and `*` when it has uncommitted or unsaved edits. Clicking it shows file blame. Uses the blame of the whole file, so it's hidden for files longer than `#lineage.blame.maxLines#`. VS Code's `#editor.codeLens#` setting also hides it."
+        },
+        "lineage.blame.useIgnoreRevsFile": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "Skip the commits listed in the repository's `.git-blame-ignore-revs` file (such as bulk reformatting), and show the commit before them instead."
+        },
+        "lineage.blame.maxLines": {
+          "type": "number",
+          "default": 20000,
+          "minimum": 0,
+          "markdownDescription": "Don't blame files with more lines than this."
+        },
+        "lineage.dates.format": {
+          "type": "string",
+          "default": "",
+          "markdownDescription": "How Lineage writes dates: in `${date}` of the blame texts and hovers, in commit tooltips, on commit pages, and in commit pickers. Tokens: `YYYY` `YY` (year), `MMMM` `MMM` `MM` `M` (month), `DD` `D` (day), `dddd` `ddd` (weekday), `HH` `H` (24-hour), `hh` `h` (12-hour), `mm` `m` (minutes), `ss` `s` (seconds), `A` `a` (AM/PM), `Z` (time zone offset). Put other words in brackets: `D MMM [at] HH:mm`. Empty: the usual date and time of VS Code's display language. For relative dates (\"3 days ago\"), use `${ago}` in the blame texts."
+        },
+        "lineage.dates.source": {
+          "type": "string",
+          "enum": [
+            "authored",
+            "committed"
+          ],
+          "enumDescriptions": [
+            "When the change was written (the author date).",
+            "When the commit was made (the commit date). It differs after a rebase, a cherry-pick, or an amend."
+          ],
+          "default": "authored",
+          "markdownDescription": "Which date Lineage shows for a commit: in blame, file blame and its age colors, the Commits and File History views, commit pages, and commit pickers."
+        },
+        "lineage.revisions.enabled": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "Show the buttons in the editor title for stepping through a file's history (← and →, the working copy, and the change of a revision), and their commands."
+        },
+        "lineage.views.commits.enabled": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "Show the **Commits** view in the Lineage sidebar."
+        },
+        "lineage.views.fileHistory.enabled": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "Show the **File History** view in the Lineage sidebar."
+        },
+        "lineage.remotes.enabled": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "Show the commands, menu items, and buttons that open or copy links to GitHub, GitLab, Bitbucket, Azure DevOps, and Gitea."
+        },
+        "lineage.remotes.linkTo": {
+          "type": "string",
+          "enum": [
+            "commit",
+            "branch"
+          ],
+          "default": "commit",
+          "enumDescriptions": [
+            "Link to the commit: the link keeps showing the same lines.",
+            "Link to the branch: the link shows the branch's latest version, where lines may have moved."
+          ],
+          "markdownDescription": "What file links (**Open File on Remote**, **Copy Remote File Link**) point to."
+        },
+        "lineage.remotes.customHosts": {
+          "type": "object",
+          "default": {},
+          "additionalProperties": {
+            "type": "string",
+            "enum": [
+              "github",
+              "gitlab",
+              "bitbucket",
+              "azure",
+              "gitea"
+            ]
+          },
+          "markdownDescription": "Self-hosted servers whose names don't tell which software they run, mapped to it. For example `{ \"git.mycorp.com\": \"gitlab\" }`."
+        },
+        "lineage.autolinks.enabled": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "Turn issue IDs in commit messages into links, in blame hovers, commit pages, and view tooltips. `#123` links to the issue or pull request on GitHub, GitLab, Bitbucket, Azure DevOps, or Gitea, when a remote is on one of them. Add your own IDs in `#lineage.autolinks.rules#`."
+        },
+        "lineage.autolinks.rules": {
+          "type": "array",
+          "default": [],
+          "items": {
+            "type": "object",
+            "properties": {
+              "prefix": {
+                "type": "string",
+                "markdownDescription": "Text before the number, such as `PROJ-`. Matches `PROJ-45`."
+              },
+              "pattern": {
+                "type": "string",
+                "markdownDescription": "A regular expression, for IDs a prefix can't describe. Its first group (or the whole match, without groups) is the ID."
+              },
+              "url": {
+                "type": "string",
+                "markdownDescription": "The link, with `<num>` standing for the ID. For example `https://mycorp.atlassian.net/browse/PROJ-<num>`."
+              },
+              "ignoreCase": {
+                "type": "boolean",
+                "default": false,
+                "markdownDescription": "Also match the prefix or pattern in other letter cases."
+              }
+            },
+            "required": [
+              "url"
+            ],
+            "anyOf": [
+              {
+                "required": [
+                  "prefix"
+                ]
+              },
+              {
+                "required": [
+                  "pattern"
+                ]
+              }
+            ]
+          },
+          "markdownDescription": "Issue IDs to link, such as Jira keys. For example `[{ \"prefix\": \"PROJ-\", \"url\": \"https://mycorp.atlassian.net/browse/PROJ-<num>\" }]`. They come before the hosting service's `#123` links, so a `#` rule here replaces those."
+        },
+        "lineage.staging.enabled": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "Show **Open Unstaged Changes** and **Open Staged Changes** (diffs that stage, unstage, and discard lines) in the editor's “…” menu, the Source Control view, and the Command Palette."
+        },
+        "lineage.diff.layout": {
+          "type": "string",
+          "enum": [
+            "sideBySide",
+            "inline"
+          ],
+          "enumDescriptions": [
+            "The two versions next to each other.",
+            "One column: removed lines above the lines that replaced them."
+          ],
+          "default": "sideBySide",
+          "markdownDescription": "How the diff viewer shows the two versions. Switch with the toolbar button or `Alt+I` in the viewer."
+        },
+        "lineage.diff.collapseUnchanged": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "Hide unchanged code between changes, keeping `#lineage.diff.contextLines#` lines around each change. Click a hidden block to show it."
+        },
+        "lineage.diff.contextLines": {
+          "type": "number",
+          "default": 3,
+          "minimum": 0,
+          "maximum": 100,
+          "markdownDescription": "Unchanged lines shown around each change when `#lineage.diff.collapseUnchanged#` is on."
+        },
+        "lineage.diff.showFormatting": {
+          "type": "boolean",
+          "default": false,
+          "markdownDescription": "Highlight changes that don't affect the code, such as quote style, trailing commas, and optional semicolons."
+        },
+        "lineage.diff.ignoreWhitespace": {
+          "type": "string",
+          "enum": [
+            "none",
+            "trailing",
+            "all"
+          ],
+          "enumDescriptions": [
+            "Changes in spaces and tabs count.",
+            "Spaces and tabs at the end of a line don't count.",
+            "No changes in spaces and tabs count, such as indentation or `a+b` → `a + b`."
+          ],
+          "default": "none",
+          "markdownDescription": "Which changes in spaces and tabs the diff ignores. Line breaks always separate lines."
+        },
+        "lineage.diff.ignoreBlankLines": {
+          "type": "boolean",
+          "default": false,
+          "markdownDescription": "Don't count blank lines that were added or removed."
+        },
+        "lineage.diff.ignoreCase": {
+          "type": "boolean",
+          "default": false,
+          "markdownDescription": "Don't count changes between uppercase and lowercase letters."
+        },
+        "lineage.diff.ignoreLineEndings": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "Don't count changes between line endings (LF, CRLF) or a missing newline at the end of the file. When off, lines whose line ending changed are marked."
+        },
+        "lineage.diff.continueToNextFile": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "In a diff opened from a list of files (a commit, a comparison, or the unstaged or staged changes), pressing F7 at the last change moves on to the next file, after a note and a second F7. Shift+F7 at the first change moves back to the previous file."
+        },
+        "lineage.merge.enabled": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "The conflicts page (**Lineage: Show Merge Conflicts**) and the merge tool for conflicted files."
+        },
+        "lineage.merge.applyNonConflicting": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "When the merge tool opens, apply the changes only one side made (and the changes both sides made the same way), leaving only the conflicts."
+        },
+        "lineage.merge.resolveImports": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "When the merge tool opens, merge conflicts made only of import statements (Python, TypeScript, JavaScript): keep the imports both sides added and drop the ones either side removed."
+        },
+        "lineage.graph.enabled": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "The Commit Graph view in the panel: every branch's commits with the lines between them, filters, and the selected commit's files."
+        }
+      }
+    },
+    "colors": [
+      {
+        "id": "lineage.blame.currentLineForeground",
+        "description": "Color of the blame text at the end of the current line.",
+        "defaults": {
+          "dark": "#99999959",
+          "light": "#99999959",
+          "highContrast": "#99999999",
+          "highContrastLight": "#99999999"
+        }
+      },
+      {
+        "id": "lineage.blame.gutterForeground",
+        "description": "Color of file blame text before each line.",
+        "defaults": {
+          "dark": "#8b8b8b",
+          "light": "#6f6f6f",
+          "highContrast": "#cccccc",
+          "highContrastLight": "#333333"
+        }
+      }
+    ],
+    "resourceLabelFormatters": [
+      {
+        "scheme": "lineage-rev",
+        "formatting": {
+          "label": "${path} (${query.label})",
+          "separator": "/",
+          "stripPathStartingSeparator": true
+        }
+      }
+    ],
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "lineage",
+          "title": "Lineage",
+          "icon": "media/lineage.svg"
+        }
+      ],
+      "panel": [
+        {
+          "id": "lineagePanel",
+          "title": "Lineage",
+          "icon": "media/lineage.svg"
+        }
+      ]
+    },
+    "views": {
+      "lineage": [
+        {
+          "id": "lineage.commits",
+          "name": "Commits",
+          "when": "config.lineage.views.commits.enabled"
+        },
+        {
+          "id": "lineage.fileHistory",
+          "name": "File History",
+          "when": "config.lineage.views.fileHistory.enabled"
+        }
+      ],
+      "lineagePanel": [
+        {
+          "type": "webview",
+          "id": "lineage.graph",
+          "name": "Commit Graph",
+          "when": "config.lineage.graph.enabled"
+        }
+      ]
+    }
+  },
+  "scripts": {
+    "build": "node esbuild.mjs && vite build",
+    "build:prod": "node esbuild.mjs --production && vite build --sourcemap false && node scripts/third-party-notices.mjs",
+    "watch:extension": "node esbuild.mjs --watch",
+    "watch:webview": "vite build --watch",
+    "grammars": "node scripts/build-grammars.mjs",
+    "test-repos": "node scripts/make-test-repos.mjs",
+    "diff": "node out/engine-cli.mjs",
+    "preview": "node scripts/preview-webview.mjs",
+    "typecheck": "tsc -p src/extension && tsc -p src/engine && tsc -p src/webview && tsc -p test/unit && tsc -p test/integration",
+    "lint": "biome check .",
+    "format": "biome check --write .",
+    "test": "vitest run",
+    "test:integration": "node esbuild.mjs --tests && vscode-test",
+    "vscode:prepublish": "npm run build:prod",
+    "package": "vsce package --no-dependencies",
+    "publish:marketplace": "vsce publish --no-dependencies --packagePath",
+    "publish:openvsx": "ovsx publish --packagePath"
+  },
+  "dependencies": {
+    "@codemirror/commands": "^6.11.2",
+    "@codemirror/state": "^6.7.6",
+    "@codemirror/view": "^6.44.2",
+    "jsonc-parser": "^3.3.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "shiki": "^4.6.0",
+    "web-tree-sitter": "^0.27.2"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.6.9",
+    "@types/mocha": "^10.0.10",
+    "@types/node": "^22.20.7",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@types/vscode": "1.107.0",
+    "@vitejs/plugin-react": "^6.3.0",
+    "@vscode/test-cli": "^0.0.15",
+    "@vscode/test-electron": "^3.1.0",
+    "@vscode/vsce": "^4.1.1",
+    "esbuild": "^0.28.2",
+    "mocha": "^12.0.3",
+    "ovsx": "^1.4.0",
+    "tree-sitter-python": "0.25.0",
+    "tree-sitter-typescript": "0.23.2",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.0",
+    "vitest": "^5.1.2"
+  }
+}

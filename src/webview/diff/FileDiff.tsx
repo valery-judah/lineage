@@ -1,0 +1,51 @@
+import { forwardRef } from 'react';
+import type { DiffViewData, DiffViewSettings, SyntaxTheme } from '../../protocol/messages';
+import { InlineDiff } from './InlineDiff';
+import { SideBySideDiff } from './SideBySideDiff';
+import type { StagingControls } from './staging-ui';
+import { type SyntaxRuns, useSyntaxRuns } from './use-syntax';
+
+export interface FileDiffHandle {
+  /**
+   * Scrolls the diff's own scroller to the next (1), previous (-1), first, or last change.
+   * Returns false when there's no change in that direction. For diffs that fill their container.
+   */
+  goToChange(direction: 1 | -1 | 'first' | 'last'): boolean;
+  /** Screen positions (y) of the changes, top to bottom. */
+  changePositions(): number[];
+}
+
+/** Props of the side-by-side and inline views. */
+export interface DiffViewProps {
+  data: DiffViewData;
+  settings: DiffViewSettings;
+  runs: SyntaxRuns | undefined;
+  /**
+   * True: fills its container and scrolls inside it. False: as tall as its content, for a page
+   * that shows several diffs and scrolls as a whole.
+   */
+  fill: boolean;
+  /** Set for diffs that can stage, unstage, or discard. */
+  staging?: StagingControls | undefined;
+}
+
+interface Props {
+  data: DiffViewData;
+  settings: DiffViewSettings;
+  /** undefined until the extension sends it; null when it couldn't read the user's theme. */
+  theme: SyntaxTheme | null | undefined;
+  fill: boolean;
+  staging?: StagingControls | undefined;
+}
+
+/** One file's diff, side by side or inline, as the settings say. */
+export const FileDiff = forwardRef<FileDiffHandle, Props>(function FileDiff(
+  { data, settings, theme, fill, staging },
+  ref,
+) {
+  const runs = useSyntaxRuns(data, theme);
+  const View = settings.layout === 'inline' ? InlineDiff : SideBySideDiff;
+  return (
+    <View ref={ref} data={data} settings={settings} runs={runs} fill={fill} staging={staging} />
+  );
+});

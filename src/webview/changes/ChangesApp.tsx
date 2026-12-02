@@ -1,0 +1,369 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import type {
+  ChangesViewData,
+  CommitInfo,
+  DiffViewSettings,
+  FileDiffState,
+  MergeInfo,
+  StagedCount,
+  SyntaxTheme,
+} from '../../protocol/messages';
+import {
+  CollapseToggle,
+  DiffSettingsMenu,
+  isLayoutKey,
+  LayoutToggle,
+  otherLayout,
+  useDiffSettings,
+} from '../diff/settings';
+import { onMessage, postMessage } from '../shared/vscode-api';
+import { CommitLists } from './CommitLists';
+import { FileBlock, type FileBlockHandle } from './FileBlock';
+import { FileLabel, fileKey } from './FileLabel';
+import { MergeChooser } from './MergeChooser';
+import { linkedPieces, messageRanges, type TextRange } from './message';
+
+/** Every changed file of a commit or comparison on one scrolling page, with a file list. */
+export function ChangesApp() {
+  const [page, setPage] = useState<ChangesViewData>();
+  const [diffs, setDiffs] = useState<FileDiffState[]>([]);
+  /** Comparisons with the working tree: how much of each file is staged. */
+  const [staged, setStaged] = useState<(StagedCount | null)[]>();
+  const [theme, setTheme] = useState<SyntaxTheme | null>();
+  const [settings, changeSettings] = useDiffSettings();
+  /** The file marked in the file list: the one at the top of the page. */
+  const [activeFile, setActiveFile] = useState(0);
+  /**
+   * A file picked in the list or with the file buttons. It stays marked when the page can't
+   * scroll it to the top (it's near the end).
+   */
+  const picked = useRef<number | undefined>(undefined);
+  const scroller = useRef<HTMLDivElement>(null);
+  const blocks = useRef<(FileBlockHandle | null)[]>([]);
+  /** The change navigation last went to (in page coordinates), and the scroll position it left. */
+  const lastStop = useRef<{ target: number; scrollTop: number } | undefined>(undefined);
+  const state = useRef({ diffs, settings, activeFile, fileCount: 0 });
+  state.current = { diffs, settings, activeFile, fileCount: page?.files.length ?? 0 };
+
+  useEffect(() => {
+    const stop = onMessage((message) => {
+      if (message.type === 'showChanges') {
+        setPage(message.data);
+        setStaged(message.data.staged);
+        setDiffs(message.data.files.map(() => ({ status: 'loading' })));
+        setActiveFile(0);
+        picked.current = undefined;
+        lastStop.current = undefined;
+        scroller.current?.scrollTo({ top: 0 });
+      } else if (message.type === 'fileDiff') {
+        setDiffs((previous) => {
+          const next = previous.slice();
+          next[message.index] = message.diff;
+          return next;
+        });
+      } else if (message.type === 'stagedCounts') {
+        setStaged(message.counts);
+      } else if (message.type === 'theme') {
+        setTheme(message.theme);
+      }
+    });
+    postMessage({ type: 'ready' });
+    return stop;
+  }, []);
+
+  /** Tops of the file blocks, in page coordinates. */
+  const fileTops = useCallback(
+    () => blocks.current.map((block) => block?.element?.offsetTop ?? 0),
+    [],
+  );
+
+  /** The file at the top of the page, or the picked file when the page is scrolled to the end. */
+  const fileAtTop = useCallback(
+    (root: HTMLElement) => {
+      const atEnd = root.scrollTop + root.clientHeight >= root.scrollHeight - 2;
+      if (atEnd && picked.current !== undefined) return picked.current;
+      picked.current = undefined;
+      return Math.max(
+        0,
+        fileTops().findLastIndex((top) => top <= root.scrollTop + 4),
+      );
+    },
+    [fileTops],
+  );
+
+  const scrollToFile = useCallback((index: number) => {
+    const top = blocks.current[index]?.element?.offsetTop;
+    if (top === undefined) return;
+    picked.current = index;
+    setActiveFile(index);
+    scroller.current?.scrollTo({ top });
+  }, []);
+
+  const goToFile = useCallback(
+    (direction: 1 | -1) => {
+      const root = scroller.current;
+      if (!root) return;
+      const { activeFile: active, fileCount } = state.current;
+      const activeTop = blocks.current[active]?.element?.offsetTop ?? 0;
+      // Going back from inside a file goes to its start first.
+      const index =
+        direction === 1 ? active + 1 : root.scrollTop > activeTop + 2 ? active : active - 1;
+      if (index >= 0 && index < fileCount) scrollToFile(index);
+    },
+    [scrollToFile],
+  );
+
+  const goToChange = useCallback((direction: 1 | -1) => {
+    const root = scroller.current;
+    if (!root) return;
+    const targets = changeTargets(root, blocks.current, state.current);
+    const last = lastStop.current;
+    // Not scrolled since the last jump: step from that change (near the end of the page it can't
+    // be scrolled to the middle). Otherwise step from the middle of the screen.
+    const reference =
+      last && Math.abs(root.scrollTop - last.scrollTop) < 2
+        ? last.target
+        : root.scrollTop + root.clientHeight / 2;
+    const target =
+      direction === 1
+        ? targets.find((top) => top > reference + 4)
+        : targets.findLast((top) => top < reference - 4);
+    if (target === undefined) return;
+    root.scrollTo({ top: target - root.clientHeight / 2 });
+    lastStop.current = { target, scrollTop: root.scrollTop };
+  }, []);
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'F7') {
+        event.preventDefault();
+        goToChange(event.shiftKey ? -1 : 1);
+      } else if (event.altKey && (event.key === 'ArrowDown' || event.key === 'ArrowUp')) {
+        event.preventDefault();
+        goToFile(event.key === 'ArrowDown' ? 1 : -1);
+      } else if (isLayoutKey(event)) {
+        event.preventDefault();
+        changeSettings({ layout: otherLayout(state.current.settings) });
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [goToChange, goToFile, changeSettings]);
+
+  // The file list marks the file at the top of the page. The scrolling element exists once the
+  // page has arrived.
+  const hasPage = page !== undefined;
+  useEffect(() => {
+    const root = scroller.current;
+    if (!hasPage || !root) return;
+    const onScroll = () => setActiveFile(fileAtTop(root));
+    root.addEventListener('scroll', onScroll, { passive: true });
+    return () => root.removeEventListener('scroll', onScroll);
+  }, [fileAtTop, hasPage]);
+
+  if (!page) return <p className="status">Loading…</p>;
+  const added = page.files.reduce((sum, file) => sum + (file.added ?? 0), 0);
+  const deleted = page.files.reduce((sum, file) => sum + (file.deleted ?? 0), 0);
+  // A merge's resolved files are listed once per parent: count each file once, and leave out
+  // line totals, which would add up changes against different parents.
+  const perParent = page.files.some((file) => file.against !== undefined);
+  const fileCount = perParent
+    ? new Set(page.files.map((file) => file.path)).size
+    : page.files.length;
+  const ready = diffs.filter((diff) => diff.status !== 'loading').length;
+
+  return (
+    <div className={`changes-app${settings.showFormatting ? '' : ' hide-formatting'}`}>
+      <aside className="file-list">
+        <div className="file-list-heading">
+          {fileCount} {fileCount === 1 ? 'file' : 'files'}
+          {!perParent && (
+            <>
+              <span className="added"> +{added}</span>
+              <span className="deleted"> −{deleted}</span>
+            </>
+          )}
+        </div>
+        <ul>
+          {page.files.map((file, index) => (
+            <li key={fileKey(file)}>
+              <button
+                type="button"
+                className={`file-row${index === activeFile ? ' active' : ''}`}
+                onClick={() => scrollToFile(index)}
+                title={file.path}
+              >
+                <FileLabel file={file} staged={staged?.[index]} />
+              </button>
+            </li>
+          ))}
+        </ul>
+      </aside>
+      <div className="changes-main">
+        <header className="toolbar">
+          <span className="change-steps">
+            <button type="button" title="Previous change (Shift+F7)" onClick={() => goToChange(-1)}>
+              ↑
+            </button>
+            <button type="button" title="Next change (F7)" onClick={() => goToChange(1)}>
+              ↓
+            </button>
+          </span>
+          <span className="file-steps">
+            <button type="button" title="Previous file (Alt+↑)" onClick={() => goToFile(-1)}>
+              ↑ File
+            </button>
+            <button type="button" title="Next file (Alt+↓)" onClick={() => goToFile(1)}>
+              ↓ File
+            </button>
+          </span>
+          <CollapseToggle settings={settings} onChange={changeSettings} />
+          <span className="path">{page.title}</span>
+          <span className="muted">
+            {page.labels.before} → {page.labels.after}
+          </span>
+          {ready < page.files.length && (
+            <span className="muted">
+              Comparing {ready + 1} of {page.files.length}…
+            </span>
+          )}
+          <span className="grow" />
+          <span className="view-controls">
+            <LayoutToggle settings={settings} onChange={changeSettings} />
+            <DiffSettingsMenu settings={settings} onChange={changeSettings} />
+          </span>
+        </header>
+        <div className="changes-scroller" ref={scroller}>
+          {page.commit && (
+            <CommitHeader
+              commit={page.commit}
+              openOnRemote={page.openOnRemote ?? false}
+              merge={page.merge}
+            />
+          )}
+          {page.commitLists && <CommitLists lists={page.commitLists} />}
+          {page.files.length === 0 && (
+            <p className="status muted">
+              No files differ between {page.labels.before} and {page.labels.after}.
+            </p>
+          )}
+          {page.files.map((file, index) => (
+            <FileBlock
+              key={fileKey(file)}
+              ref={(block) => {
+                blocks.current[index] = block;
+              }}
+              file={file}
+              diff={diffs[index] ?? { status: 'loading' }}
+              settings={settings}
+              theme={theme}
+              scrollRoot={scroller}
+              onOpen={() => postMessage({ type: 'openFile', index })}
+              staged={staged?.[index]}
+            />
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Where F7 / Shift+F7 stop, in page coordinates, top to bottom: the changes of each shown diff,
+ * and the top of each file whose diff isn't shown yet (it's created when navigation gets there).
+ */
+function changeTargets(
+  root: HTMLElement,
+  blocks: readonly (FileBlockHandle | null)[],
+  { diffs, settings }: { diffs: FileDiffState[]; settings: DiffViewSettings },
+): number[] {
+  const offset = root.scrollTop - root.getBoundingClientRect().top;
+  const targets: number[] = [];
+  for (const [index, block] of blocks.entries()) {
+    const diff = diffs[index];
+    if (!block?.element || diff?.status !== 'ready') continue;
+    if (block.isShown()) {
+      for (const y of block.changePositions()) targets.push(y + offset);
+    } else if (
+      diff.data.result.changes.some((change) => settings.showFormatting || !change.formatting)
+    ) {
+      targets.push(block.element.offsetTop);
+    }
+  }
+  return targets.sort((a, b) => a - b);
+}
+
+/** Part of the commit message, with issue IDs as links to their web pages. */
+function LinkedMessage({ commit, range }: { commit: CommitInfo; range: TextRange }) {
+  let at = range.start;
+  return linkedPieces(commit.message, range, commit.messageLinks).map((piece) => {
+    const key = at;
+    at += piece.text.length;
+    return piece.url ? (
+      <a key={key} href={piece.url} title={piece.url}>
+        {piece.text}
+      </a>
+    ) : (
+      <span key={key}>{piece.text}</span>
+    );
+  });
+}
+
+function CommitHeader({
+  commit,
+  openOnRemote,
+  merge,
+}: {
+  commit: CommitInfo;
+  openOnRemote: boolean;
+  merge: MergeInfo | undefined;
+}) {
+  const { summary, body } = messageRanges(commit.message);
+  return (
+    <div className="commit-header">
+      <h1 className="commit-summary">
+        <LinkedMessage commit={commit} range={summary} />
+      </h1>
+      <div className="commit-meta">
+        <span className="person">{commit.author}</span>{' '}
+        <span className="muted">&lt;{commit.authorEmail}&gt;</span>
+        <span className="muted"> · </span>
+        <span title={commit.date}>{commit.ago}</span>
+        <span className="muted"> ({commit.date})</span>
+      </div>
+      {commit.separateCommit && <div className="commit-meta muted">{commit.separateCommit}</div>}
+      <div className="commit-meta">
+        <code className="sha">{commit.sha}</code>{' '}
+        <button
+          type="button"
+          className="copy-button"
+          onClick={() => postMessage({ type: 'copySha' })}
+        >
+          Copy SHA
+        </button>
+        {openOnRemote && (
+          <button
+            type="button"
+            className="copy-button"
+            onClick={() => postMessage({ type: 'openOnRemote' })}
+          >
+            Open on Remote
+          </button>
+        )}
+        {commit.parents.length > 0 && (
+          <span className="muted">
+            {' '}
+            · {commit.parents.length > 1 ? 'Parents' : 'Parent'}{' '}
+            {commit.parents.map((parent) => parent.slice(0, 7)).join(', ')}
+          </span>
+        )}
+      </div>
+      {merge && <MergeChooser merge={merge} />}
+      {body.end > body.start && (
+        <pre className="commit-body">
+          <LinkedMessage commit={commit} range={body} />
+        </pre>
+      )}
+    </div>
+  );
+}

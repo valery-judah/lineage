@@ -1,0 +1,239 @@
+import * as os from 'node:os';
+import * as vscode from 'vscode';
+import { AuthorCodeLens, SHOW_FILE_BLAME_COMMAND } from './blame/author-lens';
+import { BlameService } from './blame/blame-service';
+import { CurrentLineBlame } from './blame/current-line';
+import { FileBlameAnnotations } from './blame/file-blame';
+import { COPY_SHA_COMMAND, OPEN_CHANGES_COMMAND, type OpenChangesArgs } from './blame/hover';
+import { affectsDates } from './blame/settings';
+import { EngineClient } from './engine-client';
+import { chooseFeatures } from './features';
+import { GitRunner } from './git/runner';
+import {
+  formatGitVersion,
+  isSupportedGitVersion,
+  MIN_GIT_VERSION,
+  parseGitVersion,
+} from './git/version';
+import { getGitApi } from './git/vscode-git';
+import * as graphCommands from './graph/graph-commands';
+import { GRAPH_VIEW_ID, GraphView } from './graph/graph-view';
+import { watchLanguages } from './languages';
+import { createLog } from './log';
+import { watchConflictedFiles } from './merge/conflict-context';
+import { openMergeTool, showConflicts } from './merge/merge-tool';
+import {
+  branchLink,
+  commitLink,
+  comparisonLink,
+  fileLink,
+  repositoryLink,
+} from './remotes/remote-links';
+import {
+  openLineCommit,
+  showCommitChanges,
+  showCommitDetails,
+  showFileInCommits,
+} from './revisions/commit-changes';
+import {
+  compareWithCommit,
+  compareWithHead,
+  compareWithPrevious,
+  compareWithRef,
+} from './revisions/compare';
+import { compareRefs, compareWithCurrentBranch } from './revisions/compare-refs';
+import {
+  openFileAtRevision,
+  openNextRevision,
+  openPreviousRevision,
+  openWorkingFile,
+} from './revisions/navigate';
+import { REVISION_SCHEME, RevisionDocumentProvider } from './revisions/revision-documents';
+import { showStagedChanges, showUnstagedChanges } from './staging/staging';
+import { CommitsView } from './views/commits-view';
+import { type FileHistoryNode, FileHistoryView } from './views/file-history-view';
+import {
+  CommitFileDecorations,
+  type CommitRef,
+  type FileChangeRef,
+  OPEN_FILE_CHANGE_COMMAND,
+  SHOW_COMMIT_DETAILS_COMMAND,
+} from './views/items';
+
+export async function activate(context: vscode.ExtensionContext): Promise<void> {
+  context.subscriptions.push(createLog());
+  const gitApi = await getGitApi();
+  const git = new GitRunner(gitApi.git.path);
+  void warnIfGitTooOld(git);
+
+  const engine = new EngineClient(context.asAbsolutePath('dist/engine-worker.mjs'), {
+    grammarDir: context.asAbsolutePath('dist/grammars'),
+    runtimeWasmPath: context.asAbsolutePath('dist/web-tree-sitter.wasm'),
+  });
+
+  const revisions = { gitApi, git, engine, extensionUri: context.extensionUri };
+  const blame = new BlameService(git, gitApi);
+  const fileBlame = new FileBlameAnnotations(blame, gitApi);
+  const toggleFileBlame = () => fileBlame.toggle(vscode.window.activeTextEditor);
+  const authorLens = new AuthorCodeLens(blame, engine);
+  const commitsView = new CommitsView(git, gitApi);
+  const links = { git, gitApi, blame };
+  const fileHistoryView = new FileHistoryView(revisions);
+  const graphView = new GraphView(revisions);
+  const graphCommand = (id: string, run: (deps: typeof revisions, arg: unknown) => Promise<void>) =>
+    registerCommand(`lineage.graph.${id}`, (arg) => run(revisions, arg));
+
+  context.subscriptions.push(
+    engine,
+    blame,
+    fileBlame,
+    new CurrentLineBlame(blame, fileBlame, gitApi),
+    authorLens,
+    vscode.languages.registerCodeLensProvider({ scheme: 'file' }, authorLens),
+    registerCommand(SHOW_FILE_BLAME_COMMAND, (uri) => {
+      const editor = vscode.window.visibleTextEditors.find(
+        (visible) => visible.document.uri.toString() === String(uri),
+      );
+      return fileBlame.show(editor ?? vscode.window.activeTextEditor);
+    }),
+    registerCommand('lineage.toggleFileBlame', toggleFileBlame),
+    // Same action; a second id so the editor title can show a different icon while blame is shown.
+    registerCommand('lineage.hideFileBlame', toggleFileBlame),
+    vscode.workspace.registerTextDocumentContentProvider(
+      REVISION_SCHEME,
+      new RevisionDocumentProvider(git),
+    ),
+    registerCommand('lineage.showDiffWithHead', () => compareWithHead(revisions)),
+    registerCommand('lineage.compareWithPrevious', () => compareWithPrevious(revisions)),
+    registerCommand('lineage.compareWithRef', () => compareWithRef(revisions)),
+    registerCommand('lineage.compareRefs', () => compareRefs(revisions)),
+    registerCommand('lineage.compareWithCurrentBranch', () => compareWithCurrentBranch(revisions)),
+    registerCommand('lineage.chooseFeatures', () => chooseFeatures()),
+    registerCommand('lineage.showUnstagedChanges', (arg) => showUnstagedChanges(revisions, arg)),
+    registerCommand('lineage.showStagedChanges', (arg) => showStagedChanges(revisions, arg)),
+    watchLanguages(),
+    registerCommand('lineage.compareWithCommit', () => compareWithCommit(revisions)),
+    registerCommand('lineage.showConflicts', (arg) => showConflicts(revisions, arg)),
+    registerCommand('lineage.openMergeTool', (arg) => openMergeTool(revisions, arg)),
+    watchConflictedFiles(gitApi),
+    graphView,
+    vscode.window.registerWebviewViewProvider(GRAPH_VIEW_ID, graphView, {
+      webviewOptions: { retainContextWhenHidden: true },
+    }),
+    registerCommand('lineage.showGraph', () => graphView.reveal(undefined, undefined)),
+    registerCommand('lineage.graph.showCommit', async (arg) => {
+      const ref = commitRefOf(arg);
+      await graphView.reveal(ref?.root, ref?.sha);
+    }),
+    graphCommand('switchToCommit', graphCommands.switchToCommit),
+    graphCommand('createBranch', graphCommands.createBranchAt),
+    graphCommand('createTag', graphCommands.createTagAt),
+    graphCommand('cherryPick', graphCommands.cherryPickCommit),
+    graphCommand('revert', graphCommands.revertCommit),
+    graphCommand('reset', graphCommands.resetToCommit),
+    graphCommand('compareWithHead', graphCommands.compareCommitWithHead),
+    graphCommand('compareWithWorkingTree', graphCommands.compareCommitWithWorkingTree),
+    graphCommand('switchToRef', graphCommands.switchToRef),
+    graphCommand('mergeIntoCurrent', graphCommands.mergeRefIntoCurrent),
+    graphCommand('rebaseOnto', graphCommands.rebaseCurrentOntoRef),
+    graphCommand('compareWithCurrent', graphCommands.compareRefWithCurrent),
+    graphCommand('deleteRef', graphCommands.deleteRef),
+    registerCommand('lineage.openLineCommit', () => openLineCommit(revisions, blame)),
+    registerCommand('lineage.openFileAtRevision', () => openFileAtRevision(revisions)),
+    registerCommand('lineage.openPreviousRevision', () => openPreviousRevision(revisions)),
+    registerCommand('lineage.openNextRevision', () => openNextRevision(revisions)),
+    registerCommand('lineage.openWorkingFile', () => openWorkingFile(revisions)),
+    registerCommand(OPEN_CHANGES_COMMAND, (args) =>
+      showCommitChanges(revisions, args as OpenChangesArgs),
+    ),
+    commitsView,
+    fileHistoryView,
+    vscode.window.registerFileDecorationProvider(new CommitFileDecorations()),
+    registerCommand('lineage.commits.refresh', async () => commitsView.refresh()),
+    // Commit tooltips show dates.
+    vscode.workspace.onDidChangeConfiguration((event) => {
+      if (!affectsDates(event)) return;
+      commitsView.refresh();
+      fileHistoryView.refresh();
+    }),
+    registerCommand('lineage.commits.loadMore', async () => commitsView.loadMore()),
+    registerCommand('lineage.fileHistory.refresh', async () => fileHistoryView.refresh()),
+    registerCommand('lineage.fileHistory.openChanges', (node) =>
+      fileHistoryView.openChanges(node as FileHistoryNode),
+    ),
+    registerCommand('lineage.fileHistory.openFile', (node) =>
+      fileHistoryView.openFile(node as FileHistoryNode),
+    ),
+    registerCommand(SHOW_COMMIT_DETAILS_COMMAND, async (arg) => {
+      const ref = commitRefOf(arg);
+      if (ref) await showCommitDetails(revisions, ref.root, ref.sha);
+    }),
+    registerCommand(OPEN_FILE_CHANGE_COMMAND, async (arg) => {
+      const ref = arg as FileChangeRef;
+      await showFileInCommits(revisions, ref.root, ref, ref.file, ref.files);
+    }),
+    registerCommand('lineage.openFileOnRemote', () => fileLink(links, 'open')),
+    registerCommand('lineage.copyFileLink', () => fileLink(links, 'copy')),
+    registerCommand('lineage.openCommitOnRemote', (arg) =>
+      commitLink(links, 'open', commitRefOf(arg)),
+    ),
+    registerCommand('lineage.copyCommitLink', (arg) => commitLink(links, 'copy', commitRefOf(arg))),
+    registerCommand('lineage.openBranchOnRemote', () => branchLink(links, 'open')),
+    registerCommand('lineage.copyBranchLink', () => branchLink(links, 'copy')),
+    registerCommand('lineage.openRepositoryOnRemote', () => repositoryLink(links, 'open')),
+    registerCommand('lineage.openComparisonOnRemote', () => comparisonLink(links, 'open')),
+    registerCommand(COPY_SHA_COMMAND, async (arg) => {
+      const sha = typeof arg === 'string' ? arg : commitRefOf(arg)?.sha;
+      if (!sha) return;
+      await vscode.env.clipboard.writeText(sha);
+      vscode.window.setStatusBarMessage(`Copied ${sha.slice(0, 7)}`, 2000);
+    }),
+    registerCommand('lineage.toggleCurrentLineBlame', async () => {
+      const config = vscode.workspace.getConfiguration('lineage.blame');
+      const enabled = config.get('currentLine.enabled', true);
+      await config.update('currentLine.enabled', !enabled, vscode.ConfigurationTarget.Global);
+    }),
+  );
+}
+
+export function deactivate(): void {}
+
+/**
+ * The commit a command is about: from a command link ({ root, sha }), a File History item, or a
+ * Commits view item ({ root, commit }).
+ */
+function commitRefOf(arg: unknown): CommitRef | undefined {
+  if (!arg || typeof arg !== 'object') return undefined;
+  if ('commit' in arg && 'root' in arg) {
+    const node = arg as { root: string; commit: { sha: string } };
+    return { root: node.root, sha: node.commit.sha };
+  }
+  if ('history' in arg) {
+    const node = arg as FileHistoryNode;
+    const revision = node.history[node.index];
+    return revision && { root: node.file.root, sha: revision.sha };
+  }
+  if ('root' in arg && 'sha' in arg) return arg as CommitRef;
+  return undefined;
+}
+
+/** Registers a command and shows any error it throws as an error message. */
+function registerCommand(id: string, run: (arg: unknown) => Promise<void>): vscode.Disposable {
+  return vscode.commands.registerCommand(id, async (arg: unknown) => {
+    try {
+      await run(arg);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      void vscode.window.showErrorMessage(message);
+    }
+  });
+}
+
+async function warnIfGitTooOld(git: GitRunner): Promise<void> {
+  const version = parseGitVersion(await git.run(['--version'], { cwd: os.homedir() }));
+  if (version && !isSupportedGitVersion(version)) {
+    void vscode.window.showWarningMessage(
+      `Lineage needs Git ${formatGitVersion(MIN_GIT_VERSION)} or later. You have ${formatGitVersion(version)}.`,
+    );
+  }
+}

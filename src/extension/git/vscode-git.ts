@@ -1,0 +1,63 @@
+import * as vscode from 'vscode';
+
+// The parts of VS Code's built-in Git extension API that we use.
+// Full API: extensions/git/src/api/git.d.ts in the VS Code repository.
+
+export interface GitApi {
+  readonly git: { readonly path: string };
+  readonly repositories: readonly Repository[];
+  readonly onDidOpenRepository: vscode.Event<Repository>;
+  getRepository(uri: vscode.Uri): Repository | null;
+}
+
+export interface Repository {
+  readonly rootUri: vscode.Uri;
+  readonly state: RepositoryState;
+}
+
+export interface RepositoryState {
+  readonly HEAD:
+    | {
+        readonly name?: string;
+        readonly commit?: string;
+        readonly upstream?: { readonly name: string; readonly remote: string };
+        readonly ahead?: number;
+        readonly behind?: number;
+      }
+    | undefined;
+  /** Files with unresolved merge conflicts. */
+  readonly mergeChanges?: readonly Change[];
+  /** Staged changes. */
+  readonly indexChanges: readonly Change[];
+  /** Unstaged changes; also untracked files, unless git.untrackedChanges puts them apart. */
+  readonly workingTreeChanges: readonly Change[];
+  /** Untracked files when git.untrackedChanges is "separate"; missing in older VS Code. */
+  readonly untrackedChanges?: readonly Change[];
+  readonly remotes: readonly Remote[];
+  /** Fires on any change: HEAD, index, working tree, refs. */
+  readonly onDidChange: vscode.Event<void>;
+}
+
+export interface Remote {
+  readonly name: string;
+  readonly fetchUrl?: string;
+  readonly pushUrl?: string;
+}
+
+export interface Change {
+  /** The file now (the new name, for renames). */
+  readonly uri: vscode.Uri;
+}
+
+interface GitExtension {
+  readonly enabled: boolean;
+  getAPI(version: 1): GitApi;
+}
+
+export async function getGitApi(): Promise<GitApi> {
+  const extension = vscode.extensions.getExtension<GitExtension>('vscode.git');
+  if (!extension) throw new Error("VS Code's built-in Git extension is missing.");
+  const exports = extension.isActive ? extension.exports : await extension.activate();
+  if (!exports.enabled) throw new Error('Git is turned off in VS Code settings (git.enabled).');
+  return exports.getAPI(1);
+}

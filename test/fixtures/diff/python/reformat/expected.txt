@@ -1,0 +1,5 @@
+# report.py
+mode: structure
+added (formatting)    —             → 16:16-17       ","
+added (formatting)    —             → 31:33-34       ","
+added (formatting)    —             → 42:23-24       ","

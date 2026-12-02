@@ -1,0 +1,274 @@
+// Matches the nodes of two syntax trees, following the GumTree algorithm
+// (Falleri et al., "Fine-grained and accurate source code differencing", 2014), with two additions:
+// declarations with the same name are matched to each other, and matched parents get their
+// children matched by position and type ("recovery") before the similarity-based phase.
+//
+// Phases:
+//   1. Top-down: match identical subtrees, largest first.
+//   2. Recovery from the root: inside each matched pair, match the remaining children.
+//   3. Bottom-up: match remaining inner nodes to the candidate whose descendants match best.
+//   4. Clean-up: undo tiny moves, which are usually coincidences rather than real moves.
+import { declarationName, type SyntaxNode, type SyntaxTree } from '../parse/syntax-tree';
+import { Mapping } from './mapping';
+import { findMoves } from './moves';
+import { lcs } from './sequences';
+
+/** Identical subtrees smaller than this are matched later, by position, not anywhere in the file. */
+const MIN_HEIGHT = 2;
+/** Bottom-up phase: minimum share of matched descendants to match two inner nodes. */
+const MIN_DICE = 0.5;
+/** Recovery: subtrees above this size need some matched descendants to be matched by position. */
+const SIMILARITY_CHECK_SIZE = 40;
+const MIN_RECOVERY_DICE = 0.1;
+/** Above this many candidate pairs for one subtree shape, pair them in order instead of scoring all. */
+const MAX_AMBIGUOUS_PAIRS = 400;
+/** Moved subtrees with fewer nodes than this are reported as removed and added instead. */
+const MIN_MOVE_SIZE = 4;
+
+export function matchTrees(before: SyntaxTree, after: SyntaxTree): Mapping {
+  const mapping = new Mapping(before, after);
+  topDown(mapping);
+  if (!mapping.hasBefore(before.root)) mapping.link(before.root, after.root);
+  recover(mapping, before.root, after.root);
+  bottomUp(mapping);
+  undoSmallMoves(mapping);
+  return mapping;
+}
+
+function topDown(mapping: Mapping): void {
+  const byHeight1 = groupByHeight(mapping.before.nodes);
+  const byHeight2 = groupByHeight(mapping.after.nodes);
+  const count1 = mapping.before.nodes.length;
+  const count2 = mapping.after.nodes.length;
+
+  for (
+    let height = Math.min(byHeight1.length, byHeight2.length) - 1;
+    height >= MIN_HEIGHT;
+    height--
+  ) {
+    const groups1 = groupByHash((byHeight1[height] ?? []).filter((n) => !mapping.hasBefore(n)));
+    const groups2 = groupByHash((byHeight2[height] ?? []).filter((n) => !mapping.hasAfter(n)));
+    const ambiguous: { a: SyntaxNode; b: SyntaxNode; score: number; distance: number }[] = [];
+
+    for (const [hash, list1] of groups1) {
+      const list2 = groups2.get(hash);
+      if (!list2) continue;
+      const [only1] = list1;
+      const [only2] = list2;
+      if (list1.length === 1 && list2.length === 1 && only1 && only2) {
+        mapping.linkSubtrees(only1, only2);
+      } else if (list1.length * list2.length <= MAX_AMBIGUOUS_PAIRS) {
+        for (const a of list1) {
+          for (const b of list2) {
+            const score = a.parent && b.parent ? mapping.dice(a.parent, b.parent) : 0;
+            const distance = Math.abs(a.id / count1 - b.id / count2);
+            ambiguous.push({ a, b, score, distance });
+          }
+        }
+      } else {
+        for (let i = 0; i < Math.min(list1.length, list2.length); i++) {
+          mapping.linkSubtrees(list1[i] as SyntaxNode, list2[i] as SyntaxNode);
+        }
+      }
+    }
+
+    // Several identical subtrees: prefer pairs whose parents are most alike, then pairs at similar positions.
+    ambiguous.sort((x, y) => y.score - x.score || x.distance - y.distance);
+    for (const { a, b } of ambiguous) {
+      if (!mapping.hasBefore(a) && !mapping.hasAfter(b)) mapping.linkSubtrees(a, b);
+    }
+  }
+}
+
+/** Matches the children of matched pairs, then their children, and so on down the tree. */
+function recover(mapping: Mapping, root1: SyntaxNode, root2: SyntaxNode): void {
+  const stack: [SyntaxNode, SyntaxNode][] = [[root1, root2]];
+  for (let pair = stack.pop(); pair; pair = stack.pop()) {
+    const [a, b] = pair;
+    if (mapping.isComplete(a)) continue;
+    matchChildren(mapping, a, b);
+    for (const child of a.children) {
+      const partner = mapping.afterOf(child);
+      if (partner && partner.parent === b && !mapping.isComplete(child))
+        stack.push([child, partner]);
+    }
+  }
+}
+
+function matchChildren(mapping: Mapping, a: SyntaxNode, b: SyntaxNode): void {
+  const unmatched1 = () => a.children.filter((n) => !mapping.hasBefore(n));
+  const unmatched2 = () => b.children.filter((n) => !mapping.hasAfter(n));
+  unwrap(mapping, a, b);
+  preferSiblings(mapping, a, b, unmatched2());
+  if (unmatched1().length === 0 || unmatched2().length === 0) return;
+
+  // Identical subtrees, in order (catches small ones that the top-down phase skips).
+  for (const [x, y] of lcs(unmatched1(), unmatched2(), (x, y) => x.hash === y.hash)) {
+    mapping.linkSubtrees(x, y);
+  }
+
+  // Declarations with the same type and name, such as a function that moved within the file.
+  matchUnique(mapping, unmatched1(), unmatched2(), (n) => {
+    const name = declarationName(n);
+    return name === undefined ? undefined : `${n.type}\u0001${name}`;
+  });
+
+  // Same type and label, in order: tokens like "(" and ",", and statements of the same kind.
+  for (const [x, y] of lcs(
+    unmatched1(),
+    unmatched2(),
+    (x, y) => x.type === y.type && x.label === y.label && similarEnough(mapping, x, y),
+  )) {
+    mapping.link(x, y);
+  }
+
+  // The only remaining node of its type on both sides, such as a renamed identifier.
+  matchUnique(mapping, unmatched1(), unmatched2(), (n) => n.type, true);
+}
+
+/**
+ * Code wrapped in a new block: the old function body `{ a; b }` is identical to the new inner
+ * block in `{ try { a; b } catch ... }`, so the top-down phase pairs it with the inner block.
+ * When a child of `a` is paired with a node nested inside an unmatched child of `b` that has the
+ * same type, pair the child with that node of `b` instead. Its own children stay paired with
+ * the inner block's children, so the wrapper shows as added around unchanged code.
+ */
+function unwrap(mapping: Mapping, a: SyntaxNode, b: SyntaxNode): void {
+  for (const child of a.children) {
+    const partner = mapping.afterOf(child);
+    if (!partner || partner.parent === b) continue;
+    let outer = partner.parent;
+    while (outer && outer.parent !== b) outer = outer.parent;
+    if (!outer || outer.type !== child.type || mapping.hasAfter(outer)) continue;
+    mapping.unlink(child);
+    mapping.link(child, outer);
+  }
+}
+
+/**
+ * The top-down phase pairs identical subtrees before it knows which parents correspond, so a
+ * child can end up paired with a copy elsewhere. Now that `a` and `b` are matched, re-pair such
+ * a child with an identical unmatched child of `b`.
+ */
+function preferSiblings(
+  mapping: Mapping,
+  a: SyntaxNode,
+  b: SyntaxNode,
+  unmatchedChildren2: SyntaxNode[],
+): void {
+  if (unmatchedChildren2.length === 0) return;
+  const available = groupByHash(unmatchedChildren2);
+  for (const child of a.children) {
+    const partner = mapping.afterOf(child);
+    if (!partner || partner.parent === b || !mapping.isComplete(child)) continue;
+    const sibling = available.get(child.hash)?.shift();
+    if (!sibling) continue;
+    mapping.unlinkSubtree(child);
+    mapping.linkSubtrees(child, sibling);
+  }
+}
+
+function matchUnique(
+  mapping: Mapping,
+  list1: SyntaxNode[],
+  list2: SyntaxNode[],
+  keyOf: (node: SyntaxNode) => string | undefined,
+  checkSimilarity = false,
+): void {
+  const unique1 = uniqueByKey(list1, keyOf);
+  const unique2 = uniqueByKey(list2, keyOf);
+  for (const [key, x] of unique1) {
+    const y = unique2.get(key);
+    if (y && (!checkSimilarity || similarEnough(mapping, x, y))) mapping.link(x, y);
+  }
+}
+
+/** Small subtrees can be matched by position alone; large ones need some matching content. */
+function similarEnough(mapping: Mapping, x: SyntaxNode, y: SyntaxNode): boolean {
+  if (Math.min(x.size, y.size) <= SIMILARITY_CHECK_SIZE) return true;
+  return mapping.dice(x, y) >= MIN_RECOVERY_DICE;
+}
+
+function bottomUp(mapping: Mapping): void {
+  const { before, after } = mapping;
+  for (let id = before.nodes.length - 1; id >= 0; id--) {
+    const node = before.nodes[id] as SyntaxNode;
+    if (node.children.length === 0 || mapping.hasBefore(node)) continue;
+
+    // Candidates: unmatched nodes of the same type above the partners of this node's descendants.
+    const seen = new Set<number>();
+    let best: SyntaxNode | undefined;
+    let bestScore = MIN_DICE;
+    for (let descendant = id + 1; descendant < id + node.size; descendant++) {
+      const partnerId = mapping.afterIdOf(descendant);
+      if (partnerId < 0) continue;
+      for (
+        let candidate = after.nodes[partnerId]?.parent;
+        candidate;
+        candidate = candidate.parent
+      ) {
+        if (seen.has(candidate.id)) break;
+        seen.add(candidate.id);
+        if (candidate.type !== node.type || mapping.hasAfter(candidate)) continue;
+        const score = mapping.dice(node, candidate);
+        if (score >= bestScore) {
+          best = candidate;
+          bestScore = score;
+        }
+      }
+    }
+
+    if (best) {
+      mapping.link(node, best);
+      recover(mapping, node, best);
+    }
+  }
+}
+
+function undoSmallMoves(mapping: Mapping): void {
+  for (const node of findMoves(mapping).moved) {
+    if (node.size < MIN_MOVE_SIZE) mapping.unlinkSubtree(node);
+  }
+}
+
+function groupByHeight(nodes: readonly SyntaxNode[]): SyntaxNode[][] {
+  const groups: SyntaxNode[][] = [];
+  for (const node of nodes) {
+    let group = groups[node.height];
+    if (!group) {
+      group = [];
+      groups[node.height] = group;
+    }
+    group.push(node);
+  }
+  return groups;
+}
+
+function groupByHash(nodes: readonly SyntaxNode[]): Map<number, SyntaxNode[]> {
+  const groups = new Map<number, SyntaxNode[]>();
+  for (const node of nodes) {
+    const group = groups.get(node.hash);
+    if (group) group.push(node);
+    else groups.set(node.hash, [node]);
+  }
+  return groups;
+}
+
+function uniqueByKey(
+  nodes: readonly SyntaxNode[],
+  keyOf: (node: SyntaxNode) => string | undefined,
+): Map<string, SyntaxNode> {
+  const unique = new Map<string, SyntaxNode>();
+  const repeated = new Set<string>();
+  for (const node of nodes) {
+    const key = keyOf(node);
+    if (key === undefined || repeated.has(key)) continue;
+    if (unique.has(key)) {
+      unique.delete(key);
+      repeated.add(key);
+    } else {
+      unique.set(key, node);
+    }
+  }
+  return unique;
+}

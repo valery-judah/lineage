@@ -1,0 +1,275 @@
+// The changes page: every changed file of a commit, or of a comparison between two versions, on
+// one scrolling page. File diffs are computed one by one and sent as they're ready.
+import * as vscode from 'vscode';
+import type {
+  ChangesViewData,
+  CommitFile,
+  CommitInfo,
+  DiffInput,
+  ExtensionToWebview,
+  FileDiffState,
+  MergeView,
+  StagedCount,
+  SyntaxTheme,
+  WebviewToExtension,
+} from '../../protocol/messages';
+import { absoluteDate, relativeTime, separateCommitNote, shownTime } from '../blame/format';
+import { dateFormat, dateSource } from '../blame/settings';
+import type { CommitDetails } from '../git/commits';
+import { languageIdForPath } from '../languages';
+import { log } from '../log';
+import type { Autolink } from '../remotes/autolinks';
+import { messageLinks } from '../remotes/issue-links';
+import { loadActiveTheme, onThemeChange } from '../theme/active-theme';
+import { computeDiff, type DiffPanelDeps } from './diff-panel';
+import {
+  onDiffSettingsChange,
+  readDiffSettings,
+  sameEngineOptions,
+  updateDiffSettings,
+} from './diff-settings';
+import { getWebviewHtml, webviewResourceRoots } from './html';
+
+/** Files larger than this (both versions together) aren't compared on the page. */
+const MAX_PAGE_FILE_CHARS = 5_000_000;
+
+export interface ChangesSource {
+  data: ChangesViewData;
+  /** The file's two versions; undefined when the file doesn't exist in that version. */
+  readFile(file: CommitFile): Promise<{ before: string | undefined; after: string | undefined }>;
+  /** Opens one file's change in the diff viewer. */
+  openFile(index: number): Promise<void>;
+  /** Opens the commit on its hosting service (commit pages only). */
+  openOnRemote?(): Promise<void>;
+  /** Opens a commit of the page's commit lists on its own page (comparisons only). */
+  openCommit?(sha: string): Promise<void>;
+  /** Shows the merge compared with another parent, or only its resolved files (merges only). */
+  changeMergeView?(view: MergeView): Promise<void>;
+  /**
+   * Comparisons with the working tree: reads the staged counts again (for `data.staged`) when
+   * `onDidChange` fires, such as after staging.
+   */
+  staged?: { read(): Promise<(StagedCount | null)[]>; onDidChange: vscode.Event<unknown> };
+}
+
+/** Wait this long after the repository changes before reading the staged counts again. */
+const STAGED_DELAY_MS = 300;
+
+type PanelKind = 'commit' | 'comparison';
+
+/**
+ * Two panels: one reused for every commit, one for every comparison. A commit opened from a
+ * comparison's commit lists gets its own tab, so the comparison stays open.
+ */
+export class ChangesPanel {
+  private static readonly panels = new Map<PanelKind, ChangesPanel>();
+
+  private readonly panel: vscode.WebviewPanel;
+  private readonly disposables: vscode.Disposable[] = [];
+  private source: ChangesSource | undefined;
+  /** Each file's two versions, once read; kept to compare again when a setting changes. */
+  private inputs: (DiffInput | undefined)[] = [];
+  private diffs: FileDiffState[] = [];
+  private settings = readDiffSettings();
+  private theme: Promise<SyntaxTheme | null> = loadActiveTheme(log);
+  /** Increases with every new page or recomputation, so outdated results are dropped. */
+  private version = 0;
+  /** Follows the repository for the staged counts of the page shown. */
+  private stagedWatch: vscode.Disposable | undefined;
+  private stagedTimer: ReturnType<typeof setTimeout> | undefined;
+
+  static show(deps: DiffPanelDeps, source: ChangesSource): void {
+    const kind: PanelKind = source.data.commit ? 'commit' : 'comparison';
+    let current = ChangesPanel.panels.get(kind);
+    if (!current) {
+      current = new ChangesPanel(deps, kind);
+      ChangesPanel.panels.set(kind, current);
+    }
+    current.source = source;
+    current.inputs = [];
+    current.diffs = source.data.files.map(() => ({ status: 'loading' }));
+    current.panel.title = source.data.title;
+    current.panel.reveal();
+    current.watchStaged(source);
+    current.postPage();
+    void current.computeAll();
+  }
+
+  /** Keeps the page's staged counts current while it's shown. */
+  private watchStaged(source: ChangesSource): void {
+    this.stagedWatch?.dispose();
+    clearTimeout(this.stagedTimer);
+    const staged = source.staged;
+    this.stagedWatch = staged?.onDidChange(() => {
+      clearTimeout(this.stagedTimer);
+      this.stagedTimer = setTimeout(async () => {
+        const counts = await staged.read();
+        if (this.source !== source) return;
+        if (JSON.stringify(counts) === JSON.stringify(source.data.staged)) return;
+        source.data.staged = counts;
+        this.post({ type: 'stagedCounts', counts });
+      }, STAGED_DELAY_MS);
+    });
+  }
+
+  private constructor(
+    private readonly deps: DiffPanelDeps,
+    private readonly kind: PanelKind,
+  ) {
+    this.panel = vscode.window.createWebviewPanel(
+      'lineage.changes',
+      'Changes',
+      vscode.ViewColumn.Active,
+      {
+        enableScripts: true,
+        // Keeps the page (and its scroll position) while the tab is in the background; building
+        // a large commit's page again is slow.
+        retainContextWhenHidden: true,
+        localResourceRoots: webviewResourceRoots(deps.extensionUri),
+      },
+    );
+    this.panel.webview.html = getWebviewHtml(this.panel.webview, deps.extensionUri, 'changes');
+    this.disposables.push(
+      this.panel.webview.onDidReceiveMessage((message: WebviewToExtension) =>
+        this.onMessage(message),
+      ),
+      onThemeChange(() => {
+        this.theme = loadActiveTheme(log);
+        void this.postTheme();
+      }),
+      onDiffSettingsChange(() => {
+        const previous = this.settings;
+        this.settings = readDiffSettings();
+        this.postSettings();
+        if (!sameEngineOptions(previous, this.settings)) void this.computeAll();
+      }),
+    );
+    this.panel.onDidDispose(() => {
+      this.version++;
+      this.stagedWatch?.dispose();
+      clearTimeout(this.stagedTimer);
+      for (const disposable of this.disposables) disposable.dispose();
+      ChangesPanel.panels.delete(this.kind);
+    });
+  }
+
+  private async onMessage(message: WebviewToExtension): Promise<void> {
+    const source = this.source;
+    if (message.type === 'ready') {
+      await this.postTheme();
+      this.postSettings();
+      this.postPage();
+    } else if (message.type === 'changeSettings') {
+      await updateDiffSettings(message.settings);
+    } else if (message.type === 'copySha' && source?.data.commit) {
+      const sha = source.data.commit.sha;
+      await vscode.env.clipboard.writeText(sha);
+      vscode.window.setStatusBarMessage(`Copied ${sha.slice(0, 7)}`, 2000);
+    } else if (message.type === 'openOnRemote') {
+      await source?.openOnRemote?.();
+    } else if (message.type === 'mergeView') {
+      await source?.changeMergeView?.(message.view).catch((error: unknown) => {
+        const text = error instanceof Error ? error.message : String(error);
+        void vscode.window.showErrorMessage(`Couldn't compare the merge: ${text}`);
+      });
+    } else if (message.type === 'openCommit') {
+      await source?.openCommit?.(message.sha).catch((error: unknown) => {
+        const text = error instanceof Error ? error.message : String(error);
+        void vscode.window.showErrorMessage(`Couldn't open the commit: ${text}`);
+      });
+    } else if (message.type === 'openFile') {
+      await source?.openFile(message.index).catch((error: unknown) => {
+        const text = error instanceof Error ? error.message : String(error);
+        void vscode.window.showErrorMessage(`Couldn't open the file's change: ${text}`);
+      });
+    }
+  }
+
+  /** Compares every file, in order, sending each result as it's ready. */
+  private async computeAll(): Promise<void> {
+    const version = ++this.version;
+    const source = this.source;
+    if (!source) return;
+    for (const [index, file] of source.data.files.entries()) {
+      let diff: FileDiffState;
+      try {
+        diff = await this.computeFile(source, index, file);
+      } catch (error) {
+        diff = { status: 'error', message: error instanceof Error ? error.message : String(error) };
+      }
+      if (version !== this.version) return;
+      this.diffs[index] = diff;
+      this.post({ type: 'fileDiff', index, diff });
+    }
+  }
+
+  private async computeFile(
+    source: ChangesSource,
+    index: number,
+    file: CommitFile,
+  ): Promise<FileDiffState> {
+    // git reports no line counts for binary files.
+    if (file.added === undefined) return { status: 'binary' };
+    let input = this.inputs[index];
+    if (!input) {
+      const { before, after } = await source.readFile(file);
+      input = {
+        path: file.path,
+        languageId: languageIdForPath(file.path),
+        before: { label: file.beforeLabel ?? source.data.labels.before, text: before ?? '' },
+        after: { label: source.data.labels.after, text: after ?? '' },
+      };
+      this.inputs[index] = input;
+    }
+    if (input.before.text.length + input.after.text.length > MAX_PAGE_FILE_CHARS) {
+      return { status: 'error', message: 'This file is too large to show here.' };
+    }
+    return { status: 'ready', data: await computeDiff(this.deps.engine, input, this.settings) };
+  }
+
+  private async postTheme(): Promise<void> {
+    this.post({ type: 'theme', theme: await this.theme });
+  }
+
+  private postSettings(): void {
+    this.post({ type: 'settings', settings: this.settings });
+  }
+
+  /** The page, then every diff computed so far. */
+  private postPage(): void {
+    if (!this.source) return;
+    this.post({ type: 'showChanges', data: this.source.data });
+    for (const [index, diff] of this.diffs.entries()) {
+      if (diff.status !== 'loading') this.post({ type: 'fileDiff', index, diff });
+    }
+  }
+
+  private post(message: ExtensionToWebview): void {
+    void this.panel.webview.postMessage(message);
+  }
+}
+
+/** The commit's message and people, for the top of its page. */
+/** The commit's details for its page; `autolinks` links the issue IDs in its message. */
+export function commitInfo(details: CommitDetails, autolinks: readonly Autolink[]): CommitInfo {
+  const locale = vscode.env.language;
+  const source = dateSource();
+  const time = shownTime(details, source);
+  const separateCommit = separateCommitNote(details, {
+    source,
+    locale,
+    dateFormat: dateFormat(),
+    withEmail: true,
+  });
+  return {
+    sha: details.sha,
+    parents: details.parents,
+    author: details.author,
+    authorEmail: details.authorEmail,
+    date: absoluteDate(time, locale, dateFormat()),
+    ago: relativeTime(time, Date.now(), locale),
+    ...(separateCommit && { separateCommit }),
+    message: details.message,
+    messageLinks: messageLinks(details.message, autolinks),
+  };
+}

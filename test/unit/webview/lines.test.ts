@@ -1,0 +1,248 @@
+import { Text } from '@codemirror/state';
+import { describe, expect, it } from 'vitest';
+import type { DiffViewData } from '../../../src/protocol/messages';
+import {
+  endingChanges,
+  foldSpan,
+  hunkActionLines,
+  hunksOf,
+  inlineDoc,
+  inlineFolds,
+  inlineLines,
+  lineTerminators,
+  rowSelection,
+  sideBySideFolds,
+} from '../../../src/webview/diff/lines';
+
+const set = (...lines: number[]) => new Set(lines);
+const pairs = (count: number, offset = 0): [number, number][] =>
+  Array.from({ length: count }, (_, i) => [i, i + offset]);
+
+describe('lineTerminators', () => {
+  it('lists each line ending, with "" for the last line', () => {
+    expect(lineTerminators('a\r\nb\nc')).toEqual(['\r\n', '\n', '']);
+    expect(lineTerminators('a\n')).toEqual(['\n', '']);
+    expect(lineTerminators('')).toEqual(['']);
+  });
+});
+
+describe('endingChanges', () => {
+  const data = (before: string, after: string, alignment: [number, number][]) =>
+    ({
+      before: { label: '', text: before },
+      after: { label: '', text: after },
+      result: { alignment },
+    }) as unknown as DiffViewData;
+
+  it('finds aligned lines whose endings differ, including a missing final newline', () => {
+    const changes = endingChanges(data('a\r\nb\nc', 'a\nb\nc\n', pairs(3)), {
+      ignoreLineEndings: false,
+    });
+    expect(changes.before).toEqual([
+      { line: 0, label: 'CRLF' },
+      { line: 2, label: 'No newline' },
+    ]);
+    expect(changes.after).toEqual([
+      { line: 0, label: 'LF' },
+      { line: 2, label: 'LF' },
+    ]);
+  });
+
+  it('is empty when line endings are ignored', () => {
+    const changes = endingChanges(data('a\r\n', 'a\n', pairs(1)), { ignoreLineEndings: true });
+    expect(changes).toEqual({ before: [], after: [] });
+  });
+});
+
+describe('foldSpan', () => {
+  it('keeps context lines next to changes', () => {
+    expect(foldSpan(10, false, false, 3)).toEqual([3, 7]);
+    expect(foldSpan(10, true, false, 3)).toEqual([0, 7]);
+    expect(foldSpan(10, false, true, 3)).toEqual([3, 10]);
+    expect(foldSpan(10, true, true, 3)).toEqual([0, 10]);
+  });
+
+  it('hides nothing when too few lines would be hidden', () => {
+    expect(foldSpan(8, false, false, 3)).toBeUndefined();
+    expect(foldSpan(9, false, false, 3)).toEqual([3, 6]);
+  });
+});
+
+describe('sideBySideFolds', () => {
+  it('hides unchanged runs on both sides, keeping context', () => {
+    // 20 aligned lines; line 10 changed on both sides.
+    const regions = sideBySideFolds(
+      pairs(20),
+      { before: set(10), after: set(10) },
+      { before: 20, after: 20 },
+      2,
+    );
+    expect(regions).toEqual([
+      { before: { from: 0, to: 7 }, after: { from: 0, to: 7 } },
+      { before: { from: 13, to: 19 }, after: { from: 13, to: 19 } },
+    ]);
+  });
+
+  it('breaks runs where the sides are padded', () => {
+    // Line 5 was added on the right: before 0-9 ↔ after 0-4, 6-10.
+    const alignment: [number, number][] = [
+      ...pairs(5),
+      ...pairs(5).map(([b, a]): [number, number] => [b + 5, a + 6]),
+    ];
+    const regions = sideBySideFolds(
+      alignment,
+      { before: set(), after: set(5) },
+      { before: 10, after: 11 },
+      1,
+    );
+    expect(regions).toEqual([
+      { before: { from: 0, to: 3 }, after: { from: 0, to: 3 } },
+      { before: { from: 6, to: 9 }, after: { from: 7, to: 10 } },
+    ]);
+  });
+
+  it('hides a file with no visible changes completely', () => {
+    expect(
+      sideBySideFolds(pairs(5), { before: set(), after: set() }, { before: 5, after: 5 }, 3),
+    ).toEqual([{ before: { from: 0, to: 4 }, after: { from: 0, to: 4 } }]);
+  });
+});
+
+describe('inlineLines', () => {
+  it('shows unchanged lines once and changed blocks as old lines, then new lines', () => {
+    // before: a b c d   after: a B x c d   (b → B, x added)
+    const lines = inlineLines(
+      [
+        [0, 0],
+        [1, 1],
+        [2, 3],
+        [3, 4],
+      ],
+      { before: set(1), after: set(1, 2) },
+      { before: 4, after: 5 },
+    );
+    expect(lines).toEqual([
+      { kind: 'context', before: 0, after: 0 },
+      { kind: 'removed', before: 1 },
+      { kind: 'added', after: 1 },
+      { kind: 'added', after: 2 },
+      { kind: 'context', before: 2, after: 3 },
+      { kind: 'context', before: 3, after: 4 },
+    ]);
+  });
+
+  it('shows a block with nothing visible (hidden formatting) as its new version', () => {
+    // A call wrapped onto two lines: before line 1 ↔ after lines 1-2, formatting only.
+    const lines = inlineLines(
+      [
+        [0, 0],
+        [2, 3],
+      ],
+      { before: set(), after: set() },
+      { before: 3, after: 4 },
+    );
+    expect(lines.map((line) => line.kind)).toEqual(['context', 'context', 'context', 'context']);
+    expect(lines.map((line) => line.after)).toEqual([0, 1, 2, 3]);
+  });
+
+  it('handles removed lines at the end', () => {
+    expect(
+      inlineLines([[0, 0]], { before: set(1), after: set() }, { before: 2, after: 1 }),
+    ).toEqual([
+      { kind: 'context', before: 0, after: 0 },
+      { kind: 'removed', before: 1 },
+    ]);
+  });
+});
+
+describe('inlineFolds', () => {
+  it('hides runs of unchanged lines', () => {
+    const context = { kind: 'context' as const };
+    const lines = [
+      ...Array(6).fill(context),
+      { kind: 'added' as const },
+      ...Array(10).fill(context),
+      { kind: 'removed' as const },
+      ...Array(2).fill(context),
+    ];
+    expect(inlineFolds(lines, 2)).toEqual([
+      { from: 0, to: 3 },
+      { from: 9, to: 14 },
+    ]);
+  });
+});
+
+describe('inlineDoc', () => {
+  it('builds the text and maps ranges from each side', () => {
+    const docs = { before: Text.of(['a', 'old', 'c']), after: Text.of(['a', 'new', 'more', 'c']) };
+    const lines = inlineLines(
+      [
+        [0, 0],
+        [2, 3],
+      ],
+      { before: set(1), after: set(1, 2) },
+      { before: 3, after: 4 },
+    );
+    const inline = inlineDoc(lines, docs);
+    expect(inline.doc.toString()).toBe('a\nold\nnew\nmore\nc');
+    // "old" on the left: positions 2-5.
+    expect(inline.mapRange('before', 2, 5)).toEqual([{ from: 2, to: 5 }]);
+    // "new\nmore" on the right: positions 2-10 → two parts, one per line.
+    expect(inline.mapRange('after', 2, 10)).toEqual([
+      { from: 6, to: 9 },
+      { from: 10, to: 14 },
+    ]);
+    // The left side's "c" isn't shown (the right side's copy is): nothing to map.
+    expect(inline.mapRange('before', 6, 7)).toEqual([]);
+  });
+});
+
+describe('hunksOf', () => {
+  it('groups changed lines into blocks', () => {
+    const lines = inlineLines(
+      [
+        [0, 0],
+        [2, 3],
+        [3, 4],
+      ],
+      { before: set(1, 3), after: set(1, 2, 4) },
+      { before: 4, after: 5 },
+    );
+    expect(hunksOf(lines)).toEqual([
+      { before: [1], after: [1, 2], start: 1 },
+      { before: [3], after: [4], start: 5 },
+    ]);
+  });
+});
+
+describe('hunkActionLines', () => {
+  it('acts on both ends of moved code together', () => {
+    const hunks = [
+      { before: [], after: [2, 3] },
+      { before: [7], after: [8] },
+      { before: [10, 11], after: [] },
+    ];
+    // The code at after 2-3 came from before 10-11.
+    const lines = hunkActionLines(hunks, [{ before: [10, 11], after: [2, 3] }]);
+    expect(lines[0]).toEqual({ before: [10, 11], after: [2, 3] });
+    expect(lines[1]).toEqual({ before: [7], after: [8] });
+    expect(lines[2]).toEqual({ before: [10, 11], after: [2, 3] });
+  });
+});
+
+describe('rowSelection', () => {
+  it('adds the lines shown next to the picked ones', () => {
+    // before 0-3 ↔ after 0-3, with after 2 added: before 2 ↔ after 3.
+    const alignment: [number, number][] = [
+      [0, 0],
+      [1, 1],
+      [2, 3],
+    ];
+    const counts = { before: 3, after: 4 };
+    expect(rowSelection(alignment, 'after', [1, 2], counts)).toEqual({
+      before: [1],
+      after: [1, 2],
+    });
+    expect(rowSelection(alignment, 'before', [2], counts)).toEqual({ before: [2], after: [3] });
+  });
+});

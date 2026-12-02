@@ -1,0 +1,9 @@
+# text.py
+mode: structure
+added                 —             → 1:1-10         "import re"
+added                 —             → 10:1-12:27     "def slugify(title): slug = re.sub(r\"[^a-z0-9]+\", …"
+
+# utils.py
+mode: structure
+removed               1:1-10        → —              "import re"
+removed               9:1-11:27     → —              "def slugify(title): slug = re.sub(r\"[^a-z0-9]+\", …"

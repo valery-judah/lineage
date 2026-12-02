@@ -1,0 +1,303 @@
+# Feature list
+
+A VS Code extension that shows Git history and authorship inside the editor, modeled on GitLens. The goal: see who changed a line, when, and why, without leaving the code.
+
+Sections 1–9 come from GitLens. Sections 10–15 come from other paid Git and diff tools (Sublime Merge, Kaleidoscope, Beyond Compare, Araxis Merge, JetBrains IDEs, Tower, GitKraken Desktop, Graphite, SemanticDiff, SemanticMerge). The "Seen in" column names where each feature comes from.
+
+Priorities:
+
+- **P0**: first release. Without these, the product is not a GitLens analogue.
+- **P1**: second release. Makes it a full daily tool.
+- **P2**: later, or only if there is demand.
+
+## 1. Blame in the editor
+
+| Feature                | What it does                                                                                                                                 | P   |
+| ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- | --- |
+| Current line blame     | Faint text at the end of the cursor's line: author, relative date, commit message. Shows "You, uncommitted" for changed lines.               | P0  |
+| Blame hover            | Hovering the line shows the full commit: message, author, date, SHA, and actions (open diff, open commit details, copy SHA, open on remote). | P0  |
+| Status bar blame       | Author and date of the current line in the status bar. Click opens commit details.                                                           | P0  |
+| File blame annotations | Toggle full-file blame in the gutter, grouped by commit, with a color bar that shows the age of each line.                                   | P0  |
+| CodeLens               | Above each function or class: who changed most of it, "+N" for others, "*" for uncommitted edits. Done (work queue item 6).                  | P1  |
+| Heatmap annotations    | Gutter color showing how recently each line changed.                                                                                         | P1  |
+| Changes annotations    | Highlight lines changed compared to the last commit or to another ref.                                                                       | P1  |
+
+## 2. Navigating file revisions
+
+| Feature                  | What it does                                                                                      | P   |
+| ------------------------ | ------------------------------------------------------------------------------------------------- | --- |
+| Previous / next revision | Step back and forward through the file's history, keeping the cursor on the same line.            | P0  |
+| Compare with...          | Diff the current file against: previous revision, working tree, HEAD, any branch, tag, or commit. | P0  |
+| Open line's commit       | Open the diff of the commit that last changed the current line.                                   | P0  |
+| Open file at revision    | Open a read-only copy of the file as it was at a given commit.                                    | P0  |
+| Restore file             | Replace the working copy with the file from a chosen revision.                                    | P1  |
+
+## 3. Sidebar views
+
+| Feature            | What it does                                                                                                    | P   |
+| ------------------ | --------------------------------------------------------------------------------------------------------------- | --- |
+| File history       | Commits that touched the current file, following renames.                                                       | P0  |
+| Commits            | History of the current branch, with ahead/behind counts against the upstream branch.                            | P0  |
+| Line history       | Commits that touched the selected lines.                                                                        | P1  |
+| Branches           | Local branches with tracking status. Actions: switch, compare, merge, rebase, delete.                           | P1  |
+| Remotes            | Remotes and their branches. Actions: fetch, prune, open on remote.                                              | P1  |
+| Stashes            | List stashes and their changes. Actions: apply, pop, drop.                                                      | P1  |
+| Search and compare | Search commits by message, author, SHA, file, or changed code. Compare any two refs and list the changed files. | P1  |
+| Tags               | List, create, delete, push tags.                                                                                | P2  |
+| Worktrees          | List, create, open, delete worktrees.                                                                           | P2  |
+| Contributors       | Authors with commit counts and their commits.                                                                   | P2  |
+
+## 4. Commit details
+
+| Feature              | What it does                                                                                                               | P   |
+| -------------------- | -------------------------------------------------------------------------------------------------------------------------- | --- |
+| Commit details panel | Message, author, date, changed files with line counts. Click a file to open its diff.                                      | P0  |
+| Autolinks            | Turn issue references in commit messages (`#123`, `PROJ-123`) into links. Configurable patterns. Done (work queue item 7). | P1  |
+| Pull request link    | Show the pull request that introduced a commit (needs the hosting service's API and sign-in).                              | P1  |
+
+## 5. Commit graph
+
+| Feature                  | What it does                                                                                                                                                       | P   |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --- |
+| Graph view               | Branches and merges drawn as a graph, with columns for message, author, date, SHA, and branch/tag labels. Loads more commits on scroll. Done (work queue item 12). | P1  |
+| Graph actions            | Right-click a commit or branch: switch, create branch, cherry-pick, revert, reset, rebase, merge. Done (work queue item 12).                                       | P2  |
+| Graph search and filters | Search inside the graph, jump to a ref, hide branches or remotes. Filters done (work queue item 12).                                                               | P2  |
+| Scroll markers           | Marks on the scrollbar for HEAD, branches, and search results.                                                                                                     | P2  |
+
+## 6. Running Git commands
+
+| Feature                   | What it does                                                                                                                                            | P   |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- | --- |
+| Guided Git commands       | Step-by-step pickers in the command palette for fetch, pull, push, switch, branch, merge, rebase, cherry-pick, reset, revert, stash, tag, and worktree. | P1  |
+| Interactive rebase editor | A visual editor for `git rebase -i`: drag to reorder, choose pick / reword / squash / fixup / drop per commit.                                          | P1  |
+
+## 7. Remote hosting services
+
+| Feature             | What it does                                                                                                                                            | P   |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- | --- |
+| Open on remote      | Detect GitHub, GitLab, Bitbucket, Azure DevOps, and Gitea from the remote URL. Open the file, line range, commit, branch, or comparison in the browser. | P0  |
+| Copy remote link    | Copy the same links to the clipboard.                                                                                                                   | P0  |
+| Self-hosted remotes | Let users map custom domains to a service type.                                                                                                         | P1  |
+| Pull request list   | Your open pull requests and ones waiting for your review, with status checks.                                                                           | P2  |
+
+## 8. AI (optional, user supplies an API key)
+
+| Feature                    | What it does                                      | P   |
+| -------------------------- | ------------------------------------------------- | --- |
+| Commit message             | Write a commit message from the staged changes.   | P2  |
+| Explain commit             | Summarize what a commit or a set of changes does. | P2  |
+| Changelog / PR description | Draft text from a range of commits.               | P2  |
+
+## 9. Settings, performance, environments
+
+| Feature             | What it does                                                                                           | P   |
+| ------------------- | ------------------------------------------------------------------------------------------------------ | --- |
+| Per-feature toggles | Every feature above can be turned off.                                                                 | P0  |
+| Text templates      | Configurable format for blame text and hovers, using tokens like `${author}`, `${date}`, `${message}`. | P0  |
+| Date format         | Relative ("3 days ago") or absolute, with a custom format string.                                      | P0  |
+| Unsaved files       | Blame stays correct while the file has unsaved edits.                                                  | P0  |
+| Caching             | Cache blame and log results. Clear the cache when the file is saved, the index changes, or HEAD moves. | P0  |
+| Size limits         | Skip or delay blame on very large files and repos so the editor stays responsive.                      | P0  |
+| Ignore revisions    | Respect `.git-blame-ignore-revs` (skip bulk formatting commits).                                       | P1  |
+| Multiple repos      | Multi-root workspaces, nested repos, and submodules.                                                   | P1  |
+| Remote development  | Works over SSH, WSL, and dev containers (runs where Git runs).                                         | P1  |
+| Keyboard shortcuts  | Default shortcuts for the main commands.                                                               | P1  |
+
+## 10. Diff viewer
+
+VS Code extensions can open the built-in diff editor, but they can't change how it looks or works. So every feature in this section needs our own diff viewer, built as a webview. The cost: the webview has no language features (go to definition, errors, autocomplete) unless we add them, and editing inside it is our own code.
+
+Because diff quality is a main reason for this project, the basic diff viewer is P0.
+
+| Feature                               | What it does                                                                                     | Seen in                                 | P   |
+| ------------------------------------- | ------------------------------------------------------------------------------------------------ | --------------------------------------- | --- |
+| Side-by-side and inline modes         | Switch between the two with one key.                                                             | All of them                             | P0  |
+| Word and character highlighting       | Highlight the exact words and characters that changed inside each changed line.                  | Kaleidoscope, Sublime Merge, JetBrains  | P0  |
+| Syntax highlighting                   | Both sides colored by language.                                                                  | Sublime Merge, JetBrains                | P0  |
+| Ignore whitespace, line endings, case | Toggles in the diff toolbar.                                                                     | Beyond Compare, Kaleidoscope, JetBrains | P0  |
+| Collapse unchanged code               | Show a few lines of context around each change; expand the rest on click.                        | Kaleidoscope, Sublime Merge             | P0  |
+| Whole-commit view                     | All changed files of a commit or comparison on one scrolling page, with a file list on the side. | Sublime Merge, Fork                     | P0  |
+| Change navigation                     | Shortcuts for next/previous change and next/previous file.                                       | All of them                             | P0  |
+| Change overview bar                   | A bar beside the scrollbar showing where the changes are in the file.                            | Beyond Compare, JetBrains               | P1  |
+| Edit in diff                          | Edit the working-copy side directly in the diff.                                                 | JetBrains, Kaleidoscope                 | P1  |
+| Ignore rules                          | User-defined patterns for text to ignore, such as timestamps or version headers.                 | Beyond Compare                          | P2  |
+| Manual alignment                      | Tell the diff which lines match when its automatic matching is wrong.                            | Beyond Compare, Araxis Merge            | P2  |
+| Image diff                            | Side by side, overlay with a slider, and a difference view for images.                           | Kaleidoscope, Fork, Tower               | P2  |
+| Folder compare                        | Compare two folders, or two refs, as a tree with added/removed/changed marks.                    | Beyond Compare, Kaleidoscope            | P2  |
+
+## 11. Code structure diff
+
+This is the main reason for the project. The diff parses both versions of a file and compares the syntax trees. It shows what changed in the code (a function added, an argument renamed, a block moved) and hides changes that don't change the code (reformatting, re-wrapped lines, new indentation).
+
+| Feature                   | What it does                                                                                                                                                  | Seen in                                        | P   |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------- | --- |
+| Structure diff            | Compare files by syntax tree and highlight the changed expressions and tokens. Reformatting, re-wrapped lines, and indentation changes don't show as changes. | SemanticDiff, SemanticMerge, difftastic (free) | P0  |
+| Line diff fallback        | Use a normal line diff for unsupported languages, files that don't parse, and very large files. The toolbar shows which mode is active.                       | difftastic                                     | P0  |
+| Moved code (same file)    | Show moved code as a move, link the old and new places, and highlight only the edits inside it.                                                               | SemanticDiff, SemanticMerge                    | P0  |
+| Rename detection          | Show a renamed variable or function as one rename, instead of a change at every place it's used.                                                              | —                                              | P1  |
+| Change outline            | A list of the functions, classes, and methods that were added, removed, changed, or moved, with a link to each.                                               | SemanticMerge                                  | P1  |
+| Ignore import order       | Hide changes that only reorder imports.                                                                                                                       | JetBrains                                      | P1  |
+| Function history          | Commits that changed a chosen function, following it when it moves inside the file.                                                                           | `git log -L` (built into Git), JetBrains       | P1  |
+| Moved code (across files) | Detect a function moved from one file to another in the same commit.                                                                                          | SemanticMerge                                  | P2  |
+| Structure merge           | Merge by syntax tree, so two people adding different functions at the same place don't get a conflict.                                                        | SemanticMerge, Mergiraf (free)                 | P2  |
+
+How it works:
+
+1. Parse both versions with tree-sitter. It runs as WebAssembly inside the extension and has grammars for over 100 languages.
+2. Match the two trees with a tree-matching algorithm such as GumTree. It labels each node as unchanged, changed, moved, added, or removed.
+3. Map the node changes back to text ranges for highlighting.
+4. Staging still works on lines, because Git stores lines. The viewer maps each structural change to the lines it covers, and staging that change stages those lines.
+
+Adding a language means adding its tree-sitter grammar and a small config file (which nodes are comments, which are imports, and so on). The first release supports TypeScript (including TSX) and Python. JavaScript comes almost for free, because the TypeScript grammar is built on the JavaScript one.
+
+In Python, indentation is part of the code: changing it can move a line into or out of a block. The diff must show those changes. It hides only indentation changes that leave the syntax tree the same, such as re-indented lines inside brackets.
+
+## 12. Staging and committing
+
+| Feature                  | What it does                                                                | Seen in                               | P   |
+| ------------------------ | --------------------------------------------------------------------------- | ------------------------------------- | --- |
+| Stage lines and hunks    | Click lines or hunks in the diff to stage, unstage, or discard them.        | Sublime Merge, Fork, Tower, JetBrains | P0  |
+| Edit hunk before staging | Change the text that goes into the index without changing the file on disk. | Sublime Merge                         | P2  |
+| Changelists              | Group uncommitted changes into named sets and commit each set separately.   | JetBrains                             | P2  |
+| Shelve                   | Set aside single files or hunks, with finer control than `git stash`.       | JetBrains                             | P2  |
+| Absorb fixes             | Fold staged fixes into the earlier commits they belong to.                  | git-absorb (free)                     | P2  |
+
+## 13. Merge conflicts
+
+VS Code has a built-in 3-way merge editor. We replace it only if our diff viewer is good enough to reuse for merging.
+
+| Feature                       | What it does                                                                                                                               | Seen in                                               | P   |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------- | --- |
+| Conflict list                 | Conflicted files with conflict counts, plus continue / abort for the merge, rebase, or cherry-pick in progress. Done (work queue item 11). | Tower, GitKraken Desktop                              | P1  |
+| 3-way merge view              | Base, ours, theirs, and an editable result.                                                                                                | JetBrains, Kaleidoscope, Araxis Merge, Beyond Compare | P1  |
+| Per-conflict actions          | Take ours, theirs, or both for each conflict, then edit the result.                                                                        | All of them                                           | P1  |
+| Auto-resolve simple conflicts | Apply all non-conflicting changes from both sides with one click, leaving only true conflicts.                                             | JetBrains                                             | P1  |
+
+## 14. Undo and recovery
+
+| Feature          | What it does                                                                              | Seen in                  | P   |
+| ---------------- | ----------------------------------------------------------------------------------------- | ------------------------ | --- |
+| Undo Git actions | Undo the last commit, branch delete, merge, rebase, reset, or checkout, using the reflog. | Tower, GitKraken Desktop | P1  |
+| Safe discard     | Discarded changes are kept in a hidden stash for a while so they can be restored.         | —                        | P2  |
+
+## 15. Branch workflows and search
+
+| Feature               | What it does                                                                                                                       | Seen in                  | P   |
+| --------------------- | ---------------------------------------------------------------------------------------------------------------------------------- | ------------------------ | --- |
+| Search query language | Search commits with filters such as `author:val path:src/*.ts "fix"`.                                                              | Sublime Merge            | P1  |
+| Drag and drop         | Drag a branch onto another in the graph to merge, rebase, or push.                                                                 | GitKraken Desktop, Tower | P2  |
+| Stacked branches      | Track branches built on top of each other, restack all of them after the bottom one changes, and open one pull request per branch. | Graphite                 | P2  |
+| Git-flow presets      | Start and finish feature, release, and hotfix branches.                                                                            | Tower, SmartGit          | P2  |
+
+## Work queue from the PyCharm review
+
+Items found while comparing with PyCharm (see [pycharm-review.md](pycharm-review.md)), in the order we build them. Each one is done when everything under "Done when" works and is tested.
+
+### 1. Whitespace choices and blank lines in the diff (P1) — done
+
+- **What:** "Ignore whitespace" becomes a choice: compare it, ignore it at line ends only (trailing spaces and tabs), or ignore all of it. A new option ignores blank lines that were added or removed.
+- **Where:** the diff viewer's toolbar and the commit and comparison pages.
+- **Settings:** `lineage.diff.ignoreWhitespace` becomes `none`, `trailing`, or `all` (the old `true` reads as `all`); new `lineage.diff.ignoreBlankLines`.
+- **Details:** works in the line diff and the structure diff (whitespace inside strings and comments). Trailing means spaces and tabs before a line break or at the end of the file, not before a closing quote. Staging is not affected: it always applies the exact lines.
+- **Done when:** a line that only gained trailing spaces shows no change with `trailing`; an added blank line shows no change with blank lines ignored; the engine has tests for both in both diff modes.
+
+### 2. Authored or committed dates (P2) — done
+
+- **What:** choose whether dates show when a change was written (author date) or when it was committed. They differ after a rebase, a cherry-pick, or an amend.
+- **Where:** blame text and hovers, file blame, the Commits and File History views, commit pages, and pickers.
+- **Settings:** `lineage.dates.source`: `authored` (default) or `committed`.
+- **Done when:** a cherry-picked commit in the `graph` test repo shows its commit date everywhere with `committed`, and its author date with `authored`.
+
+### 3. Commits view details (P1) — done
+
+- **What:** tags next to the commits they point to, and a mark on commits whose committer isn't the author (cherry-picks, rebases, patches applied by someone else).
+- **Where:** the Commits and File History views; the tooltip names the committer.
+- **Done when:** the `history` repo shows its tags on the right commits, and the cherry-picked commit in `graph` is marked.
+
+### 4. File blame opens the commit page (P1) — done
+
+- **What:** clicking a file blame label opens that commit's page, as the Details link in the hover does.
+- **Done when:** a click on a label in the gutter opens the commit page at that commit.
+- **Notes:** VS Code doesn't report clicks on decorations, so a single click that puts the cursor at character 0 of a labeled line counts. Labels on empty lines don't respond. Setting `lineage.blame.gutter.openCommitOnClick` (on).
+
+### 5. Next file after the last change (P1) — done
+
+- **What:** in the single-file diff viewer, F7 at the last change (and Shift+F7 at the first) moves to the next (or previous) changed file, when the diff came from a list of files: a commit, a comparison, or the unstaged or staged changes.
+- **Settings:** `lineage.diff.continueToNextFile` (default on).
+- **Done when:** F7 steps through every change of every file of a commit opened from the commit page, and the toolbar says which file of how many is shown.
+- **Notes:** as in PyCharm, the first F7 past the last change shows which file is next, and a second F7 opens it. Older / Newer leave the list. Binary files aren't in the list. The unstaged and staged lists are read when a file is opened, from VS Code's Git extension.
+
+### 6. Author CodeLens per function and class (P1) — done
+
+- **What:** above each function, method, and class: the author who owns most of its lines, "+N" when others changed it too, and "*" when it has unsaved or uncommitted edits. Clicking it turns on file blame.
+- **Where:** TypeScript, JavaScript, and Python files, using the syntax trees the engine already builds; other languages use VS Code's document symbols.
+- **Settings:** `lineage.codeLens.authors.enabled` (on), and a switch in "Turn Features On or Off".
+- **Details:** reuses the cached blame of the file, so it costs one blame per file. Hidden for files over `lineage.blame.maxLines`.
+- **Done when:** `strings.py` in the `history` repo shows the same authors as `git blame` for each function, and edits mark the function with "*".
+- **Notes:** blank lines don't count, and uncommitted lines only add the "*"; on a tie, the author of the more recent change is named. Functions inside functions get no CodeLens. Files that were never committed show none.
+
+### 7. Links to issues in commit messages (P1) — done
+
+- **What:** issue IDs in commit messages become links: `#123` to the hosting service's issue or pull request, and patterns you set up, such as `PROJ-45` to Jira.
+- **Where:** blame hovers, commit pages, and view tooltips.
+- **Settings:** `lineage.autolinks.rules`: a list of `{ prefix or pattern, url }`, with `<num>` standing for the matched number. `#123` links to GitHub, GitLab, Gitea, or Bitbucket automatically when the remote is on one of them. `lineage.autolinks.enabled` (on), and a switch in "Turn Features On or Off".
+- **Done when:** "(#31)" in the `history` repo links to the remote's pull request 31, and a configured `PROJ-` pattern links to its tracker.
+- **Notes:** the setting was split into `lineage.autolinks.enabled` and `lineage.autolinks.rules`, since VS Code can't have both a list and a switch under one name. GitHub's and Gitea's `#123` links go to the issue page, which opens the pull request when 123 is one. GitLab also links `!123` to merge requests, and Azure DevOps links `#123` to work items and `!123` to pull requests. The remote comes from VS Code's Git extension, in the same order as remote links. IDs inside words, URLs, and HTML entities (`&#39;`) aren't linked. Rules with a `url` that isn't http or https are skipped and logged.
+
+### 8. Commit lists on comparison pages (P1) — done
+
+- **What:** comparing two branches also lists the commits only in the first and the commits only in the second, each opening its commit page.
+- **Where:** the comparison page, above the files; and "Compare with Current Branch" for a branch in the branch picker.
+- **Done when:** comparing `old/experiment` with `main` in the `history` repo lists 1 and 8 commits, as `git log main..old/experiment` and `git log old/experiment..main` do.
+- **Notes:** "Compare with Current Branch" is a button on each branch and tag in the first list of "Compare Branches or Tags", and a command of its own (also in the Commits view's "…" menu). It compares the picked version (first) with the current branch (second). Each list shows the 200 newest commits and counts the rest. Comparing with the working tree lists the commits of HEAD. Commits opened from a list get a tab of their own, so the comparison stays open: commit pages and comparisons now use separate tabs. A comparison with no file differences but different commits still opens, with the lists only.
+
+### 9. Merge commits against both parents (P1) — done
+
+- **What:** a merge commit's page shows what the merge changed compared with each parent, and highlights files where the merge resolved a conflict (it differs from both parents).
+- **Where:** the commit page, with a choice of "against first parent", "against second parent", or "conflict resolutions only" (like `git show --cc`).
+- **Done when:** the merge commit with a resolved conflict in the `graph` repo shows `config.py` as a resolution, with all three versions.
+- **Notes:** the choice is a row of buttons under the commit's details: one per parent (octopus merges get one for each), and "Conflict resolutions (N)", turned off when the merge resolved nothing. "Resolved" means what `git show --cc` shows: files where some part of the merge matches no parent. Files that merged cleanly from both sides don't count, though they differ from both parents. In the resolutions view each file is listed once per parent, tagged "vs first parent" and "vs second parent"; Open and ↑ File / ↓ File step through them. Against the second parent, the diff viewer has no Older / Newer, since file history follows first parents.
+
+### 10. Partial staging shown in lists (P2) — done
+
+- **What:** where Lineage lists working changes (a comparison with the working tree), each file shows how much of it is staged, such as "2 of 5 blocks staged".
+- **Done when:** staging one block of a file updates its count in the open comparison page.
+- **Notes:** the counts are about the file's uncommitted change (HEAD → working tree), whatever the comparison's first version is. Blocks are the hunks of `git diff -U0 HEAD`; a block is staged when the staged diff touches it and the unstaged diff doesn't, and partly staged when both do. Files with nothing staged get no tag, to keep lists quiet; untracked files aren't on the page. The counts are read again 300 ms after VS Code's Git extension reports a change, so staging from the terminal or the Source Control view updates them too. Unsaved edits aren't counted. The diffs on the page don't update; only the tags do.
+
+### 11. Merge tool (P1, section 13) — done
+
+- **What:** the conflict list and the three-way merge view from section 13, with what PyCharm does well:
+  - Conflicted files with what each side did (modified, deleted, added), conflict counts, and Accept Ours / Accept Theirs per file.
+  - A three-pane view: ours, the result (starting from the common ancestor), and theirs; per-block accept and ignore buttons; "Apply all non-conflicting changes" from one side or both.
+  - Resolving a conflict word by word when the two sides changed different parts of the same lines, using the structure diff.
+  - Continue and abort for the merge, rebase, or cherry-pick in progress.
+- **Settings:** `lineage.merge.applyNonConflicting` (apply them when the view opens), `lineage.merge.resolveImports` (merge import lists automatically).
+- **Details:** the file on disk changes only when you press Apply; closing the view leaves the file and its conflict markers as they were (PyCharm writes partial results, see the review).
+- **Done when:** every conflict in the `merge-conflict` and `rebase-conflict` test repos can be resolved and the operation continued, and closing without Apply leaves `git status` and the files unchanged.
+- **Notes:** **Lineage: Show Merge Conflicts** opens the conflicts page; so do the merge button on Source Control's Merge Changes group and the row that the Commits view shows while an operation is in progress. **Open in Merge Tool** is in the editor title of a conflicted file and in Source Control's right-click menu. The page lists each file with what each side did, its conflicts and one-sided changes, and Merge…, Accept Yours, and Accept Theirs; at the bottom, Resolve Simple Conflicts, Abort, Skip This Commit (rebases and cherry-picks), and Commit Merge / Continue Rebase, which Git runs with its prepared message. Files deleted on one side and binary files can only be taken whole. In the merge tool, » and « apply a block's change from that side (the second side of a conflict goes after the first), ✕ leaves it out, the ✦ wand in the result's gutter merges a conflict Lineage can merge, and typing inside an open block resolves it. Undo brings back a block's state with its text. Word-by-word merging compares words, not the syntax tree: a merge is offered when the two sides changed different words, and dropped when it adds syntax errors that yours doesn't have (checked with the parser, for TypeScript, JavaScript, and Python). Import lists merge for Python, TypeScript, and JavaScript. Apply with open blocks asks first, and keeps the common ancestor's text there. Both settings are on by default. Line endings: the tool shows "\n" and writes the file's own line endings back.
+
+### 12. Commit graph (P1, section 5) — done
+
+- **What:** PyCharm's Git log in VS Code's panel: the branches tree, the filters, the graph with labels and highlights, and the selected commit's files and details; with GitLens's right-click actions on commits and branches.
+- **Done when:** the `graph` test repo shows every branch with its merges, the same order and labels as PyCharm's log; filtering by a branch shows only its commits; clicking a file in the details opens its change.
+- **Notes:** the graph is a webview view (the Lineage tab in the panel), so it sits below the editor as PyCharm's Git tool window does. Commits come from `git log --date-order` over all branches, remote branches, tags, and HEAD (stashes are left out), 500 at a time. A commit's first parent continues its line; a line moves left when the branch next to it ends. Text, user, and path filters hide the lines, because commits between the shown ones are missing; branch and date filters keep them. Text that looks like the start of a SHA also finds that commit. View options are kept per webview (in its state), not in settings. Not built yet: PyCharm's "Long Edges" (hiding long lines), scroll markers, and dragging branches.
+
+## Out of scope
+
+These GitLens features depend on GitKraken's cloud account and servers, so they are not planned:
+
+- Cloud Patches and Code Suggest (sharing changes without pushing)
+- Workspaces (groups of repos synced to an account)
+- Launchpad's cross-repo dashboard and Jira / Trello sync
+- Visual File History chart (could move to P2 later)
+
+## Git commands behind the P0 features
+
+| Feature                      | Git command                                                     |
+| ---------------------------- | --------------------------------------------------------------- |
+| Line blame, file annotations | `git blame --porcelain` (with `--contents -` for unsaved files) |
+| File history                 | `git log --follow --format=... -- <file>`                       |
+| Commits view, ahead/behind   | `git log`, `git rev-list --left-right --count HEAD...@{u}`      |
+| File at revision             | `git show <sha>:<path>`                                         |
+| Commit details               | `git show --numstat --format=... <sha>`                         |
+| Remote links                 | `git remote -v` plus URL patterns per hosting service           |

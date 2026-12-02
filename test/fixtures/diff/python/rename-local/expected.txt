@@ -1,0 +1,10 @@
+# invoice.py
+mode: structure
+updated               11:19-22      → 11:19-24       "lst" → "items"
+updated               12:5-6        → 12:5-13        "t" → "subtotal"
+updated               13:17-20      → 13:17-22       "lst" → "items"
+updated               14:9-10       → 14:9-17        "t" → "subtotal"
+updated               16:9-10       → 16:9-17        "t" → "subtotal"
+updated               16:14-15      → 16:21-29       "t" → "subtotal"
+updated               17:11-12      → 17:11-19       "t" → "subtotal"
+updated               18:18-19      → 18:18-26       "t" → "subtotal"

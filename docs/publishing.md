@@ -1,0 +1,86 @@
+# Packaging and publishing
+
+Lineage is published as one `.vsix` file that works on every platform: the code is bundled, and the tree-sitter grammars are WebAssembly. The same file goes to the VS Code Marketplace and to Open VSX, which serves Cursor, Windsurf, and VSCodium.
+
+## Before the first release
+
+These are open, and each one blocks publishing:
+
+| Item       | Now                                                        | What to do                                                                                                                                                                                                                                                                                                                                          |
+| ---------- | ---------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Name       | `Lineage (working name)`                                   | Pick the name and set `displayName`. "GitLens" is another company's trademark, so it can't be part of it. The Marketplace has no extension named "Lineage"; "Git Lineage" and "Code Lineage" are Git history tools with close names. If the ID changes too, update `name`, the `lineage.*` IDs, and the ID in `test/integration/extension.test.ts`. |
+| Publisher  | `lineage-dev` (not registered)                             | Create a publisher at https://marketplace.visualstudio.com/manage and put its ID in `publisher`. The extension's ID is `<publisher>.<name>`; update it in `test/integration/extension.test.ts`.                                                                                                                                                     |
+| Repository | https://github.com/valery-judah/lineage, private and empty | Push the code and make the repository public. The Marketplace page links to the docs in it, and those links don't work while it's private. Then turn on private vulnerability reporting (Settings → Security), which `SECURITY.md` asks people to use.                                                                                              |
+| `private`  | `true`                                                     | Remove it. It only keeps the package off npm, but it reads as "not for release".                                                                                                                                                                                                                                                                    |
+
+## Each release
+
+1. Set `version` in `package.json`. Use SemVer; while the version starts with `0.`, a new minor version can change settings and behavior.
+2. In `CHANGELOG.md`, give the Unreleased section the version and date.
+3. Run the checks:
+
+   ```bash
+   pnpm run lint && pnpm run typecheck && pnpm test && pnpm run test:integration
+   ```
+
+4. Build the package:
+
+   ```bash
+   pnpm run package
+   ```
+
+   This runs `vscode:prepublish` (`build:prod`): it empties `dist/`, builds minified code without source maps, writes the licenses of the bundled npm packages to `dist/ThirdPartyNotices.txt`, and writes `lineage-<version>.vsix`. `.vscodeignore` keeps everything but `dist/`, `media/`, the README, the changelog, and the license out of the package.
+
+5. Check what's in it:
+
+   ```bash
+   npx vsce ls --no-dependencies
+   ```
+
+6. Install it in VS Code and try it on a real repository (see below).
+7. Publish the same file to both registries (see below).
+8. Commit, tag the commit `v<version>`, and push both.
+
+## Installing a build locally
+
+```bash
+code --install-extension lineage-0.1.0.vsix --force
+```
+
+Then run **Developer: Reload Window** in open windows. `--force` replaces an installed copy with the same version. To remove it:
+
+```bash
+code --uninstall-extension lineage-dev.lineage
+```
+
+## Publishing to the VS Code Marketplace
+
+Sign in once with a personal access token from Azure DevOps (organization **All accessible organizations**, scope **Marketplace → Manage**). `vsce login` asks for the token and keeps it:
+
+```bash
+npx vsce login <publisher>
+```
+
+Then publish the file you tested:
+
+```bash
+pnpm run publish:marketplace lineage-0.1.0.vsix
+```
+
+Instead of `vsce login`, the token can be in the `VSCE_PAT` environment variable, or `--azure-credential` signs in with Microsoft Entra ID through your Azure CLI sign-in. Add `--pre-release` to publish to the pre-release channel; the Marketplace offers it to users who choose pre-release versions.
+
+## Publishing to Open VSX
+
+Once: sign in at https://open-vsx.org with GitHub, sign the publisher agreement, create an access token in your settings, and create the namespace:
+
+```bash
+npx ovsx create-namespace <publisher> -p <token>
+```
+
+Then:
+
+```bash
+OVSX_PAT=<token> pnpm run publish:openvsx lineage-0.1.0.vsix
+```
+
+`package.json` requires VS Code 1.107 or later (`engines.vscode`). Editors built on an older VS Code, such as some Cursor or VSCodium versions, won't install it.

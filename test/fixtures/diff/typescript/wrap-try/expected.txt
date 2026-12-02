@@ -1,0 +1,5 @@
+# profile.ts
+mode: structure
+updated               6:57-64       → 6:57-76        "Profile" → "Profile | undefined"
+added                 —             → 7:3-8          "try {"
+added                 —             → 11:3-14:4      "} catch (error) { console.warn(`Could not load pr…"

@@ -1,0 +1,2 @@
+# greetings.py
+mode: structure, line endings: CRLF → LF

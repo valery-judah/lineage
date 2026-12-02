@@ -1,0 +1,111 @@
+# Lineage (working name)
+
+Git blame, file and commit history, a commit graph, a merge tool, and a diff that compares code by its structure, inside VS Code.
+
+Lineage is in early development. Everything below works and is tested, but settings and behavior may still change between versions.
+
+## Features
+
+The [user guide](docs/user-guide.md) describes each feature in full.
+
+### Blame
+
+- **Current line blame**: the line with the cursor shows who last changed it and when, at the end of the line and in the status bar. Hovering either shows the full commit message, with links to open that commit's changes to the file and to copy the commit SHA. Unsaved and uncommitted edits show as "You · Uncommitted changes". Commits listed in `.git-blame-ignore-revs`, such as bulk reformatting, are skipped.
+- **File blame**: the person button in the editor title (or **Lineage: Toggle File Blame**) shows who last changed every line, before the code. Each group of lines from one commit is labeled on its first line, and a thin bar shows each line's age: orange for today, through green, to dim blue for more than two years. Clicking a label opens the commit's page. The compact style (`lineage.blame.gutter.style`) shows only the author's initials.
+- **Authors above functions**: above each function, method, and class, a CodeLens names who last changed most of its lines, such as `Alice Ng +2 *`. `+2` means two other people changed it too, and `*` that it has uncommitted or unsaved edits. Hovering it lists everyone with their line counts.
+
+### History
+
+- **Commits view** (in the Lineage sidebar): the current branch with its upstream status (`↑2 ↓1 · origin/main`), incoming commits, and the branch's commits, 50 at a time, with unpushed ones marked. Expand a commit to list its changed files; click a file to open its change.
+- **File History view**: the commits that changed the active file, following renames. Click a commit to open its change, or use the inline button to open the file at that commit.
+- **Commit page**: the message, author and committer, SHA, parents, and the diff of every changed file on one scrolling page, with the file list on the side. For a merge commit, **Compare with** switches between the first parent, the second parent, and **Conflict resolutions**: only the files where the merge differs from every parent.
+- **Stepping through revisions**: the ← button in the editor title opens the file as it was at the last commit that changed it, keeping the cursor line. On a file at a commit, ← and → step through its history. **Lineage: Open Changes of the Line's Commit** opens the commit that last changed the cursor line.
+
+### Diff viewer
+
+- For TypeScript, JavaScript, and Python, the diff compares code by its structure: it finds moved code and links both places, and hides formatting-only changes (quote style, trailing commas) unless you turn them on. Other languages, and files with syntax errors, get a line diff.
+- Both sides stay aligned and scroll together. **F7** / **Shift+F7** move between changes, and when the diff was opened from a list of files (a commit, a comparison, or your staged or unstaged changes), F7 at the last change moves on to the next file.
+- The toolbar has **Collapse Unchanged**, **Side by Side** / **Inline** (also **Alt+I**), and a **⚙** menu for what the comparison ignores (whitespace, blank lines, letter case, line endings).
+- Code is colored with your current VS Code theme, using the same grammars as the editor.
+- **Lineage: Compare with HEAD / Previous Revision / Branch or Tag… / Commit…** open the viewer for the active file against those versions. The comparison with HEAD includes unsaved edits and updates as you type.
+
+### Staging
+
+- **Lineage: Open Unstaged Changes** and **Open Staged Changes** open the diff viewer for the active file (also in the editor's "…" menu and the Source Control view's right-click menu).
+- Each changed block has buttons: **+** stages it, **↶** discards it, **−** unstages it. Moved code is staged or discarded at both places at once.
+- Select lines and use **Stage Lines**, **Discard Lines**, or **Unstage Lines** to act on those lines only. Discarding edits the file in the editor, so Undo brings the lines back.
+
+### Comparing branches and tags
+
+- **Lineage: Compare Branches or Tags (All Files)…** shows every changed file between two branches, tags, or HEAD, or between one of them and the working tree.
+- Above the files, the page lists the commits only in the first version and the commits only in the second.
+- In a comparison with the working tree, each file says how much of its change is staged.
+
+### Commit Graph
+
+- The Lineage tab in the bottom panel (**Lineage: Show Commit Graph**, or the graph button in the Commits view) shows every branch's commits with the lines between them, newest first.
+- Branch, remote branch, and tag labels sit next to each commit message. The current commit has a ring, merge commits are dimmed, the current branch's commits are highlighted, and your own commits are bold.
+- On the left, branches and tags in folders with a search box; clicking one shows only its commits. Above the list: filters by text or hash (with regular expressions and match case), branch, user, date, and paths.
+- On the right, the selected commit's changed files and its message, people, and the branches that contain it.
+- Right-click a commit to compare it, switch to it, create a branch or tag there, cherry-pick or revert it, or reset the current branch to it. Right-click a branch to check it out, merge it into the current branch, rebase the current branch onto it, compare it, or delete it.
+
+### Merge conflicts
+
+- **Lineage: Show Merge Conflicts** (also on Source Control's Merge Changes group, and in the Commits view during a merge, rebase, cherry-pick, or revert) lists the conflicted files with what each side did to them. From there: **Merge…**, **Accept Yours**, **Accept Theirs**, **Resolve Simple Conflicts**, **Abort**, **Skip This Commit**, and **Commit Merge** / **Continue Rebase**.
+- The merge tool shows yours │ the result │ theirs. The result starts from the common ancestor with the changes only one side made already applied, and conflicts in import lists merged.
+- **»** / **«** apply a block from that side and **✕** leaves it out. **✦** merges a conflict where the two sides changed different words, unless that would add syntax errors. You can edit the result directly, and Undo brings back a block's state with its text.
+- **Apply** writes the result and marks the file resolved. **Cancel**, or closing the tab, leaves the file as it was.
+
+### Links to remote services
+
+- **Open File on Remote** / **Copy Remote File Link** (also in the editor's right-click menu) link to the selected lines. There are also commands for commits, branches, the repository, and comparisons.
+- Works with GitHub (including GitHub Enterprise), GitLab, Bitbucket, Azure DevOps, and Gitea (including Codeberg and Forgejo). Map self-hosted servers in `lineage.remotes.customHosts`.
+- Issue IDs in commit messages, such as `#123`, become links in blame hovers, on commit pages, and in sidebar tooltips. Add your own IDs, such as Jira keys, in `lineage.autolinks.rules`:
+
+  ```json
+  "lineage.autolinks.rules": [
+    { "prefix": "PROJ-", "url": "https://mycorp.atlassian.net/browse/PROJ-<num>" }
+  ]
+  ```
+
+## Requirements
+
+- VS Code 1.107 or later, on the desktop. VS Code for the Web (vscode.dev) isn't supported, since it has no `git` command.
+- Git 2.30 or later.
+- VS Code's built-in Git extension, turned on. Lineage uses it to find Git and your repositories.
+
+## Settings
+
+Every setting is under **Lineage** in the Settings editor. The main groups:
+
+| Settings              | What they control                                                                                           |
+| --------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `lineage.blame.*`     | Current line, status bar, and file blame: on/off switches, text templates, width, compact style, age colors |
+| `lineage.dates.*`     | Date format (such as `YYYY-MM-DD HH:mm`), and whether to show the authored or the committed date            |
+| `lineage.diff.*`      | Diff layout, collapsing unchanged code, what the comparison ignores, F7 moving on to the next file          |
+| `lineage.merge.*`     | What the merge tool applies when it opens                                                                   |
+| `lineage.remotes.*`   | Whether file links point to a commit or a branch, and self-hosted servers                                   |
+| `lineage.autolinks.*` | Issue links in commit messages                                                                              |
+
+### Turning features off
+
+**Lineage: Turn Features On or Off…** (also in the "…" menu of the Lineage views) shows a checklist of the features. A feature that's off disappears from buttons, menus, views, and the Command Palette. Each one is also a setting, such as `lineage.graph.enabled` or `lineage.codeLens.authors.enabled`.
+
+## Privacy
+
+Lineage runs `git` on your computer and sends nothing over the network. It doesn't fetch, pull, or push, and it collects no usage data. A link to a remote service opens in your browser only when you click it.
+
+## Known limitations
+
+- The structure diff covers TypeScript, JavaScript, and Python. Other languages get a line diff.
+- Staging selected lines needs UTF-8 files. Files in other encodings can only be staged as a whole file.
+- In the Commit Graph, the lines between commits are hidden while a text, user, or path filter leaves commits out.
+- VS Code doesn't report clicks on file blame labels, so Lineage treats a click that puts the cursor at the start of a labeled line as a click on the label. Labels on empty lines don't respond. `lineage.blame.gutter.openCommitOnClick` turns this off.
+
+## License
+
+Lineage is released under the [MIT License](LICENSE). The licenses of the libraries it includes are in `dist/ThirdPartyNotices.txt` inside the installed extension.
+
+## Contributing
+
+Build steps, tests, and the project layout are in [CONTRIBUTING.md](CONTRIBUTING.md) and [docs/](docs/README.md). Changes between versions are in [CHANGELOG.md](CHANGELOG.md).

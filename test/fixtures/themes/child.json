@@ -1,0 +1,6 @@
+{
+  "name": "Child",
+  "include": "./base.json",
+  "colors": { "editor.background": "#202020" },
+  "tokenColors": [{ "scope": "keyword", "settings": { "foreground": "#569cd6", "fontStyle": "bold" } }]
+}
