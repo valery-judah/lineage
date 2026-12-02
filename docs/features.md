@@ -39,7 +39,7 @@ Priorities:
 | ------------------ | --------------------------------------------------------------------------------------------------------------- | --- |
 | File history       | Commits that touched the current file, following renames.                                                       | P0  |
 | Commits            | History of the current branch, with ahead/behind counts against the upstream branch.                            | P0  |
-| Line history       | Commits that touched the selected lines.                                                                        | P1  |
+| Line history       | Commits that touched the selected lines. Done (work queue item 16).                                             | P1  |
 | Branches           | Local branches with tracking status. Actions: switch, compare, merge, rebase, delete.                           | P1  |
 | Remotes            | Remotes and their branches. Actions: fetch, prune, open on remote.                                              | P1  |
 | Stashes            | List stashes and their changes. Actions: apply, pop, drop.                                                      | P1  |
@@ -304,6 +304,14 @@ Items found while comparing with PyCharm (see [pycharm-review.md](pycharm-review
 - **Settings:** none of its own; `lineage.diff.showFormatting` shows them.
 - **Done when:** `python/import-order` shows only `import json` added, `, save_records` removed, and the new line in `main`, with "5 formatting hidden"; `typescript/import-order` shows only `readFile,` added and the old `readFile` import removed.
 - **Notes:** a move counts when an import statement moved among the imports next to it (comments between them are fine), or a name moved inside an import's list (a "," next to it on both sides, so `a.b` → `b.a` still counts as a change). Such moves are kept however small they are; other moves of fewer than four nodes show as removed and added. Imports that only run a module (`import './setup'`) aren't counted, and other imports can't move past them. The imports of a reordered run are shown side by side in their new order, except those with edits inside, which stay next to their old versions. Python, TypeScript, JavaScript, and Scala name their import statements in their language settings (`importNodeTypes`). Re-exports (`export … from`) aren't counted.
+
+### 16. Line history (P1, section 3) — done
+
+- **What:** the commits that changed the selected lines, as GitLens's Line History view and PyCharm's Show History for Selection list them.
+- **Where:** a Line History view in the Lineage sidebar, following the active editor's selection; **Lineage: Show Line History** in the editor's right-click menu.
+- **Settings:** `lineage.views.lineHistory.enabled` (on).
+- **Done when:** selecting `group_payouts` (lines 25–43) in `src/ledger/report.py` of the `file-chart` test repo lists its 11 commits, the oldest three from before the rename from `summary.py`; clicking one opens its change at the function, with the lines marked, and Older / Newer step through the 11 commits.
+- **Notes:** `git log -L` finds the commits and each commit's lines, in its version and its parent's; the diff viewer starts at them, keeps them from being folded, and marks them with a bar. A merge that changed the lines in a way neither parent did is listed without lines, since Git shows no patch for it. In the working copy, the selection is mapped to HEAD's lines with the line diff that blame uses, so a changed line follows the line it replaced; selected lines with uncommitted changes add an **Uncommitted changes** item that compares the working copy with HEAD. The view only reads history while it's shown, waits for the selection to settle, and reads it again when HEAD moves.
 
 ## Out of scope
 

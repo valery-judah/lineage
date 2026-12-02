@@ -2,6 +2,12 @@
 
 All notable changes to Lineage are listed here.
 
+## Unreleased
+
+### Added
+
+- A Line History view in the Lineage sidebar: the commits that changed the selected lines, newest first. Git follows the lines back through older versions of the file and across renames. Click a commit to open its change in the diff viewer at those lines, which are marked and kept visible, with Older / Newer through the same commits. Uncommitted changes to the lines are listed first. **Lineage: Show Line History** is in the editor's right-click menu, and `lineage.views.lineHistory.enabled` turns the view off.
+
 ## 0.3.0 (2026-12-02)
 
 ### Added

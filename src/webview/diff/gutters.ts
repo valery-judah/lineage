@@ -31,6 +31,26 @@ export function lineNumberGutter(side: 'before' | 'after'): Extension {
   });
 }
 
+class FollowedMarker extends GutterMarker {
+  override elementClass = 'cm-diff-followed';
+}
+
+const followedMarker = new FollowedMarker();
+
+/**
+ * A bar next to the lines a line history follows (0-based lines of the editor's text). Nothing
+ * when there are none.
+ */
+export function followedGutter(lines: ReadonlySet<number>, side: 'before' | 'after'): Extension {
+  if (lines.size === 0) return [];
+  return gutter({
+    class: 'cm-diff-followed-gutter',
+    side,
+    lineMarker: (view, block) =>
+      lines.has(view.state.doc.lineAt(block.from).number - 1) ? followedMarker : null,
+  });
+}
+
 class LineClass extends GutterMarker {
   constructor(override elementClass: string) {
     super();

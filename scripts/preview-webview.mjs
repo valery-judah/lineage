@@ -7,7 +7,9 @@
 // The changes page shows all uncommitted changes of that test repo on one page, as the commit page
 // does; with "&commit" it also shows a made-up commit header with issue links, and with "&lists"
 // the commit lists of comparing two branches of the history test repo, with "&merge" a made-up
-// merge commit, and with "&staged" made-up staged counts. The conflicts page and the merge tool
+// merge commit, and with "&staged" made-up staged counts. A diff with "&lines=12-20" (and
+// "&oldLines=10-17") marks those lines as a line history's, with made-up Older / Newer. The
+// conflicts page and the merge tool
 // show the conflicts of the merge-conflict and rebase-conflict test repos ("&apply=false" opens
 // the merge tool without applying the non-conflicting changes). The commit graph shows the graph
 // and history test repos, and the File History Chart a file of the file-chart and history test
@@ -327,7 +329,33 @@ window.acquireVsCodeApi = () => ({
  * `list` shows the case as one file of a list of every case (each case's first file), so ↑ File,
  * ↓ File, and F7 past the last change move between cases.
  */
-async function viewPage(caseName, fileIndex, themeId, staging, list) {
+/** "12-20" (from 1, inclusive) → lines [11, 20), as `followedLines` has them. */
+function lineRange(value) {
+  const match = /^(\d+)-(\d+)$/.exec(value ?? '');
+  return match ? { start: Number(match[1]) - 1, end: Number(match[2]) } : undefined;
+}
+
+/** What a line history adds to a diff, for `&lines` and `&oldLines`; empty without them. */
+function lineHistoryData(lines, oldLines) {
+  const after = lineRange(lines);
+  const before = lineRange(oldLines);
+  if (!after && !before) return {};
+  return {
+    followedLines: { ...(before && { before }), ...(after && { after }) },
+    history: {
+      of: 'lines',
+      index: 2,
+      count: 5,
+      sha: 'a'.repeat(40),
+      author: 'Alice Ng',
+      summary: 'Change the followed lines',
+      hasOlder: true,
+      hasNewer: true,
+    },
+  };
+}
+
+async function viewPage(caseName, fileIndex, themeId, staging, list, followed = {}) {
   if (!filePairs(caseName)[fileIndex]) return undefined;
   if (list) {
     const cases = caseNames();
@@ -369,9 +397,10 @@ function onOtherMessage(message) {
     'diff',
     await loadTheme(themeId),
     `const staging = ${json(stagingInfo)};
+const followed = ${json(followed)};
 const sendDiff = async () => {
   const data = await (await fetch(${json(dataUrl)} + engineQuery())).json();
-  send({ type: 'showDiff', data: staging ? { ...data, staging } : data });
+  send({ type: 'showDiff', data: { ...data, ...followed, ...(staging && { staging }) } });
 };
 const onReady = sendDiff;
 const onEngineOptionsChange = sendDiff;`,
@@ -900,6 +929,7 @@ createServer(async (request, response) => {
         themeId,
         url.searchParams.get('staging'),
         url.searchParams.has('list'),
+        lineHistoryData(url.searchParams.get('lines'), url.searchParams.get('oldLines')),
       );
       if (page) {
         response.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }).end(page);
