@@ -4,7 +4,7 @@
 // so a position on one side is found on the other through the lines that match (`mapLine`).
 import type { EditorView } from '@codemirror/view';
 import { otherSide, type Side } from './layout';
-import { type DiffBlock, mapLine } from './lines';
+import { type DiffBlock, type LineRange, mapLine } from './lines';
 
 /** Height in the document of a position in lines (2.5 is the middle of the third line). */
 export function heightAtLine(view: EditorView, line: number): number {
@@ -73,6 +73,30 @@ export function syncByLines(
 
 const SVG = 'http://www.w3.org/2000/svg';
 
+/** Half the width of a shape's edge, which styles.css makes 1px. */
+const HALF_EDGE = 0.5;
+
+/** Where a block meets the strip on one side, in the strip's coordinates. */
+interface Place {
+  /** Where the block's line colors start and end. */
+  top: number;
+  bottom: number;
+  /**
+   * Where the shape's edges meet this side: just inside the block, so they cover the same pixels
+   * as its first and last rows, or on the thin line drawn where the block has no lines.
+   */
+  edgeTop: number;
+  edgeBottom: number;
+}
+
+/** A curve across the strip from height `from` on one side to `to` on the other side. */
+function across(width: number, from: number, to: number, leftToRight: boolean): string {
+  const middle = width / 2;
+  return leftToRight
+    ? `C${middle} ${from} ${middle} ${to} ${width} ${to}`
+    : `C${middle} ${from} ${middle} ${to} 0 ${to}`;
+}
+
 /**
  * Draws the shapes in `strip`, again whenever `schedule` is called (on scrolling, and when the
  * editors' heights change). Only the shapes in view are drawn.
@@ -107,32 +131,57 @@ export class ConnectorStrip {
   private draw(): void {
     const box = this.strip.getBoundingClientRect();
     const width = box.width;
-    const y = (side: Side, line: number) =>
-      this.views[side].documentTop + heightAtLine(this.views[side], line) - box.top;
+    const ratio = window.devicePixelRatio || 1;
+    // The browser draws the editor's lines on whole screen pixels, and lines can be 19.5px
+    // high: the shapes snap to the same pixels, so their edges meet the lines.
+    const y = (side: Side, line: number) => {
+      const view = this.views[side];
+      return Math.round((view.documentTop + heightAtLine(view, line)) * ratio) / ratio - box.top;
+    };
+    const place = (side: Side, range: LineRange): Place => {
+      const top = y(side, range.start);
+      if (range.start < range.end) {
+        const bottom = y(side, range.end);
+        return { top, bottom, edgeTop: top + HALF_EDGE, edgeBottom: bottom - HALF_EDGE };
+      }
+      // The thin line is the top pixel row of the line below, or the bottom row of the last line.
+      const end = range.start >= this.views[side].state.doc.lines;
+      const line = end ? top - HALF_EDGE : top + HALF_EDGE;
+      return { top: line, bottom: line, edgeTop: line, edgeBottom: line };
+    };
     const shapes: Element[] = [];
     for (const block of this.blocks) {
-      let lt = y('before', block.before.start);
-      let lb = y('before', block.before.end);
-      let rt = y('after', block.after.start);
-      let rb = y('after', block.after.end);
+      const left = place('before', block.before);
+      const right = place('after', block.after);
       if (this.aligned) {
         // Both sides of a block start on the same row, and the shorter one ends in blank lines:
         // the band covers both.
-        lt = rt = Math.min(lt, rt);
-        lb = rb = Math.max(lb, rb);
+        const top = Math.min(left.top, right.top);
+        const bottom = Math.max(left.bottom, right.bottom);
+        left.top = right.top = top;
+        left.bottom = right.bottom = bottom;
       }
-      if (Math.max(lb, rb) < 0 || Math.min(lt, rt) > box.height) continue;
-      const c = width / 2;
-      const top = `M0 ${lt} C${c} ${lt} ${c} ${rt} ${width} ${rt}`;
-      const bottom = `M${width} ${rb} C${c} ${rb} ${c} ${lb} 0 ${lb}`;
+      if (Math.max(left.bottom, right.bottom) < 0 || Math.min(left.top, right.top) > box.height) {
+        continue;
+      }
       const fill = document.createElementNS(SVG, 'path');
-      fill.setAttribute('d', `${top} L${width} ${rb} C${c} ${rb} ${c} ${lb} 0 ${lb} Z`);
+      fill.setAttribute(
+        'd',
+        `M0 ${left.top} ${across(width, left.top, right.top, true)} L${width} ${right.bottom} ` +
+          `${across(width, right.bottom, left.bottom, false)} Z`,
+      );
       fill.setAttribute('class', `diff-connector ${block.kind}`);
       shapes.push(fill);
       // A block at the same height on both sides is a plain band, like the lines next to it.
-      if (Math.abs(lt - rt) < 0.5 && Math.abs(lb - rb) < 0.5) continue;
+      if (Math.abs(left.top - right.top) < 0.5 && Math.abs(left.bottom - right.bottom) < 0.5) {
+        continue;
+      }
       const edges = document.createElementNS(SVG, 'path');
-      edges.setAttribute('d', `${top} ${bottom}`);
+      edges.setAttribute(
+        'd',
+        `M0 ${left.edgeTop} ${across(width, left.edgeTop, right.edgeTop, true)} ` +
+          `M${width} ${right.edgeBottom} ${across(width, right.edgeBottom, left.edgeBottom, false)}`,
+      );
       edges.setAttribute('class', `diff-connector-edge ${block.kind}`);
       shapes.push(edges);
     }
