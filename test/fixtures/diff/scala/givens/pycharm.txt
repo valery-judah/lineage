@@ -1,0 +1,10 @@
+# What PyCharm shows for this case: written by scripts/compare-pycharm.mjs.
+# Each block: its kind and its lines before → after. Under it, the colored words:
+# ~ changed, + added, - removed, with line:column.
+
+# Codecs.scala
+changed  2-3 → 2-3
+    ~ 2:3 "implicit val" → 2:3 "given"
+    ~ 3:3 "implicit val" → 3:3 "given"
+changed  5 → 5
+    ~ 5:27 "implicit" → 5:27 "using"

@@ -1,0 +1,12 @@
+# What PyCharm shows for this case: written by scripts/compare-pycharm.mjs.
+# Each block: its kind and its lines before → after. Under it, the colored words:
+# ~ changed, + added, - removed, with line:column.
+
+# Cart.scala
+changed  6-9 → 6-9
+    ~ 6:17 "xs" → 6:17 "items"
+    ~ 7:9 "s" → 7:9 "sum"
+    ~ 8:15 "xs" → 8:15 "items"
+    ~ 9:7 "s" → 9:7 "sum"
+changed  11 → 11
+    ~ 11:5 "s" → 11:5 "sum"

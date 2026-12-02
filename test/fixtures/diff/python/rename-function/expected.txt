@@ -1,0 +1,7 @@
+# downloads.py
+mode: structure
+updated               1:5-10        → 1:5-13         "fetch" → "download"
+updated               1:16-23       → 1:19-27        "retries" → "attempts"
+updated               2:26-33       → 2:26-34        "retries" → "attempts"
+updated               10:13-18      → 10:13-21       "fetch" → "download"
+updated               14:12-17      → 14:12-20       "fetch" → "download"

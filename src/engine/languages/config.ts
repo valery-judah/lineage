@@ -7,7 +7,7 @@ export interface LanguageConfig {
   grammarFile: string;
   /** Node types that hold comments. */
   commentNodeTypes: readonly string[];
-  /** Node types that hold imports. Used later to ignore import order. */
+  /** Node types that hold import statements. Imports that only changed order count as formatting. */
   importNodeTypes: readonly string[];
   /**
    * Rewrites a token so that spellings with the same meaning compare equal, such as 'x' and "x".
@@ -19,6 +19,12 @@ export interface LanguageConfig {
    * semicolon or a Scala 3 `end` marker.
    */
   isFormattingToken?(node: SyntaxNode): boolean;
+  /**
+   * Groups of node types that can stand in for each other, such as a function expression and an
+   * arrow function. The matcher pairs them as if they had the same type, so the code inside a
+   * function that became an arrow function stays paired.
+   */
+  interchangeableTypes?: readonly (readonly string[])[];
   outline: OutlineConfig;
 }
 

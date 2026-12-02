@@ -5,10 +5,13 @@ import type {
   DiffViewSettings,
   FileDiffState,
   MergeInfo,
+  OutlineChange,
   StagedCount,
   SyntaxTheme,
 } from '../../protocol/messages';
 import { fileListWidth } from '../../protocol/pane-sizes';
+import { OutlineList } from '../diff/OutlineList';
+import { visibleOutline } from '../diff/outline-items';
 import {
   CollapseToggle,
   DiffSettingsMenu,
@@ -19,7 +22,7 @@ import {
 } from '../diff/settings';
 import { ChangeSteps, FileSteps } from '../diff/step-buttons';
 import { Sash, usePaneSizes } from '../shared/Sash';
-import { ToolGroup, ToolSeparator } from '../shared/toolbar';
+import { IconButton, ToolGroup, ToolSeparator } from '../shared/toolbar';
 import { onMessage, postMessage } from '../shared/vscode-api';
 import { CommitLists } from './CommitLists';
 import { FileBlock, type FileBlockHandle } from './FileBlock';
@@ -43,6 +46,12 @@ export function ChangesApp() {
    * scroll it to the top (it's near the end).
    */
   const picked = useRef<number | undefined>(undefined);
+  /**
+   * A file whose function, class, or method was picked in the list. Its change may be in the
+   * middle of the page with the file before it at the top, so it stays marked until the page is
+   * scrolled by hand.
+   */
+  const shownItemFile = useRef<number | undefined>(undefined);
   const scroller = useRef<HTMLDivElement>(null);
   const blocks = useRef<(FileBlockHandle | null)[]>([]);
   /** The change navigation last went to (in page coordinates), and the scroll position it left. */
@@ -58,6 +67,7 @@ export function ChangesApp() {
         setDiffs(message.data.files.map(() => ({ status: 'loading' })));
         setActiveFile(0);
         picked.current = undefined;
+        shownItemFile.current = undefined;
         lastStop.current = undefined;
         scroller.current?.scrollTo({ top: 0 });
       } else if (message.type === 'fileDiff') {
@@ -85,6 +95,7 @@ export function ChangesApp() {
   /** The file at the top of the page, or the picked file when the page is scrolled to the end. */
   const fileAtTop = useCallback(
     (root: HTMLElement) => {
+      if (shownItemFile.current !== undefined) return shownItemFile.current;
       const atEnd = root.scrollTop + root.clientHeight >= root.scrollHeight - 2;
       if (atEnd && picked.current !== undefined) return picked.current;
       picked.current = undefined;
@@ -99,9 +110,18 @@ export function ChangesApp() {
   const scrollToFile = useCallback((index: number) => {
     const top = blocks.current[index]?.element?.offsetTop;
     if (top === undefined) return;
+    shownItemFile.current = undefined;
     picked.current = index;
     setActiveFile(index);
     scroller.current?.scrollTo({ top });
+  }, []);
+
+  /** Shows a function, class, or method of a file's outline. */
+  const showOutlineItem = useCallback((index: number, item: OutlineChange) => {
+    shownItemFile.current = index;
+    setActiveFile(index);
+    lastStop.current = undefined;
+    blocks.current[index]?.showLine(item.target.side, item.target.line);
   }, []);
 
   const goToFile = useCallback(
@@ -162,8 +182,20 @@ export function ChangesApp() {
     const root = scroller.current;
     if (!hasPage || !root) return;
     const onScroll = () => setActiveFile(fileAtTop(root));
+    // Scrolling by hand (not a jump to a picked item).
+    const onUserScroll = () => {
+      shownItemFile.current = undefined;
+    };
     root.addEventListener('scroll', onScroll, { passive: true });
-    return () => root.removeEventListener('scroll', onScroll);
+    root.addEventListener('wheel', onUserScroll, { passive: true });
+    root.addEventListener('pointerdown', onUserScroll);
+    window.addEventListener('keydown', onUserScroll);
+    return () => {
+      root.removeEventListener('scroll', onScroll);
+      root.removeEventListener('wheel', onUserScroll);
+      root.removeEventListener('pointerdown', onUserScroll);
+      window.removeEventListener('keydown', onUserScroll);
+    };
   }, [fileAtTop, hasPage]);
 
   if (!page) return <p className="status">Loading…</p>;
@@ -180,28 +212,47 @@ export function ChangesApp() {
   return (
     <div className={`changes-app${settings.showFormatting ? '' : ' hide-formatting'}`}>
       <aside className="file-list">
-        <div className="file-list-heading">
-          {fileCount} {fileCount === 1 ? 'file' : 'files'}
-          {!perParent && (
-            <>
-              <span className="added"> +{added}</span>
-              <span className="deleted"> −{deleted}</span>
-            </>
-          )}
+        <div className="file-list-heading toolbar">
+          <span>
+            {fileCount} {fileCount === 1 ? 'file' : 'files'}
+            {!perParent && (
+              <>
+                <span className="added"> +{added}</span>
+                <span className="deleted"> −{deleted}</span>
+              </>
+            )}
+          </span>
+          <span className="grow" />
+          <IconButton
+            icon="symbol-method"
+            title="List the functions, classes, and methods with changes under each file"
+            pressed={settings.showOutline}
+            onClick={() => changeSettings({ showOutline: !settings.showOutline })}
+          />
         </div>
         <ul>
-          {page.files.map((file, index) => (
-            <li key={fileKey(file)}>
-              <button
-                type="button"
-                className={`file-row${index === activeFile ? ' active' : ''}`}
-                onClick={() => scrollToFile(index)}
-                title={file.path}
-              >
-                <FileLabel file={file} staged={staged?.[index]} />
-              </button>
-            </li>
-          ))}
+          {page.files.map((file, index) => {
+            const diff = diffs[index];
+            const outline =
+              settings.showOutline && diff?.status === 'ready' && diff.data.result.outline
+                ? visibleOutline(diff.data.result.outline, settings.showFormatting)
+                : [];
+            return (
+              <li key={fileKey(file)}>
+                <button
+                  type="button"
+                  className={`file-row${index === activeFile ? ' active' : ''}`}
+                  onClick={() => scrollToFile(index)}
+                  title={file.path}
+                >
+                  <FileLabel file={file} staged={staged?.[index]} />
+                </button>
+                {outline.length > 0 && (
+                  <OutlineList items={outline} onPick={(item) => showOutlineItem(index, item)} />
+                )}
+              </li>
+            );
+          })}
         </ul>
       </aside>
       <Sash

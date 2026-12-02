@@ -1,0 +1,30 @@
+# What PyCharm shows for this case: written by scripts/compare-pycharm.mjs.
+# Each block: its kind and its lines before → after. Under it, the colored words:
+# ~ changed, + added, - removed, with line:column.
+
+# report.py
+changed  11 → 11-17
+    + 11:15 "⏎    "
+    + 12:11 "⏎   "
+    + 13:20 "⏎   "
+    + 14:25 "⏎   "
+    + 15:20 "⏎   "
+    ~ 11:86 "):" → 16:16 ","
+    + 17:1 "):⏎"
+changed  14 → 20-21
+    + 20:37 "⏎           "
+changed  20 → 27-34
+    + 27:13 "⏎        "
+    + 28:18 "⏎            "
+    + 29:53 "⏎           "
+    + 30:33 "⏎           "
+    ~ 20:104 "}" → 31:33 ",⏎        }⏎       "
+    - 20:137 "}"
+    + 34:1 "    }⏎"
+changed  24 → 38-43
+    + 38:38 "⏎        "
+    + 39:16 "⏎       "
+    + 40:25 "⏎       "
+    + 41:27 "⏎       "
+    ~ 24:96 ")" → 42:23 ","
+    + 43:1 "    )⏎"

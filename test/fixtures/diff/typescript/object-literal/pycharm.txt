@@ -1,0 +1,13 @@
+# What PyCharm shows for this case: written by scripts/compare-pycharm.mjs.
+# Each block: its kind and its lines before → after. Under it, the colored words:
+# ~ changed, + added, - removed, with line:column.
+
+# theme.ts
+changed  2-3 → 2-3
+    ~ 2:24 "0055ff" → 2:24 "0044cc"
+    + 2:54 ", text: '#111111'"
+    + 3:24 ", 32"
+added    — → 6
+changed  10-11 → 11-12
+    + 11:37 ", disabled = false"
+    + 12:18 " disabled,"

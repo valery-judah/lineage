@@ -1,0 +1,10 @@
+# labels.py
+mode: structure
+added                 —             → 2:43-60        ", {product.color}"
+updated               6:29-32       → 6:29-33        ".2f" → ",.2f"
+  added                 —             → 6:29-30        ","
+added                 —             → 6:44-52        ".upper()"
+added                 —             → 10:27-35       ".upper()"
+updated               10:42-47      → 10:50-58       "%H:%M" → "%H:%M:%S"
+  added                 —             → 10:55-58       ":%S"
+added                 —             → 10:74-76       "!r"

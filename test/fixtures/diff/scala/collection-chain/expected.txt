@@ -1,0 +1,7 @@
+# Ranking.scala
+mode: structure
+added                 —             → 2:38-55        ", limit: Int = 10"
+added                 —             → 4:7-22         ".filter(_.paid)"
+updated               7:14-16       → 8:15-23        "(-" → "{ case ("
+updated               7:17-21       → 8:24-44        "._2)" → ", total) => -total }"
+updated               8:13-15       → 9:13-18        "10" → "limit"

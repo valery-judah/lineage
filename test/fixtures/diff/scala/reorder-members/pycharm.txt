@@ -1,0 +1,12 @@
+# What PyCharm shows for this case: written by scripts/compare-pycharm.mjs.
+# Each block: its kind and its lines before → after. Under it, the colored words:
+# ~ changed, + added, - removed, with line:column.
+
+# Shapes.scala
+removed  4 → —
+added    — → 6
+added    — → 10-11
+removed  12-13 → —
+changed  16 → 16
+    ~ 16:7 "isSquare: Boolean" → 16:7 "area: Double"
+    ~ 16:33 "==" → 16:28 "*"

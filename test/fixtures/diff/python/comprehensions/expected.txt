@@ -1,0 +1,9 @@
+# queries.py
+mode: structure
+added                 —             → 2:22-30        ".title()"
+added                 —             → 2:64-83        "and not user.banned"
+updated               6:29-40       → 7:25-64        "order.total" → "sum(line.total for line in order.lines)"
+  updated               6:29-34       → 7:25-33        "order" → "sum(line"
+  added                 —             → 7:39-64        "for line in order.lines)"
+added                 —             → 9:9-23         "if order.lines"
+added                 —             → 14:38-46       "if group"

@@ -5,7 +5,10 @@ import type { LanguageConfig } from './languages/config';
 import { lineModeChanges } from './line/line-mode';
 import { extractChanges } from './match/changes';
 import { matchTrees } from './match/gumtree';
+import { importOrder } from './match/imports';
+import { outlineChanges } from './match/outline-changes';
 import { compareKey } from './options';
+import { definitionsOf } from './parse/outline';
 import { buildSyntaxTree, SubtreeHasher } from './parse/syntax-tree';
 import { detectLineEnding, lineIndexer, splitLines } from './text';
 
@@ -45,12 +48,13 @@ export function diffTexts(
   if (before.length + after.length > MAX_STRUCTURE_CHARS) return lineMode('too-large');
   if (before === after) {
     const alignment = splitLines(before).lines.map((_, line): [number, number] => [line, line]);
-    return { mode: 'structure', changes: [], alignment, ...extra };
+    return { mode: 'structure', changes: [], alignment, outline: [], ...extra };
   }
 
   const tree1 = syntax.parser.parse(before);
   const tree2 = syntax.parser.parse(after);
   try {
+    // No outline either: with syntax errors, definitions can be missing or cut short.
     if (!tree1 || !tree2 || tree1.rootNode.hasError || tree2.rootNode.hasError) {
       return lineMode('syntax-errors');
     }
@@ -60,16 +64,25 @@ export function diffTexts(
     const hasher = new SubtreeHasher();
     const beforeTree = buildSyntaxTree(tree1, before, syntax.language, hasher, key);
     const afterTree = buildSyntaxTree(tree2, after, syntax.language, hasher, key);
-    const mapping = matchTrees(beforeTree, afterTree);
-    const { changes, alignment } = extractChanges(mapping, syntax.language, key);
+    const imports = importOrder(syntax.language);
+    const mapping = matchTrees(beforeTree, afterTree, kindsOf(syntax.language), imports);
+    const { changes, alignment } = extractChanges(mapping, syntax.language, key, imports);
     const lines = { before: splitLines(before).lines, after: splitLines(after).lines };
+    const filled = fillAlignmentGaps(alignment, lines.before, lines.after, {
+      before: changedLines(changes, 'before', before),
+      after: changedLines(changes, 'after', after),
+    });
     return {
       mode: 'structure',
       changes,
-      alignment: fillAlignmentGaps(alignment, lines.before, lines.after, {
-        before: changedLines(changes, 'before', before),
-        after: changedLines(changes, 'after', after),
-      }),
+      alignment: filled,
+      outline: outlineChanges(
+        { text: before, definitions: definitionsOf(tree1.rootNode, syntax.language.outline) },
+        { text: after, definitions: definitionsOf(tree2.rootNode, syntax.language.outline) },
+        changes,
+        filled,
+        mapping,
+      ),
       ...extra,
     };
   } finally {
@@ -89,4 +102,13 @@ function changedLines(changes: readonly Change[], side: 'before' | 'after', text
     for (let line = lineOf(range.start); line <= last; line++) lines.add(line);
   }
   return lines;
+}
+
+/** The type the matcher compares nodes by: each group of interchangeable types maps to its first. */
+function kindsOf(language: LanguageConfig): (type: string) => string {
+  const kinds = new Map<string, string>();
+  for (const group of language.interchangeableTypes ?? []) {
+    for (const type of group) kinds.set(type, group[0] ?? type);
+  }
+  return (type) => kinds.get(type) ?? type;
 }

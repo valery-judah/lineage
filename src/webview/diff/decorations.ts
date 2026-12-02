@@ -6,6 +6,7 @@ import type { ChangeKind } from '../../protocol/messages';
 import { otherSide, type PaneLayout, type PaneRange, type Side } from './layout';
 import {
   changedLines,
+  coversLine,
   type EndingChange,
   type HighlightPiece,
   highlightPieces,
@@ -96,10 +97,9 @@ function specialMark(
   partnerLine: number | undefined,
 ): Decoration {
   if (change.formatting) {
-    return Decoration.mark({
-      class: 'cm-diff-formatting',
-      attributes: { title: 'Formatting change' },
-    });
+    // A formatting change that moved is an import in a new place among the imports.
+    const title = change.kind === 'moved' ? 'Import order changed' : 'Formatting change';
+    return Decoration.mark({ class: 'cm-diff-formatting', attributes: { title } });
   }
   const title =
     side === 'before'
@@ -300,7 +300,10 @@ export function inlineDecorations(
   const { doc, lines } = inline;
   const ranges: Range<Decoration>[] = [];
   const moves: InlineMove[] = [];
-  /** Inline lines (0-based) touched by an edit, and by a move. A line with only moves is purple. */
+  /**
+   * Inline lines (0-based) touched by an edit, and by a move. A line with only moved code is
+   * purple; a line that keeps code of its own next to moved code counts as edited.
+   */
   const edited = new Set<number>();
   const movedLines = new Set<number>();
 
@@ -336,8 +339,9 @@ export function inlineDecorations(
       const counts = !change.formatting || showFormatting;
       for (const part of parts) {
         if (!counts) continue;
-        const line = doc.lineAt(part.from).number - 1;
-        (change.kind === 'moved' ? movedLines : edited).add(line);
+        const line = doc.lineAt(part.from).number;
+        const movedLine = change.kind === 'moved' && coversLine(doc, line, part);
+        (movedLine ? movedLines : edited).add(line - 1);
       }
       if (change.formatting || change.kind === 'moved') {
         const partnerLine = partner && otherDoc.lineAt(partner.from).number;
@@ -357,7 +361,7 @@ export function inlineDecorations(
           ranges.push(...pieceDecorations(doc, shown, kind));
         }
       }
-      if (change.kind === 'moved' && partner) {
+      if (change.kind === 'moved' && !change.formatting && partner) {
         const partnerParts = inline.mapRange(otherSide(side), partner.from, partner.to);
         const first = partnerParts[0];
         const last = partnerParts.at(-1);
@@ -417,10 +421,13 @@ const flashField = StateField.define<DecorationSet>({
 
 export const flashExtension: Extension = flashField;
 
-/** Scrolls a range to the middle of the pane and highlights it briefly. */
-export function flashRange(view: EditorView, from: number, to: number): void {
+/** Highlights a range briefly and, unless `scroll` is false, scrolls it to the middle of the pane. */
+export function flashRange(view: EditorView, from: number, to: number, scroll = true): void {
   view.dispatch({
-    effects: [setFlash.of({ from, to }), EditorView.scrollIntoView(from, { y: 'center' })],
+    effects: [
+      setFlash.of({ from, to }),
+      ...(scroll ? [EditorView.scrollIntoView(from, { y: 'center' })] : []),
+    ],
   });
   setTimeout(() => {
     if (view.dom.isConnected) view.dispatch({ effects: setFlash.of(null) });

@@ -1,0 +1,10 @@
+# What PyCharm shows for this case: written by scripts/compare-pycharm.mjs.
+# Each block: its kind and its lines before → after. Under it, the colored words:
+# ~ changed, + added, - removed, with line:column.
+
+# app.py
+changed  2-4 → 2-4
+    + 2:59 ", config.tls"
+    - 3:37 " config.cache_ttl,"
+    - 4:19 "config.queue_name, "
+    + 4:33 ", config.queue_name"

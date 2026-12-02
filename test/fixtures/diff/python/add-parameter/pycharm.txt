@@ -1,0 +1,10 @@
+# What PyCharm shows for this case: written by scripts/compare-pycharm.mjs.
+# Each block: its kind and its lines before → after. Under it, the colored words:
+# ~ changed, + added, - removed, with line:column.
+
+# mailer.py
+changed  1 → 1
+    + 1:27 ", *, cc=None"
+added    — → 3-4
+changed  16 → 18
+    + 18:77 ", cc=[\"security@example.com\"]"

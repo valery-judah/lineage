@@ -11,6 +11,7 @@ const languageIds: Record<string, string> = {
   '.py': 'python',
   '.ts': 'typescript',
   '.tsx': 'typescriptreact',
+  '.js': 'javascript',
   '.scala': 'scala',
 };
 
@@ -26,7 +27,7 @@ export interface FileDiff {
 
 /** All cases, as "language/case". */
 export function caseNames(): string[] {
-  return ['python', 'scala', 'typescript'].flatMap((language) =>
+  return ['javascript', 'python', 'scala', 'typescript'].flatMap((language) =>
     readdirSync(join(fixturesDir, language), { withFileTypes: true })
       .filter((entry) => entry.isDirectory())
       .map((entry) => `${language}/${entry.name}`)

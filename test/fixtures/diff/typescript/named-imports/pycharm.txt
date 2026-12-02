@@ -1,0 +1,11 @@
+# What PyCharm shows for this case: written by scripts/compare-pycharm.mjs.
+# Each block: its kind and its lines before → after. Under it, the colored words:
+# ~ changed, + added, - removed, with line:column.
+
+# copy.ts
+changed  1-2 → 1-2
+    + 1:9 " mkdir,"
+    + 2:9 " dirname,"
+changed  7 → 7-9
+    ~ 7:3 "await writeFile(" → 7:3 "const target = "
+    + 7:39 ";⏎  await mkdir(dirname(targ…});⏎  await writeFile(target"

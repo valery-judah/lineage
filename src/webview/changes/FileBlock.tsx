@@ -14,6 +14,7 @@ import type {
   SyntaxTheme,
 } from '../../protocol/messages';
 import { FileDiff, type FileDiffHandle } from '../diff/FileDiff';
+import type { Side } from '../diff/layout';
 import { summarize } from '../diff/summary';
 import { FileLabel } from './FileLabel';
 
@@ -23,6 +24,8 @@ export interface FileBlockHandle {
   isShown(): boolean;
   /** Screen positions (y) of the changes, when the diff is shown. */
   changePositions(): number[];
+  /** Shows the diff if it's hidden or not created yet, then a line of it (see `FileDiffHandle`). */
+  showLine(side: Side, line: number): void;
 }
 
 interface Props {
@@ -50,6 +53,8 @@ export const FileBlock = forwardRef<FileBlockHandle, Props>(function FileBlock(
   const [near, setNear] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
   const shown = near && !collapsed && diff.status === 'ready';
+  /** A line to show once the diff is created. */
+  const pendingLine = useRef<{ side: Side; line: number } | undefined>(undefined);
 
   useImperativeHandle(
     ref,
@@ -57,9 +62,29 @@ export const FileBlock = forwardRef<FileBlockHandle, Props>(function FileBlock(
       element: element.current,
       isShown: () => shown,
       changePositions: () => fileDiff.current?.changePositions() ?? [],
+      showLine: (side, line) => {
+        if (shown && fileDiff.current) {
+          fileDiff.current.showLine(side, line);
+          return;
+        }
+        pendingLine.current = { side, line };
+        setNear(true);
+        setCollapsed(false);
+      },
     }),
     [shown],
   );
+
+  // The diff's editors are created by now; they measure their lines on the next frame.
+  useEffect(() => {
+    const pending = pendingLine.current;
+    if (!shown || !pending) return;
+    pendingLine.current = undefined;
+    const frame = requestAnimationFrame(() =>
+      fileDiff.current?.showLine(pending.side, pending.line),
+    );
+    return () => cancelAnimationFrame(frame);
+  }, [shown]);
 
   // Create the diff when the block comes within a screen or so of the visible area. Diffs stay
   // once created, so scrolling back doesn't redraw them.

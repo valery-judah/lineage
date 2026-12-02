@@ -1,0 +1,8 @@
+# What PyCharm shows for this case: written by scripts/compare-pycharm.mjs.
+# Each block: its kind and its lines before → after. Under it, the colored words:
+# ~ changed, + added, - removed, with line:column.
+
+# columns.py
+changed  5 → 5-6
+    ~ 5:7 "created" → 5:7 "phone\", \"Phone\", 15),⏎    (\"created_at"
+    ~ 5:25 "\", 12" → 6:28 " at\", 16"

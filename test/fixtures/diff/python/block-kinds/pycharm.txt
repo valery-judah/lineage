@@ -1,0 +1,17 @@
+# What PyCharm shows for this case: written by scripts/compare-pycharm.mjs.
+# Each block: its kind and its lines before → after. Under it, the colored words:
+# ~ changed, + added, - removed, with line:column.
+
+# cache.py
+added    — → 1-2
+changed  5 → 7-9
+    ~ 5:8 "Simple cache" → 7:8 "A dictionary whose entries e… read after their time is up"
+changed  9 → 13
+    + 13:35 "("
+    + 13:41 ", expiry time)"
+removed  12 → —
+changed  14-15 → 17
+    - 14:26 "⏎           "
+added    — → 20-21
+removed  21 → —
+added    — → 28-30

@@ -126,7 +126,9 @@ export function lineKinds(
 
 /**
  * The colored lines (0-based) of each side: lines with an edit, and lines with moved code only.
- * Lines with only formatting changes aren't colored.
+ * A line that keeps code of its own next to moved code, such as `return round(x * y - d)` after
+ * `x * y` moved into a variable, counts as edited. Lines with only formatting changes aren't
+ * colored.
  */
 function coloredLines(
   layouts: Record<Side, PaneLayout>,
@@ -139,10 +141,12 @@ function coloredLines(
     const { doc, changes, modifiedLines } = layouts[side];
     for (const { change, range } of changes) {
       if (range.to <= range.from || change.formatting) continue;
-      const lines = change.kind === 'moved' ? moved[side] : edited[side];
       const first = doc.lineAt(range.from).number - 1;
       const last = doc.lineAt(range.to).number - 1;
-      for (let line = first; line <= last; line++) lines.add(line);
+      for (let line = first; line <= last; line++) {
+        const movedLine = change.kind === 'moved' && coversLine(doc, line + 1, range);
+        (movedLine ? moved : edited)[side].add(line);
+      }
     }
     // Lines shown next to an edit, and changed line endings, unless the line has moved code.
     const extra = [...modifiedLines.map((line) => line - 1), ...endings[side].map((e) => e.line)];
@@ -154,6 +158,18 @@ function coloredLines(
     for (const line of edited[side]) moved[side].delete(line);
   }
   return { edited, moved };
+}
+
+/**
+ * True when `range` covers all the text of a line (1-based) except its indentation, trailing
+ * spaces, and a `;` or `,` at its end, which goes with the code before it (a reordered field
+ * `createdAt: Date;`). A blank line inside the range counts as covered.
+ */
+export function coversLine(doc: Text, number: number, range: PaneRange): boolean {
+  const { from, text } = doc.line(number);
+  const start = from + text.length - text.trimStart().length;
+  const end = from + text.replace(/[\s;,]+$/, '').length;
+  return range.from <= start && range.to >= Math.max(start, end);
 }
 
 /** One line's share of a highlighted range (positions in the same doc). */

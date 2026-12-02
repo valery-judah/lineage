@@ -2,6 +2,24 @@
 
 All notable changes to Lineage are listed here.
 
+## Unreleased
+
+### Added
+
+- Commit and comparison pages name the functions, classes, and methods each file's change added, removed, changed, or moved, under the file in the file list. Click one to go to its first change. In the diff viewer, a toolbar button lists them for the file. This works for TypeScript, JavaScript, Python, and Scala. `lineage.diff.showOutline`, or the button at the top of the file list, turns the rows off.
+- The structure diff counts imports in a new order as formatting, so sorted imports are hidden with the other formatting changes. An import added among them is shown on its own. Imports that only run a module, such as `import './setup'`, and imports moved past other code still show as moved.
+
+### Fixed
+
+- In the structure diff, adding an argument to a call and renaming another one could pair the renamed argument with the added one. Every comma after the added argument then showed as changed, the renamed argument showed as added, and its lines joined into one changed block. Now the added argument shows as added and the renamed one as changed.
+- In the structure diff, changing an `elif` condition and adding an `elif` after it could pair the old branch with the new one, and show the old branch's code as moved. Now the changed condition shows as changed and the new branch as added.
+- In the structure diff, when two arguments, list items, or members swapped places, the comma or semicolon between them showed as removed and added. Now only the code that moved is shown.
+- In the structure diff, adding a member at the end of a union type or an operator chain (`'a' | 'b'` → `'a' | 'b' | 'c'`, `price + tax` → `price + tax + shipping`) showed the old members as moved, or put the new operator in the wrong place. Now only the new member and its operator show as added.
+- In the structure diff, turning a function into an arrow function, `var` into `const`, or `implicit val` into `given` showed unchanged `)`, `}`, and `;` as removed and added, or `=` as changed to `=`. Now only the words that changed show.
+- In the structure diff, code wrapped in new code (`orders` → `orders.filter(…)` on the next line, `y` → `[stop, y]`) showed as one replaced piece, which could pull the line above into the change. Now only the new code shows as added.
+- In the structure diff, a line added above a similar line that also changed, such as a new tuple above an edited tuple, could be paired with the edited line. Now the new line shows as added and the edited line as changed.
+- In the side by side and inline diff, a line that kept code of its own after part of it moved elsewhere, such as an expression moved into a new variable, counted as moved code: its block showed as added, with no changed words colored. Now the line shows as changed.
+
 ## 0.2.0 (2026-12-02)
 
 ### Added

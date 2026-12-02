@@ -1,0 +1,12 @@
+# What PyCharm shows for this case: written by scripts/compare-pycharm.mjs.
+# Each block: its kind and its lines before → after. Under it, the colored words:
+# ~ changed, + added, - removed, with line:column.
+
+# rates.py
+changed  4 → 4
+    ~ 4:30 "128" → 4:30 "256"
+changed  9 → 9-10
+    ~ 9:20 ")" → 9:20 ", methods=[\"GET\"])⏎@login_required"
+changed  15-16 → 16-17
+    ~ 15:6 "staticmethod" → 16:6 "classmethod"
+    + 17:15 "cls, "

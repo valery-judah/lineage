@@ -47,6 +47,7 @@ const languageIds = {
   '.py': 'python',
   '.ts': 'typescript',
   '.tsx': 'typescriptreact',
+  '.js': 'javascript',
   '.scala': 'scala',
 };
 const conflictRepos = ['merge-conflict', 'rebase-conflict'];
@@ -65,7 +66,7 @@ const chartFiles = [
 // --- Cases ---------------------------------------------------------------------------------
 
 function caseNames() {
-  return ['python', 'scala', 'typescript'].flatMap((language) =>
+  return ['javascript', 'python', 'scala', 'typescript'].flatMap((language) =>
     readdirSync(join(fixturesDir, language), { withFileTypes: true })
       .filter((entry) => entry.isDirectory())
       .map((entry) => `${language}/${entry.name}`),
@@ -271,6 +272,7 @@ const defaults = {
   ignoreLineEndings: true,
   continueToNextFile: true,
   alignChanges: false,
+  showOutline: true,
 };
 let settings = { ...defaults, ...JSON.parse(localStorage.getItem('lineage.diff') ?? '{}') };
 // Before it was a choice, ignoreWhitespace was true or false.

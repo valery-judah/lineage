@@ -1,0 +1,16 @@
+# What PyCharm shows for this case: written by scripts/compare-pycharm.mjs.
+# Each block: its kind and its lines before → after. Under it, the colored words:
+# ~ changed, + added, - removed, with line:column.
+
+# queries.py
+changed  2 → 2
+    + 2:22 ".title()"
+    + 2:63 " and not user.banned"
+changed  6 → 6-10
+    + 6:13 "⏎        "
+    + 7:24 " sum(line.total for line in"
+    ~ 6:35 "total" → 7:58 "lines)⏎       "
+    - 6:60 "}"
+    + 9:1 "        if order.lines⏎    }⏎"
+changed  10 → 14
+    + 14:37 " if group"

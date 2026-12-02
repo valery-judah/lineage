@@ -7,7 +7,7 @@ import { flashExtension, flashRange, inlineDecorations } from './decorations';
 import type { DiffViewProps, FileDiffHandle } from './FileDiff';
 import { expandFoldIn, foldExtension } from './folds';
 import { kindGutterClasses, NumberMarker } from './gutters';
-import { layoutPanes, type Side } from './layout';
+import { counterpartLine, layoutPanes, type Side } from './layout';
 import {
   changedLines,
   endingChanges,
@@ -19,6 +19,7 @@ import {
   inlineDoc,
   inlineFolds,
   inlineLines,
+  insertionLine,
   kindSpans,
   moveLines,
   realLineCount,
@@ -42,6 +43,10 @@ interface Inline {
   inline: InlineDoc;
   targets: Target[];
   navigation: NavigationState;
+  /** Blocks of unchanged code that can be hidden (0-based inline lines, inclusive). */
+  folds: { id: number; from: number; to: number }[];
+  /** The new side's line next to a line of the old side, or where its code would be. */
+  newSideLine(line: number): number;
 }
 
 /** One column: unchanged lines once, and each changed block as its old lines, then its new lines. */
@@ -68,6 +73,9 @@ export const InlineDiff = forwardRef<FileDiffHandle, DiffViewProps>(function Inl
         return goToChange(inline.navigation, inline.targets, inline.view.scrollDOM, direction);
       },
       changePositions: () => (current.current ? stopPositions(current.current.targets) : []),
+      showLine: (side, line) => {
+        if (current.current) showLine(current.current, side, line);
+      },
     }),
     [],
   );
@@ -140,11 +148,16 @@ export const InlineDiff = forwardRef<FileDiffHandle, DiffViewProps>(function Inl
         ],
       }),
     });
+    const { alignment } = data.result;
     const created: Inline = {
       view,
       inline,
       targets: targets.map((position) => ({ view, position })),
       navigation: {},
+      folds,
+      newSideLine: (line) =>
+        counterpartLine(alignment, 'before', line, lineCounts) ??
+        insertionLine(alignment, 'before', line, lineCounts.after),
     };
     current.current = created;
     applyRuns(created, data, runsRef.current);
@@ -172,6 +185,25 @@ export const InlineDiff = forwardRef<FileDiffHandle, DiffViewProps>(function Inl
 
   return <div className={`inline-pane${fill ? '' : ' page'}`} ref={parent} />;
 });
+
+/**
+ * See `FileDiffHandle.showLine`. Unchanged lines are shown once, from the new side, so a line of
+ * the old side that isn't shown goes to the new side's line next to it.
+ */
+function showLine(current: Inline, side: Side, line: number): void {
+  const { lineOf } = current.inline;
+  const index =
+    lineOf[side].get(line) ??
+    (side === 'before' ? lineOf.after.get(current.newSideLine(line)) : undefined);
+  if (index === undefined) return;
+  for (const fold of current.folds) {
+    if (fold.from <= index && index <= fold.to) expandFoldIn(current.view, fold.id);
+  }
+  current.navigation.lastStop = undefined;
+  const doc = current.view.state.doc;
+  const target = doc.line(Math.min(index + 1, doc.lines));
+  flashRange(current.view, target.from, target.to);
+}
 
 /**
  * Where each block's buttons go (1-based lines), as in PyCharm's unified view: ↶ (discard or
