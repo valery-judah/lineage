@@ -18,7 +18,7 @@ pnpm run build
 | `pnpm run typecheck`                                  | Type-check every part                                                                     |
 | `pnpm run lint` / `pnpm run format`                   | Check / fix lint and formatting (Biome)                                                   |
 | `pnpm test`                                           | Unit tests (Vitest)                                                                       |
-| `pnpm run test:integration`                           | Tests inside VS Code. The first run downloads VS Code.                                    |
+| `pnpm run test:integration`                           | Build everything, then run tests inside VS Code. The first run downloads VS Code.         |
 | `pnpm run grammars`                                   | Copy the tree-sitter grammars from their npm packages or GitHub releases into `grammars/` |
 | `pnpm run package`                                    | Build a production `.vsix` (see [publishing](docs/publishing.md))                         |
 | `docker build --output type=local,dest=. .`           | Run every check and build the `.vsix` in Docker, the way CI does                          |

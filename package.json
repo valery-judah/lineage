@@ -2320,7 +2320,7 @@
     "lint": "biome check .",
     "format": "biome check --write .",
     "test": "vitest run",
-    "test:integration": "node esbuild.mjs --tests && vscode-test",
+    "test:integration": "node esbuild.mjs --tests && vite build && vscode-test",
     "vscode:prepublish": "npm run build:prod",
     "package": "vsce package --no-dependencies",
     "publish:marketplace": "vsce publish --no-dependencies --packagePath",
