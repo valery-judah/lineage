@@ -1,6 +1,7 @@
 // The conflicts page (the files Git couldn't merge, with Continue and Abort for the operation in
-// progress) and the merge tool for one file (yours │ result │ theirs). The file on disk changes
-// only when the merge tool's Apply is pressed.
+// progress, if any: a stash that didn't apply cleanly leaves conflicts without one) and the merge
+// tool for one file (yours │ result │ theirs). The file on disk changes only when the merge tool's
+// Apply is pressed.
 import * as path from 'node:path';
 import * as vscode from 'vscode';
 import type {
@@ -28,6 +29,7 @@ import {
   acceptSide,
   type ConflictedFile,
   continueOperation,
+  looseConflicts,
   type OperationState,
   readConflictedFiles,
   readConflictVersions,
@@ -141,15 +143,17 @@ async function readConflicts(deps: MergeToolDeps, root: string): Promise<Conflic
   return {
     repository: path.basename(root),
     files: infos,
-    ...(operation && {
-      operation: {
-        kind: operation.kind,
-        title: operation.title,
-        ...(operation.progress && { progress: operation.progress }),
-      },
-      ours: operation.ours,
-      theirs: operation.theirs,
-    }),
+    ...(operation
+      ? {
+          operation: {
+            kind: operation.kind,
+            title: operation.title,
+            ...(operation.progress && { progress: operation.progress }),
+          },
+          ours: operation.ours,
+          theirs: operation.theirs,
+        }
+      : files.length > 0 && (await looseConflicts(deps.git, root, files))),
   };
 }
 
@@ -432,7 +436,9 @@ export class MergePanel extends Page {
     if (isBinary(raw)) {
       throw new Error(`${file.path} is a binary file. Use Accept Yours or Accept Theirs.`);
     }
-    const operation = await readOperation(deps.git, root);
+    const sides =
+      (await readOperation(deps.git, root)) ??
+      (await looseConflicts(deps.git, root, [file], 'Conflicted file'));
     const { versions, crlf } = withUnixEndings(raw);
     const languageId = languageIdForPath(file.path);
     const chunks = await mergeViewChunks(
@@ -446,9 +452,9 @@ export class MergePanel extends Page {
     panel.data = {
       path: file.path,
       languageId,
-      title: operation?.title ?? 'Conflicted file',
-      ours: operation?.ours ?? { name: 'Yours', detail: 'Your version' },
-      theirs: operation?.theirs ?? { name: 'Theirs', detail: 'The version being merged' },
+      title: sides.title,
+      ours: sides.ours,
+      theirs: sides.theirs,
       base: versions.base,
       oursText: versions.ours,
       theirsText: versions.theirs,

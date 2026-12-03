@@ -64,6 +64,11 @@ export const FEATURE_SWITCHES: readonly FeatureSwitch[] = [
       'The worktrees in the Lineage sidebar, with their changes and the windows that have them open',
   },
   {
+    setting: 'lineage.views.stashes.enabled',
+    label: 'Stashes view',
+    detail: 'The repository’s stashes in the Lineage sidebar, to see, apply, pop, and drop them',
+  },
+  {
     setting: 'lineage.views.fileHistory.enabled',
     label: 'File History view',
     detail: 'The commits that changed the active file, in the Lineage sidebar',
