@@ -4,7 +4,7 @@ import { devNull, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { GitRunner } from '../../../src/extension/git/runner';
-import { commitVersion, refVersion } from '../../../src/extension/revisions/versions';
+import { commitVersion, headVersion, refVersion } from '../../../src/extension/revisions/versions';
 
 const git = new GitRunner('git');
 let dir: string;
@@ -44,10 +44,22 @@ describe('refVersion', () => {
       name: 'origin/main',
     });
     expect(await refVersion(git, dir, 'v1.0.0')).toEqual({ kind: 'tag', name: 'v1.0.0' });
-    expect(await refVersion(git, dir, 'HEAD')).toEqual({ kind: 'head' });
+    expect(await refVersion(git, dir, 'HEAD')).toEqual({ kind: 'head', branch: 'main' });
     expect(await refVersion(git, dir, head)).toEqual({ kind: 'commit', sha: head });
     expect(await refVersion(git, dir, head.slice(0, 7))).toEqual({ kind: 'commit', sha: head });
     expect(await refVersion(git, dir, 'gone')).toEqual({ kind: 'branch', name: 'gone' });
+  });
+});
+
+describe('headVersion', () => {
+  it('names the branch HEAD is on, and no branch when HEAD is detached', async () => {
+    expect(await headVersion(git, dir)).toEqual({ kind: 'head', branch: 'main' });
+    run('checkout', '-q', '--detach');
+    try {
+      expect(await headVersion(git, dir)).toEqual({ kind: 'head' });
+    } finally {
+      run('checkout', '-q', 'main');
+    }
   });
 });
 

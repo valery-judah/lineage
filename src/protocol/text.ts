@@ -90,6 +90,7 @@ export function versionLabel(version: Version): string {
     const when = [version.author, version.ago].filter(Boolean).join(', ');
     return joinFacts(shortSha(version.sha), version.subject, when);
   }
+  if (version.kind === 'head') return joinFacts('HEAD', version.branch);
   if (version.kind === 'workingTree' && version.unsaved)
     return joinFacts('Working Tree', 'unsaved');
   return versionName(version);

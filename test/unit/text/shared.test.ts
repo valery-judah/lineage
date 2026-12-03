@@ -114,6 +114,8 @@ describe('versionName and versionLabel', () => {
     );
     expect(versionLabel({ kind: 'workingTree', unsaved: true })).toBe('Working Tree · unsaved');
     expect(versionLabel(main)).toBe('main');
+    expect(versionLabel({ kind: 'head', branch: 'main' })).toBe('HEAD · main');
+    expect(versionLabel({ kind: 'head' })).toBe('HEAD');
   });
 });
 

@@ -22,12 +22,21 @@ export function commitVersion(
   };
 }
 
+/** HEAD, with the branch it's on; a detached HEAD has none. */
+export async function headVersion(git: GitRunner, root: string): Promise<Version> {
+  const branch = await git.run(['symbolic-ref', '--quiet', '--short', 'HEAD'], { cwd: root }).then(
+    (output) => output.trim(),
+    () => '',
+  );
+  return branch ? { kind: 'head', branch } : { kind: 'head' };
+}
+
 /**
  * What a name from a picker or a view stands for: HEAD, a branch, a remote branch, a tag, or a
  * commit. A name Git can't find is taken as a branch.
  */
 export async function refVersion(git: GitRunner, root: string, ref: string): Promise<Version> {
-  if (ref === 'HEAD') return { kind: 'head' };
+  if (ref === 'HEAD') return headVersion(git, root);
   if (isFullSha(ref)) return commitVersion(ref);
   const run = (args: string[]) =>
     git.run(args, { cwd: root }).then(

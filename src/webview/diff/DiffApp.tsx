@@ -9,7 +9,9 @@ import type {
   StagingInfo,
   SyntaxTheme,
 } from '../../protocol/messages';
-import { joinFacts, versionLabel } from '../../protocol/text';
+import { joinFacts, plural, shortSha, versionLabel } from '../../protocol/text';
+import { PathLabel } from '../shared/files';
+import { VersionLabel } from '../shared/names';
 import { usePaneSizes } from '../shared/Sash';
 import { TextButton, ToolGroup, ToolSeparator } from '../shared/toolbar';
 import { onMessage, postMessage } from '../shared/vscode-api';
@@ -140,7 +142,7 @@ export function DiffApp() {
             </>
           )}
         </ToolGroup>
-        <span className="path">{data.path}</span>
+        <PathLabel path={data.path} />
         <span className="badge" title={modeTooltip(result)}>
           {modeLabel(result)}
         </span>
@@ -283,12 +285,13 @@ function sideText(side: DiffSide): string {
   return joinFacts(versionLabel(side.version), side.path, missingNote(side));
 }
 
+/** A side's version as pages name it, its path when it had another, and a note when it isn't there. */
 function SideLabel({ side }: { side: DiffSide }) {
   const missing = missingNote(side);
   return (
     <>
-      {versionLabel(side.version)}
-      {side.path && ` · ${side.path}`}
+      <VersionLabel version={side.version} />
+      {side.path && <span className="muted"> · {side.path}</span>}
       {missing && <span className="missing-file"> · {missing}</span>}
     </>
   );
@@ -314,10 +317,9 @@ function HistoryControls({ history }: { history: HistoryPosition }) {
       </TextButton>
       <span
         className="tool-count"
-        title={`${history.sha.slice(0, 7)} · ${history.author} · ${history.summary}`}
+        title={joinFacts(shortSha(history.sha), history.summary, history.author)}
       >
-        {history.count - history.index + 1}/{history.count}{' '}
-        {history.count === 1 ? 'commit' : 'commits'}
+        {history.count - history.index + 1}/{plural(history.count, 'commit')}
       </span>
       <TextButton
         disabled={!history.hasNewer}

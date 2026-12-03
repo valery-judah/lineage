@@ -211,14 +211,26 @@ ${conflictRepos
 <ul>${items}</ul></body></html>`;
 }
 
+/** HEAD of a test repo, with the branch it's on, as the extension sends it. */
+function headOf(repo) {
+  try {
+    const branch = execFileSync('git', ['-C', repo, 'symbolic-ref', '--quiet', '--short', 'HEAD'], {
+      encoding: 'utf8',
+    }).trim();
+    return branch ? { kind: 'head', branch } : { kind: 'head' };
+  } catch {
+    return { kind: 'head' };
+  }
+}
+
 /**
  * The versions a case compares: a made-up commit and its parent, or with `staging`, what the
  * staging diffs compare. The large file is the test repo's HEAD and working tree.
  */
 function diffVersions(caseName, staging) {
   if (staging === 'unstaged') return [{ kind: 'staged' }, { kind: 'workingTree' }];
-  if (staging === 'staged') return [{ kind: 'head' }, { kind: 'staged' }];
-  if (caseName === 'repo/large') return [{ kind: 'head' }, { kind: 'workingTree' }];
+  if (staging === 'staged') return [headOf(testRepo), { kind: 'staged' }];
+  if (caseName === 'repo/large') return [headOf(testRepo), { kind: 'workingTree' }];
   const commit = sampleCommit();
   return [
     { kind: 'commit', sha: sampleParent.sha, subject: sampleParent.summary },
