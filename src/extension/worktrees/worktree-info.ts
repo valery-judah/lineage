@@ -3,6 +3,7 @@
 // open. No VS Code imports, so it can be tested.
 import { existsSync } from 'node:fs';
 import * as path from 'node:path';
+import { joinFacts } from '../../protocol/text';
 import { type Branch, listBranches } from '../git/branches';
 import type { GitRunner } from '../git/runner';
 import {
@@ -14,6 +15,9 @@ import {
   worktreeFiles,
   worktreeGitDir,
 } from '../git/worktrees';
+import { operationDescription } from '../text/operations';
+import { detachedDescription } from '../text/refs';
+import { aheadBehind } from '../text/tracking';
 import { type WindowRecord, windowsWith } from './window-records';
 
 export interface WorktreeInfo {
@@ -49,14 +53,6 @@ export interface WorktreeSources {
 
 /** How many `git status` run at once, for the worktrees no window has open. */
 const STATUS_LIMIT = 4;
-
-const OPERATION_WORDS: Record<Operation, string> = {
-  merge: 'merging',
-  rebase: 'rebasing',
-  'cherry-pick': 'cherry-picking',
-  revert: 'reverting',
-  bisect: 'bisecting',
-};
 
 /**
  * The repository's worktrees, without a bare repository's own folder. A worktree open in a window
@@ -145,31 +141,21 @@ export function sortWorktrees(
 export function worktreeDescription(info: WorktreeInfo): string {
   const { worktree, branch } = info;
   const locked = worktree.locked !== undefined && 'locked';
-  if (info.missing) return ['folder is missing', locked].filter(Boolean).join(' · ');
-  return [
+  if (info.missing) return joinFacts('folder is missing', locked);
+  return joinFacts(
     headText(worktree),
     info.changes ? `${info.changes} changed` : undefined,
-    branch && trackingCounts(branch),
-    info.operation && OPERATION_WORDS[info.operation],
+    branch && aheadBehind(branch),
+    info.operation && operationDescription(info.operation),
     locked,
     whereText(info),
-  ]
-    .filter(Boolean)
-    .join(' · ');
+  );
 }
 
 /** The branch checked out, or the commit when HEAD is detached. */
 export function headText(worktree: Worktree): string {
   if (worktree.branch) return worktree.branch;
-  return worktree.sha ? `detached at ${worktree.sha.slice(0, 7)}` : 'no commits yet';
-}
-
-/** "↑2 ↓1": commits to push and to pull. */
-function trackingCounts(branch: Branch): string {
-  if (!branch.upstream || branch.upstreamGone) return '';
-  return [branch.ahead > 0 && `↑${branch.ahead}`, branch.behind > 0 && `↓${branch.behind}`]
-    .filter(Boolean)
-    .join(' ');
+  return worktree.sha ? detachedDescription(worktree.sha) : 'no commits yet';
 }
 
 export function whereText(info: WorktreeInfo): string | undefined {
@@ -179,16 +165,7 @@ export function whereText(info: WorktreeInfo): string | undefined {
   return count === 1 ? 'open in another window' : `open in ${count} other windows`;
 }
 
-/** "A merge is in progress." */
-export function operationText(operation: Operation): string {
-  return `A ${operation} is in progress.`;
-}
-
 /** The unsaved files in the other windows that have the worktree open. */
 export function unsavedElsewhere(info: WorktreeInfo): number {
   return info.elsewhere.reduce((sum, window) => sum + window.unsaved, 0);
-}
-
-export function plural(count: number, word: string): string {
-  return `${count} ${word}${count === 1 ? '' : 's'}`;
 }

@@ -37,8 +37,8 @@ export type StashScope = 'tracked' | 'untracked' | 'staged';
  * didn't, so it's shown as it is.
  */
 export class PartlyDoneError extends Error {
-  constructor(message: string) {
-    super(message);
+  constructor(message: string, options?: ErrorOptions) {
+    super(message, options);
     this.name = 'PartlyDoneError';
   }
 }
@@ -426,7 +426,8 @@ async function apply(
     }
     if (back.size === 0) throw error;
     throw new Error(
-      `${gitErrorText(error)}\nGit still put back the stash’s untracked ${back.size === 1 ? 'file' : 'files'} ${pathList([...back])}.`,
+      `Git put back the stash’s untracked ${back.size === 1 ? 'file' : 'files'} ${pathList([...back])}, then stopped: ${gitErrorText(error)}`,
+      { cause: error },
     );
   }
 }
@@ -436,7 +437,9 @@ async function drop(git: GitRunner, root: string, stash: Stash, done: string): P
   try {
     await dropStash(git, root, stash.sha);
   } catch (error) {
-    throw new PartlyDoneError(`${done}, but couldn’t drop it. ${gitErrorText(error)}`);
+    throw new PartlyDoneError(`${done}, but couldn’t drop it: ${gitErrorText(error)}`, {
+      cause: error,
+    });
   }
 }
 
@@ -467,7 +470,8 @@ export async function branchFromStash(
     // Git can fail after it switched, such as when a post-checkout hook fails.
     if (before === name || (await currentBranch(git, root)) !== name) throw error;
     throw new PartlyDoneError(
-      `Made the branch ${name} and switched to it, but Git reported an error, so the stash wasn’t applied. ${gitErrorText(error)}`,
+      `Made the branch ${name} and switched to it, but Git reported an error, so the stash wasn’t applied: ${gitErrorText(error)}`,
+      { cause: error },
     );
   }
   let result: ApplyResult;
@@ -475,7 +479,8 @@ export async function branchFromStash(
     result = await apply(git, root, stash, untracked, ['--index']);
   } catch (error) {
     throw new PartlyDoneError(
-      `Made the branch ${name} and switched to it, but couldn’t apply the stash there, so the stash is kept. ${gitErrorText(error)}`,
+      `Made the branch ${name} and switched to it, but couldn’t apply the stash there, so the stash is kept: ${gitErrorText(error)}`,
+      { cause: error },
     );
   }
   if (result.conflicts.length === 0) {

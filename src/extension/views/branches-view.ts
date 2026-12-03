@@ -5,8 +5,8 @@
 import { existsSync } from 'node:fs';
 import * as path from 'node:path';
 import * as vscode from 'vscode';
-import { absoluteDate, relativeTime, shownTime } from '../blame/format';
-import { dateFormat, dateSource } from '../blame/settings';
+import { joinFacts, plural } from '../../protocol/text';
+import { dateSource } from '../blame/settings';
 import {
   type Branch,
   branchExists,
@@ -28,8 +28,11 @@ import { autolinksFor } from '../remotes/issue-links';
 import { showComparison } from '../revisions/compare-refs';
 import type { RevisionDeps } from '../revisions/context';
 import { WORKING_TREE } from '../revisions/pick';
+import { relativeTime, shownTime } from '../text/dates';
+import { trackingDescription, trackingSentence } from '../text/tracking';
 import { newWorktree } from '../worktrees/worktree-commands';
 import { changedFileItem, commitItem } from './items';
+import { rowTooltip } from './tooltip';
 
 type BranchNode = { kind: 'branch'; root: string; branch: Branch };
 
@@ -114,19 +117,20 @@ export class BranchesView implements vscode.TreeDataProvider<BranchesNode>, vsco
   getTreeItem(node: BranchesNode): vscode.TreeItem {
     switch (node.kind) {
       case 'branch':
-        return branchItem(node.branch);
+        return branchItem(node.root, node.branch);
       case 'incoming': {
         const { branch } = node;
-        const item = new vscode.TreeItem(
-          `Incoming (${branch.behind})`,
-          vscode.TreeItemCollapsibleState.Collapsed,
-        );
+        const item = new vscode.TreeItem('Incoming', vscode.TreeItemCollapsibleState.Collapsed);
         item.id = `incoming:${branch.name}`;
+        item.description = plural(branch.behind, 'commit');
         item.iconPath = new vscode.ThemeIcon(
           'arrow-circle-down',
           new vscode.ThemeColor('charts.blue'),
         );
-        item.tooltip = `Commits on ${branch.upstream} that ${branch.name} doesn’t have yet`;
+        item.tooltip = rowTooltip({
+          title: { icon: 'arrow-circle-down', name: 'Incoming' },
+          lines: [`Commits on ${branch.upstream} that ${branch.name} doesn’t have yet`],
+        });
         return item;
       }
       case 'commit': {
@@ -326,7 +330,7 @@ export class BranchesView implements vscode.TreeDataProvider<BranchesNode>, vsco
     const { root, branch } = node;
     const valid = graphCommands.validBranchName(this.deps, root);
     const input = await vscode.window.showInputBox({
-      title: `Rename ${branch.name}`,
+      title: `Rename Branch ${branch.name}`,
       value: branch.name,
       validateInput: async (value) => {
         const name = value.trim();
@@ -336,7 +340,7 @@ export class BranchesView implements vscode.TreeDataProvider<BranchesNode>, vsco
         return (
           (await valid(value)) ??
           (!sameName && (await branchExists(this.deps.git, root, name))
-            ? `A branch named “${name}” already exists.`
+            ? `The branch ${name} already exists.`
             : undefined)
         );
       },
@@ -346,7 +350,9 @@ export class BranchesView implements vscode.TreeDataProvider<BranchesNode>, vsco
     try {
       await renameBranch(this.deps.git, root, branch.name, name);
     } catch (error) {
-      throw new Error(`Couldn’t rename ${branch.name}: ${gitErrorText(error)}`);
+      throw new Error(`Couldn’t rename the branch ${branch.name}: ${gitErrorText(error)}`, {
+        cause: error,
+      });
     } finally {
       this.refresh();
     }
@@ -367,7 +373,7 @@ export class BranchesView implements vscode.TreeDataProvider<BranchesNode>, vsco
     }
     if (branch.worktree) {
       void vscode.window.showInformationMessage(
-        `${branch.name} is checked out in the worktree at ${branch.worktree}. Check out another branch there, or remove the worktree, before deleting it.`,
+        `The branch ${branch.name} is checked out in the worktree at ${branch.worktree}. Check out another branch there, or remove the worktree, before deleting it.`,
       );
       return;
     }
@@ -377,7 +383,7 @@ export class BranchesView implements vscode.TreeDataProvider<BranchesNode>, vsco
       const into = upstream ?? (await currentBranchName(this.deps, root)) ?? 'HEAD';
       const remove = 'Delete';
       const choice = await vscode.window.showWarningMessage(
-        `${branch.name} has ${count === 1 ? 'a commit' : `${count} commits`} that ${into} doesn’t have. Delete it anyway?`,
+        `The branch ${branch.name} has ${count === 1 ? 'a commit' : `${count} commits`} that ${into} doesn’t have. Delete it anyway?`,
         {
           modal: true,
           detail: 'Restore, in the message that follows, brings the branch back.',
@@ -391,7 +397,9 @@ export class BranchesView implements vscode.TreeDataProvider<BranchesNode>, vsco
     try {
       deleted = await deleteBranch(this.deps.git, root, branch.name, force);
     } catch (error) {
-      throw new Error(`Couldn’t delete ${branch.name}: ${gitErrorText(error)}`);
+      throw new Error(`Couldn’t delete the branch ${branch.name}: ${gitErrorText(error)}`, {
+        cause: error,
+      });
     } finally {
       this.refresh();
     }
@@ -404,7 +412,9 @@ export class BranchesView implements vscode.TreeDataProvider<BranchesNode>, vsco
     try {
       await restoreBranch(this.deps.git, root, deleted);
     } catch (error) {
-      throw new Error(`Couldn’t restore ${branch.name}: ${gitErrorText(error)}`);
+      throw new Error(`Couldn’t restore the branch ${branch.name}: ${gitErrorText(error)}`, {
+        cause: error,
+      });
     } finally {
       this.refresh();
     }
@@ -488,13 +498,13 @@ async function currentBranchName(deps: RevisionDeps, root: string): Promise<stri
 async function offerWorktree(name: string, worktree: string): Promise<void> {
   if (!existsSync(worktree)) {
     void vscode.window.showInformationMessage(
-      `Git lists ${name} as checked out in a worktree at ${worktree}, which is gone. “git worktree prune” removes the worktree from Git’s list.`,
+      `Git lists the branch ${name} as checked out in a worktree at ${worktree}, which is gone. “git worktree prune” removes the worktree from Git’s list.`,
     );
     return;
   }
   const open = 'Open Worktree';
   const choice = await vscode.window.showInformationMessage(
-    `${name} is checked out in the worktree at ${worktree}. Git checks out a branch in one worktree at a time.`,
+    `The branch ${name} is checked out in the worktree at ${worktree}. Git checks out a branch in one worktree at a time.`,
     open,
   );
   if (choice === open) {
@@ -504,37 +514,35 @@ async function offerWorktree(name: string, worktree: string): Promise<void> {
   }
 }
 
-function branchItem(branch: Branch): vscode.TreeItem {
+function branchItem(root: string, branch: Branch): vscode.TreeItem {
   const item = new vscode.TreeItem(branch.name, vscode.TreeItemCollapsibleState.Collapsed);
   const locale = vscode.env.language;
   const time = shownTime(branch, dateSource());
   item.id = `branch:${branch.name}`;
   item.iconPath = new vscode.ThemeIcon(branch.current ? 'check' : 'git-branch');
-  item.description = [
+  item.description = joinFacts(
     trackingDescription(branch),
     branch.worktree && `in ${path.basename(branch.worktree)}`,
     relativeTime(time, Date.now(), locale),
-  ]
-    .filter(Boolean)
-    .join(' · ');
+  );
 
-  const tooltip = new vscode.MarkdownString('', true);
-  tooltip.appendMarkdown(`$(${branch.current ? 'check' : 'git-branch'}) **`);
-  tooltip.appendText(branch.name);
-  tooltip.appendMarkdown('**');
-  if (branch.current) tooltip.appendMarkdown(', the current branch');
-  tooltip.appendMarkdown('\n\n');
-  tooltip.appendText(trackingText(branch));
-  if (branch.worktree) {
-    tooltip.appendMarkdown('\n\n$(folder) Checked out in the worktree at ');
-    tooltip.appendText(branch.worktree);
-  }
-  tooltip.appendMarkdown('\n\n');
-  tooltip.appendText(branch.summary || '(no message)');
-  tooltip.appendMarkdown('  \n$(person) ');
-  tooltip.appendText(`${branch.author}, ${absoluteDate(time, locale, dateFormat())}`);
-  tooltip.appendMarkdown(` · $(git-commit) \`${branch.sha.slice(0, 7)}\``);
-  item.tooltip = tooltip;
+  item.tooltip = rowTooltip({
+    title: {
+      icon: branch.current ? 'check' : 'git-branch',
+      name: branch.name,
+      after: branch.current ? ', the current branch' : undefined,
+    },
+    commit: branch,
+    root,
+    message: branch.summary,
+    facts: [
+      trackingSentence(branch),
+      branch.worktree && {
+        icon: 'folder',
+        text: `Checked out in ${path.basename(branch.worktree)}`,
+      },
+    ],
+  });
 
   item.contextValue = branch.current
     ? 'currentBranch'
@@ -542,31 +550,4 @@ function branchItem(branch: Branch): vscode.TreeItem {
       ? 'worktreeBranch'
       : 'branch';
   return item;
-}
-
-/** "↑2 ↓1 · origin/main", as the Commits view shows the current branch. */
-function trackingDescription(branch: Branch): string {
-  if (!branch.upstream) return 'not published';
-  if (branch.upstreamGone) return `${branch.upstream} is gone`;
-  const counts = [branch.ahead > 0 && `↑${branch.ahead}`, branch.behind > 0 && `↓${branch.behind}`]
-    .filter(Boolean)
-    .join(' ');
-  return counts ? `${counts} · ${branch.upstream}` : branch.upstream;
-}
-
-export function trackingText(branch: Branch): string {
-  if (!branch.upstream) return 'No upstream branch.';
-  if (branch.upstreamGone) {
-    return `Its upstream branch, ${branch.upstream}, is gone: deleted on the remote, or not fetched.`;
-  }
-  if (branch.ahead === 0 && branch.behind === 0) return `Up to date with ${branch.upstream}.`;
-  const counts = [
-    branch.ahead > 0 && `${commits(branch.ahead)} to push`,
-    branch.behind > 0 && `${commits(branch.behind)} to pull`,
-  ].filter(Boolean);
-  return `Tracking ${branch.upstream}: ${counts.join(', ')}.`;
-}
-
-function commits(count: number): string {
-  return count === 1 ? '1 commit' : `${count} commits`;
 }

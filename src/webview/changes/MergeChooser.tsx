@@ -1,16 +1,14 @@
 import type { MergeInfo, MergeView } from '../../protocol/messages';
+import { capitalize, parentName, plural, shortSha } from '../../protocol/text';
 import { postMessage } from '../shared/vscode-api';
-
-const ORDINALS = ['First', 'Second', 'Third', 'Fourth', 'Fifth'];
 
 /** "First parent", "Second parent", …, "Parent 6". */
 function parentLabel(index: number): string {
-  const ordinal = ORDINALS[index];
-  return ordinal ? `${ordinal} parent` : `Parent ${index + 1}`;
+  return capitalize(parentName(index));
 }
 
 function fileCount(count: number): string {
-  return count === 1 ? '1 file' : `${count} files`;
+  return plural(count, 'file');
 }
 
 /** What the page shows now, in a sentence. */
@@ -23,7 +21,7 @@ function viewNote(merge: MergeInfo): string {
     merge.resolvedCount > 0
       ? ` The merge resolved ${fileCount(merge.resolvedCount)}, marked “resolved”.`
       : '';
-  return `What changed from the ${parentLabel(merge.view).toLowerCase()} (${parent?.sha.slice(0, 7) ?? ''}) to the merge.${resolved}`;
+  return `What changed from the ${parentName(merge.view)} (${parent ? shortSha(parent.sha) : ''}) to the merge.${resolved}`;
 }
 
 /**
@@ -44,10 +42,10 @@ export function MergeChooser({ merge }: { merge: MergeInfo }) {
             type="button"
             className="merge-button"
             aria-pressed={merge.view === index}
-            title={`${parent.sha.slice(0, 7)} · ${parent.summary}`}
+            title={`${shortSha(parent.sha)} · ${parent.summary}`}
             onClick={() => choose(index)}
           >
-            {parentLabel(index)} <code>{parent.sha.slice(0, 7)}</code>
+            {parentLabel(index)} <span className="hash">{shortSha(parent.sha)}</span>
           </button>
         ))}
         <button

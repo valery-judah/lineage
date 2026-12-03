@@ -5,7 +5,17 @@ import type {
   ConflictsViewData,
   OperationKind,
 } from '../../protocol/messages';
+import {
+  capitalize,
+  conflictsHeadingParts,
+  joinFacts,
+  operationStep,
+  plural,
+} from '../../protocol/text';
+import { Button } from '../shared/buttons';
+import { PathLabel, StatusLetter } from '../shared/files';
 import { onMessage, postMessage } from '../shared/vscode-api';
+import { HeadingParts, SideAction, SideName } from './sides';
 
 const CONTINUE_LABELS: Record<OperationKind, string> = {
   merge: 'Commit Merge',
@@ -21,16 +31,6 @@ const ABORT_LABELS: Record<OperationKind, string> = {
   revert: 'Abort Revert',
 };
 
-const ACTION_LABELS: Record<ConflictSideAction, string> = {
-  modified: 'Modified',
-  added: 'Added',
-  deleted: 'Deleted',
-};
-
-function plural(count: number, word: string): string {
-  return `${count} ${word}${count === 1 ? '' : 's'}`;
-}
-
 /** "2 conflicts, 1 change", or why the file can't be merged here. */
 function conflictText(file: ConflictFileInfo): string {
   if (file.ours === 'deleted' || file.theirs === 'deleted') return 'Deleted on one side';
@@ -38,13 +38,6 @@ function conflictText(file: ConflictFileInfo): string {
   const parts = [plural(file.conflicts, 'conflict')];
   if (file.changes) parts.push(plural(file.changes, 'change'));
   return parts.join(', ');
-}
-
-function splitPath(path: string): { name: string; folder: string } {
-  const slash = path.lastIndexOf('/');
-  return slash < 0
-    ? { name: path, folder: '' }
-    : { name: path.slice(slash + 1), folder: path.slice(0, slash) };
 }
 
 /** The conflicts page: the files Git couldn't merge, and Continue / Abort. */
@@ -61,6 +54,8 @@ export function ConflictsApp() {
 
   if (!data) return <p className="status">Loading…</p>;
   const { operation, files, ours, theirs } = data;
+  const heading = conflictsHeadingParts(data, files.length);
+  const step = operation && operationStep(operation);
   const simpleFiles = files.filter(
     (file) => file.conflicts !== undefined && file.conflicts > 0 && file.simple === file.conflicts,
   ).length;
@@ -68,128 +63,135 @@ export function ConflictsApp() {
   return (
     <div className="conflicts-page">
       <header className="conflicts-header">
-        <h1>{operation?.title ?? data.title ?? 'Nothing to merge'}</h1>
-        <p className="muted">
-          {files.length > 0
-            ? `${plural(files.length, 'file')} with conflicts. Open a file to merge it block by block, or take one side’s version of the whole file.`
-            : operation
+        <h1>{heading ? <HeadingParts parts={heading} /> : 'Nothing to merge'}</h1>
+        {(step || files.length > 0) && (
+          <p className="muted">
+            {joinFacts(
+              step && capitalize(step),
+              files.length > 0 && `${plural(files.length, 'file')} with conflicts`,
+            )}
+          </p>
+        )}
+        {files.length === 0 && (
+          <p className="muted">
+            {operation
               ? `Every conflict is resolved. ${CONTINUE_LABELS[operation.kind]} to finish.`
               : `No merge, rebase, cherry-pick, or revert is in progress in ${data.repository}.`}
-        </p>
+          </p>
+        )}
       </header>
       {files.length > 0 && ours && theirs && (
-        <table className="conflicts-table">
-          <thead>
-            <tr>
-              <th>File</th>
-              <th title={ours.detail}>Yours ({ours.name})</th>
-              <th title={theirs.detail}>Theirs ({theirs.name})</th>
-              <th>Blocks</th>
-              <th />
-            </tr>
-          </thead>
-          <tbody>
-            {files.map((file) => {
-              const { name, folder } = splitPath(file.path);
-              const mergeable = file.conflicts !== undefined;
-              return (
-                <tr key={file.path} onDoubleClick={() => mergeable && open(file.path)}>
-                  <td className="conflict-path" title={file.path}>
-                    {name}
-                    {folder && <span className="muted"> {folder}</span>}
-                  </td>
-                  <td>{ACTION_LABELS[file.ours]}</td>
-                  <td>{ACTION_LABELS[file.theirs]}</td>
-                  <td
-                    className="muted"
-                    title={
-                      file.simple
-                        ? `Lineage can merge ${file.simple === file.conflicts ? 'every conflict' : plural(file.simple, 'conflict')} of this file by itself`
-                        : undefined
-                    }
-                  >
-                    {conflictText(file)}
-                    {file.simple ? ` (${file.simple} simple)` : ''}
-                  </td>
-                  <td className="row-actions">
-                    <button
-                      type="button"
-                      className="page-button primary"
-                      disabled={!mergeable}
+        <div className="conflicts-table-frame">
+          <table className="conflicts-table">
+            <thead>
+              <tr>
+                <th>File</th>
+                <th title={ours.detail}>
+                  Yours <SideName side={ours} brief />
+                </th>
+                <th title={theirs.detail}>
+                  Theirs <SideName side={theirs} brief />
+                </th>
+                <th>Blocks</th>
+                <th />
+              </tr>
+            </thead>
+            <tbody>
+              {files.map((file) => {
+                const mergeable = file.conflicts !== undefined;
+                return (
+                  <tr key={file.path} onDoubleClick={() => mergeable && open(file.path)}>
+                    <td>
+                      <span className="conflict-file">
+                        <StatusLetter status="!" />
+                        <PathLabel path={file.path} />
+                      </span>
+                    </td>
+                    <td>
+                      <SideAction action={file.ours} />
+                    </td>
+                    <td>
+                      <SideAction action={file.theirs} />
+                    </td>
+                    <td
+                      className="muted"
                       title={
-                        mergeable
-                          ? 'Open the merge tool for this file'
-                          : 'This file can’t be merged block by block; take one side’s version'
+                        file.simple
+                          ? `Lineage can merge ${file.simple === file.conflicts ? 'every conflict' : plural(file.simple, 'conflict')} of this file by itself`
+                          : undefined
                       }
-                      onClick={() => open(file.path)}
                     >
-                      Merge…
-                    </button>
-                    <button
-                      type="button"
-                      className="page-button"
-                      title={sideTitle(file.ours, ours.detail)}
-                      onClick={() => accept(file.path, 'ours')}
-                    >
-                      Accept Yours
-                    </button>
-                    <button
-                      type="button"
-                      className="page-button"
-                      title={sideTitle(file.theirs, theirs.detail)}
-                      onClick={() => accept(file.path, 'theirs')}
-                    >
-                      Accept Theirs
-                    </button>
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
+                      {conflictText(file)}
+                      {file.simple ? ` (${file.simple} simple)` : ''}
+                    </td>
+                    <td>
+                      <div className="row-actions">
+                        <Button
+                          primary
+                          disabled={!mergeable}
+                          title={
+                            mergeable
+                              ? 'Open the merge tool for this file'
+                              : 'This file can’t be merged block by block; take one side’s version'
+                          }
+                          onClick={() => open(file.path)}
+                        >
+                          Merge…
+                        </Button>
+                        <Button
+                          title={sideTitle(file.ours, ours.detail)}
+                          onClick={() => accept(file.path, 'ours')}
+                        >
+                          Accept Yours
+                        </Button>
+                        <Button
+                          title={sideTitle(file.theirs, theirs.detail)}
+                          onClick={() => accept(file.path, 'theirs')}
+                        >
+                          Accept Theirs
+                        </Button>
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
       )}
       {(operation || files.length > 0) && (
         <footer className="conflicts-footer">
           {files.length > 0 && (
-            <button
-              type="button"
-              className="page-button"
+            <Button
               disabled={simpleFiles === 0}
               title="Merge every file whose conflicts are all simple (the two sides changed different words, or different imports), and mark it resolved"
               onClick={() => postMessage({ type: 'resolveSimple' })}
             >
               ✦ Resolve Simple Conflicts{simpleFiles > 0 ? ` (${plural(simpleFiles, 'file')})` : ''}
-            </button>
+            </Button>
           )}
           <span className="grow" />
           {(operation?.kind === 'rebase' || operation?.kind === 'cherry-pick') && (
-            <button
-              type="button"
-              className="page-button"
+            <Button
               title={`Leave out ${theirs?.detail ?? 'this commit'} and go on with the next commit`}
               onClick={() => postMessage({ type: 'skipCommit' })}
             >
               Skip This Commit
-            </button>
+            </Button>
           )}
           {operation && (
             <>
-              <button
-                type="button"
-                className="page-button"
-                onClick={() => postMessage({ type: 'abortOperation' })}
-              >
+              <Button onClick={() => postMessage({ type: 'abortOperation' })}>
                 {ABORT_LABELS[operation.kind]}
-              </button>
-              <button
-                type="button"
-                className="page-button primary"
+              </Button>
+              <Button
+                primary
                 disabled={files.length > 0}
                 title={files.length > 0 ? 'Resolve every file first' : undefined}
                 onClick={() => postMessage({ type: 'continueOperation' })}
               >
                 {CONTINUE_LABELS[operation.kind]}
-              </button>
+              </Button>
             </>
           )}
         </footer>

@@ -9,14 +9,17 @@ import type {
   ConflictsViewData,
   ExtensionToWebview,
   MergeViewData,
+  OperationInfo,
   SyntaxTheme,
   WebviewToExtension,
 } from '../../protocol/messages';
+import { operationHeading, plural, sideName } from '../../protocol/text';
 import type { EngineClient } from '../engine-client';
-import type { GitRunner } from '../git/runner';
+import { type GitRunner, gitErrorText } from '../git/runner';
 import type { GitApi } from '../git/vscode-git';
 import { languageIdForPath } from '../languages';
-import { log } from '../log';
+import { log, showError } from '../log';
+import { operationTitle } from '../text/operations';
 import { loadActiveTheme, onThemeChange } from '../theme/active-theme';
 import {
   onDiffSettingsChange,
@@ -57,17 +60,6 @@ const REFRESH_DELAY_MS = 300;
 
 /** Conflicts in files larger than this (all versions together) aren't counted on the page. */
 const MAX_COUNTED_CHARS = 2_000_000;
-
-const OPERATION_NAMES: Record<OperationState['kind'], string> = {
-  merge: 'merge',
-  rebase: 'rebase',
-  'cherry-pick': 'cherry-pick',
-  revert: 'revert',
-};
-
-function errorText(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
-}
 
 function syntaxCheck(engine: EngineClient, languageId: string): SyntaxCheck {
   return async (text) => {
@@ -117,6 +109,16 @@ export async function openMergeTool(deps: MergeToolDeps, arg?: unknown): Promise
   await MergePanel.open(deps, root, file);
 }
 
+/** The operation without its sides, which the pages get on their own. */
+function operationInfo(operation: OperationState): OperationInfo {
+  return {
+    kind: operation.kind,
+    current: operation.current,
+    other: operation.other,
+    ...(operation.progress && { progress: operation.progress }),
+  };
+}
+
 /** Reads the operation and the conflicted files, with conflict counts. */
 async function readConflicts(deps: MergeToolDeps, root: string): Promise<ConflictsViewData> {
   const [operation, files] = await Promise.all([
@@ -144,15 +146,7 @@ async function readConflicts(deps: MergeToolDeps, root: string): Promise<Conflic
     repository: path.basename(root),
     files: infos,
     ...(operation
-      ? {
-          operation: {
-            kind: operation.kind,
-            title: operation.title,
-            ...(operation.progress && { progress: operation.progress }),
-          },
-          ours: operation.ours,
-          theirs: operation.theirs,
-        }
+      ? { operation: operationInfo(operation), ours: operation.ours, theirs: operation.theirs }
       : files.length > 0 && (await looseConflicts(deps.git, root, files))),
   };
 }
@@ -170,7 +164,7 @@ async function writeFile(root: string, relative: string, text: string): Promise<
   const edit = new vscode.WorkspaceEdit();
   const end = document.lineAt(document.lineCount - 1).range.end;
   edit.replace(uri, new vscode.Range(new vscode.Position(0, 0), end), text);
-  if (!(await vscode.workspace.applyEdit(edit))) throw new Error(`Couldn't change ${relative}.`);
+  if (!(await vscode.workspace.applyEdit(edit))) throw new Error(`Couldn’t change ${relative}.`);
   await document.save();
 }
 
@@ -195,7 +189,7 @@ abstract class Page {
     this.disposables.push(
       this.panel.webview.onDidReceiveMessage((message: WebviewToExtension) => {
         void this.receive(message).catch((error: unknown) => {
-          void vscode.window.showErrorMessage(errorText(error));
+          showError(gitErrorText(error), error);
         });
       }),
       onThemeChange(() => {
@@ -355,16 +349,12 @@ export class ConflictsPanel extends Page {
     try {
       await continueOperation(this.deps.git, this.root, operation.kind);
     } catch (error) {
-      void vscode.window.showErrorMessage(
-        `Couldn't continue the ${OPERATION_NAMES[operation.kind]}: ${errorText(error)}`,
-      );
+      showError(`Couldn’t continue the ${operation.kind}: ${gitErrorText(error)}`, error);
     }
     await this.refresh();
     const next = await readOperation(this.deps.git, this.root);
     if (!next) {
-      void vscode.window.showInformationMessage(
-        `The ${OPERATION_NAMES[operation.kind]} is finished.`,
-      );
+      void vscode.window.showInformationMessage(`The ${operation.kind} is finished.`);
     }
   }
 
@@ -375,10 +365,10 @@ export class ConflictsPanel extends Page {
       return;
     }
     const choice = await vscode.window.showWarningMessage(
-      `Skip ${operation.theirs.name}?`,
+      `Skip ${sideName(operation.theirs)}?`,
       {
         modal: true,
-        detail: `${operation.theirs.detail}. Its changes are left out, along with the conflicts you resolved in it, and the ${OPERATION_NAMES[operation.kind]} goes on with the next commit.`,
+        detail: `${operation.theirs.detail}. Its changes are left out, along with the conflicts you resolved in it, and the ${operation.kind} goes on with the next commit.`,
       },
       'Skip Commit',
     );
@@ -386,7 +376,7 @@ export class ConflictsPanel extends Page {
     try {
       await skipCommit(this.deps.git, this.root, operation.kind);
     } catch (error) {
-      void vscode.window.showErrorMessage(`Couldn't skip the commit: ${errorText(error)}`);
+      showError(`Couldn’t skip the commit: ${gitErrorText(error)}`, error);
     }
     MergePanel.closeRepository(this.root);
     await this.refresh();
@@ -398,14 +388,14 @@ export class ConflictsPanel extends Page {
       await this.refresh();
       return;
     }
-    const name = OPERATION_NAMES[operation.kind];
+    const name = operation.kind;
     const choice = await vscode.window.showWarningMessage(
       `Abort the ${name}?`,
       {
         modal: true,
-        detail: `${operation.title}. Aborting puts the branch back as it was before the ${name} started; the conflicts you resolved are lost.`,
+        detail: `${operationHeading(operation)}. Aborting puts the branch back as it was before the ${name} started; the conflicts you resolved are lost.`,
       },
-      `Abort ${name[0]?.toUpperCase()}${name.slice(1)}`,
+      `Abort ${operationTitle(operation.kind)}`,
     );
     if (!choice) return;
     await abortOperation(this.deps.git, this.root, operation.kind);
@@ -436,9 +426,8 @@ export class MergePanel extends Page {
     if (isBinary(raw)) {
       throw new Error(`${file.path} is a binary file. Use Accept Yours or Accept Theirs.`);
     }
-    const sides =
-      (await readOperation(deps.git, root)) ??
-      (await looseConflicts(deps.git, root, [file], 'Conflicted file'));
+    const operation = await readOperation(deps.git, root);
+    const sides = operation ?? (await looseConflicts(deps.git, root, [file]));
     const { versions, crlf } = withUnixEndings(raw);
     const languageId = languageIdForPath(file.path);
     const chunks = await mergeViewChunks(
@@ -452,7 +441,9 @@ export class MergePanel extends Page {
     panel.data = {
       path: file.path,
       languageId,
-      title: sides.title,
+      ...(operation
+        ? { operation: operationInfo(operation) }
+        : 'applied' in sides && { applied: sides.applied }),
       ours: sides.ours,
       theirs: sides.theirs,
       base: versions.base,
@@ -515,7 +506,7 @@ export class MergePanel extends Page {
     const files = await readConflictedFiles(this.deps.git, this.root);
     if (files.some((candidate) => candidate.path === this.file.path)) return true;
     const choice = await vscode.window.showWarningMessage(
-      `${this.file.path} isn't conflicted anymore.`,
+      `${this.file.path} isn’t conflicted anymore.`,
       {
         modal: true,
         detail:
@@ -529,8 +520,8 @@ export class MergePanel extends Page {
   private async apply(text: string, conflicts: number, changes: number): Promise<void> {
     if (conflicts > 0 || changes > 0) {
       const open = [
-        conflicts > 0 && (conflicts === 1 ? '1 conflict' : `${conflicts} conflicts`),
-        changes > 0 && (changes === 1 ? '1 change' : `${changes} changes`),
+        conflicts > 0 && plural(conflicts, 'conflict'),
+        changes > 0 && plural(changes, 'change'),
       ]
         .filter(Boolean)
         .join(' and ');

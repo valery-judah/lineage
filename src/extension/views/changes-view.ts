@@ -4,6 +4,7 @@
 import * as path from 'node:path';
 import * as vscode from 'vscode';
 import type { StagingKind } from '../../protocol/messages';
+import { plural } from '../../protocol/text';
 import type { Repository } from '../git/vscode-git';
 import type { RevisionDeps } from '../revisions/context';
 import { type ChangedFile, changedFiles } from '../staging/changed-files';
@@ -13,7 +14,8 @@ import {
   stageFiles,
   unstageFiles,
 } from '../staging/staging';
-import { STATUS_NAMES, statusFileUri } from './items';
+import { fileRow } from './items';
+import { rowTooltip } from './tooltip';
 
 export type ChangesNode =
   | { kind: 'group'; root: string; group: StagingKind; files: ChangedFile[] }
@@ -181,11 +183,15 @@ function groupItem(node: ChangesNode & { kind: 'group' }): vscode.TreeItem {
   // VS Code keeps an item's collapsed state by id: a group that was empty would stay collapsed
   // when files come in, so an empty group has an id of its own.
   item.id = `group:${node.group}${count > 0 ? '' : ':empty'}`;
-  item.description = count > 0 ? `${count} file${count === 1 ? '' : 's'}` : '';
-  item.tooltip =
-    node.group === 'staged'
-      ? 'Changes in the index: what the next commit takes'
-      : 'Changes in the working tree that aren’t staged';
+  item.description = count > 0 ? plural(count, 'file') : '';
+  item.tooltip = rowTooltip({
+    title: { name: GROUP_NAMES[node.group] },
+    lines: [
+      node.group === 'staged'
+        ? 'Changes in the index: what the next commit takes'
+        : 'Changes in the working tree that aren’t staged',
+    ],
+  });
   // Only a group with files gets the Stage All or Unstage All button.
   if (count > 0) item.contextValue = `${node.group}Group`;
   return item;
@@ -193,21 +199,16 @@ function groupItem(node: ChangesNode & { kind: 'group' }): vscode.TreeItem {
 
 function fileItem(node: ChangesNode & { kind: 'file' }): vscode.TreeItem {
   const { file } = node;
-  const item = new vscode.TreeItem(
-    statusFileUri(file.path, file.status),
-    vscode.TreeItemCollapsibleState.None,
-  );
-  item.id = `${file.kind}:${file.path}`;
-  const directory = path.posix.dirname(file.path);
-  item.description = directory === '.' ? '' : directory;
-  const status = STATUS_NAMES[file.status] ?? file.status;
-  const renamed = file.previousPath ? `${file.previousPath} → ` : '';
-  item.tooltip = `${status}, ${file.kind}: ${renamed}${file.path}`;
-  item.command = {
-    command: OPEN_CHANGED_FILE_COMMAND,
-    title: file.kind === 'staged' ? 'Open Staged Changes' : 'Open Unstaged Changes',
-    arguments: [node],
-  };
+  const item = fileRow(file, {
+    id: `${file.kind}:${file.path}`,
+    status: file.status,
+    tooltipState: file.kind,
+    command: {
+      command: OPEN_CHANGED_FILE_COMMAND,
+      title: file.kind === 'staged' ? 'Open Staged Changes' : 'Open Unstaged Changes',
+      arguments: [node],
+    },
+  });
   item.contextValue = `${file.kind}File`;
   return item;
 }

@@ -3,7 +3,7 @@
 // branch from it; the title bar stashes the current changes.
 import * as path from 'node:path';
 import * as vscode from 'vscode';
-import { absoluteDate, relativeTime, shownTime } from '../blame/format';
+import { joinFacts, shortSha } from '../../protocol/text';
 import { dateFormat, dateSource } from '../blame/settings';
 import { isOn } from '../features';
 import { gitErrorText } from '../git/runner';
@@ -28,9 +28,12 @@ import { isSupportedGitVersion, parseGitVersion } from '../git/version';
 import type { Repository } from '../git/vscode-git';
 import { validBranchName } from '../graph/graph-commands';
 import { showConflicts } from '../merge/merge-tool';
-import { type RevisionDeps, shortSha } from '../revisions/context';
+import type { RevisionDeps } from '../revisions/context';
 import { openStashFile, showStashDetails, stashName } from '../revisions/stash-changes';
+import { absoluteDate, relativeTime, shownTime } from '../text/dates';
+import { detachedDescription } from '../text/refs';
 import { listedFileItem } from './items';
+import { rowTooltip } from './tooltip';
 
 export type StashesNode =
   | { kind: 'stash'; root: string; stash: Stash }
@@ -179,12 +182,12 @@ export class StashesView implements vscode.TreeDataProvider<StashesNode>, vscode
     const { root, stash } = node;
     const valid = validBranchName(this.deps, root);
     const input = await vscode.window.showInputBox({
-      title: `New branch from the stash “${stash.message}”`,
+      title: `New Branch from Stash “${stash.message}”`,
       prompt: `The branch starts at ${shortSha(stash.base)}, the commit the stash was made on. It’s checked out, and the stash is applied there and dropped.`,
       validateInput: async (value) =>
         (await valid(value)) ??
         ((await branchExists(this.deps.git, root, value.trim()))
-          ? `A branch named “${value.trim()}” already exists.`
+          ? `The branch ${value.trim()} already exists.`
           : undefined),
     });
     const name = input?.trim();
@@ -218,7 +221,7 @@ export class StashesView implements vscode.TreeDataProvider<StashesNode>, vscode
       return await running;
     } catch (error) {
       if (error instanceof PartlyDoneError) throw error;
-      throw new Error(`${failed}: ${gitErrorText(error)}`);
+      throw new Error(`${failed}: ${gitErrorText(error)}`, { cause: error });
     } finally {
       this.refresh();
     }
@@ -290,7 +293,7 @@ export class StashesView implements vscode.TreeDataProvider<StashesNode>, vscode
       void vscode.window.showInformationMessage(NOTHING_TO_STASH[picked.scope]);
     } else if (result.changesLeft) {
       void vscode.window.showWarningMessage(
-        `Git made the stash, but couldn’t take all the changes out of the working tree, so some are still there too. The stash has all of them. ${result.changesLeft}`,
+        `Git made the stash with all the changes, but couldn’t take some of them out of the working tree: ${result.changesLeft}`,
       );
     }
   }
@@ -361,26 +364,20 @@ function stashItem(node: StashesNode & { kind: 'stash' }): vscode.TreeItem {
   const locale = vscode.env.language;
   const time = shownTime(stash, dateSource());
   item.id = `stash:${stash.sha}`;
-  const madeOn = stash.branch ?? (stash.detached ? 'detached HEAD' : undefined);
+  const madeOn = stash.branch ?? (stash.detached ? detachedDescription(stash.base) : undefined);
   const ago = relativeTime(time, Date.now(), locale);
-  item.description = madeOn ? `${madeOn} · ${ago}` : ago;
+  item.description = joinFacts(madeOn, ago);
   item.iconPath = new vscode.ThemeIcon('git-stash');
 
-  const tooltip = new vscode.MarkdownString('', true);
-  tooltip.appendMarkdown(`$(git-stash) **${stashName(stash)}**, `);
-  tooltip.appendText(absoluteDate(time, locale, dateFormat()));
-  tooltip.appendMarkdown('\n\n');
-  tooltip.appendText(stash.message);
-  tooltip.appendMarkdown('\n\nMade ');
-  if (stash.branch) {
-    tooltip.appendMarkdown('on $(git-branch) ');
-    tooltip.appendText(stash.branch);
-    tooltip.appendMarkdown(' ');
-  }
-  tooltip.appendMarkdown(`at $(git-commit) \`${shortSha(stash.base)}\``);
-  if (stash.detached) tooltip.appendMarkdown(', a detached HEAD');
-  if (stash.untracked) tooltip.appendMarkdown(' · with untracked files');
-  item.tooltip = tooltip;
+  item.tooltip = rowTooltip({
+    title: {
+      icon: 'git-stash',
+      name: stashName(stash),
+      after: ` · ${joinFacts(madeOn, `${ago} (${absoluteDate(time, locale, dateFormat())})`)}`,
+    },
+    message: stash.message,
+    facts: [`Made on top of ${shortSha(stash.base)}.`, stash.untracked && 'With untracked files.'],
+  });
 
   item.contextValue = 'stash';
   item.command = { command: OPEN_STASH_COMMAND, title: 'Show Stash', arguments: [node] };

@@ -3,7 +3,9 @@
 //   pnpm run build && pnpm run preview        then open http://localhost:5180
 //
 // The start page lists the diff fixture cases (test/fixtures/diff), plus the large file from the
-// structure-diff test repo when it exists. Each one opens the viewer with the engine's real output.
+// structure-diff test repo when it exists. Each one opens the viewer with the engine's real output,
+// as a made-up commit compared with its parent ("&staging=unstaged" or "&staging=staged" adds the
+// staging buttons and compares what those diffs compare).
 // The changes page shows all uncommitted changes of that test repo on one page, as the commit page
 // does; with "&commit" it also shows a made-up commit header with issue links, and with "&lists"
 // the commit lists of comparing two branches of the history test repo, with "&merge" a made-up
@@ -13,7 +15,8 @@
 // show the conflicts of the merge-conflict and rebase-conflict test repos ("&apply=false" opens
 // the merge tool without applying the non-conflicting changes). The commit graph shows the graph
 // and history test repos, and the File History Chart a file of the file-chart and history test
-// repos. The page stands in for the VS Code
+// repos. The shared parts page shows the pills, hashes, file rows, notices, and buttons of
+// src/webview/shared in each of their states. The page stands in for the VS Code
 // webview API and sets the CSS variables VS Code would set. Colors come from VS Code's built-in
 // themes when VS Code is installed in the usual place (pick one on the start page), read with the
 // extension's own theme loader.
@@ -40,7 +43,7 @@ const { loadThemeFile } = await import(pathToFileURL(join(root, 'out/theme-file.
 const { mergeViewChunks, chunkCounts, withUnixEndings } = await import(
   pathToFileURL(join(root, 'out/merge-data.mjs')).href
 );
-const { readConflictedFiles, readConflictVersions, readOperation } = await import(
+const { looseConflicts, readConflictedFiles, readConflictVersions, readOperation } = await import(
   pathToFileURL(join(root, 'out/conflict-state.mjs')).href
 );
 const engine = await createEngine({ grammarDir: join(root, 'grammars') });
@@ -55,7 +58,9 @@ const languageIds = {
 const conflictRepos = ['merge-conflict', 'rebase-conflict'];
 const graphRepos = ['graph', 'history'];
 const graphGit = await import(pathToFileURL(join(root, 'out/graph/graph/graph-git.mjs')).href);
-const { commitDetails } = await import(pathToFileURL(join(root, 'out/graph/git/commits.mjs')).href);
+const { commitDetails, refsContaining } = await import(
+  pathToFileURL(join(root, 'out/graph/git/commits.mjs')).href
+);
 const { readChartCommits } = await import(
   pathToFileURL(join(root, 'out/graph/views/history-chart-data.mjs')).href
 );
@@ -89,7 +94,10 @@ function readSide(caseName, side) {
   return files;
 }
 
-/** The file pairs of a case: [label, before, after, file name]. A renamed file is one pair. */
+/**
+ * The file pairs of a case: [label, before, after, file name, the before side's file name]. A side
+ * without the file is undefined. A renamed file is one pair.
+ */
 function filePairs(caseName) {
   if (caseName === 'repo/large') {
     const before = execFileSync('git', ['-C', testRepo, 'show', `HEAD:${largeFile}`], {
@@ -103,11 +111,11 @@ function filePairs(caseName) {
   if (caseName.endsWith('/rename-file')) {
     const [[beforeName, beforeText]] = before;
     const [[afterName, afterText]] = after;
-    return [[`${beforeName} → ${afterName}`, beforeText, afterText, afterName]];
+    return [[`${beforeName} → ${afterName}`, beforeText, afterText, afterName, beforeName]];
   }
   return [...new Set([...before.keys(), ...after.keys()])]
     .sort()
-    .map((name) => [name, before.get(name) ?? '', after.get(name) ?? '', name]);
+    .map((name) => [name, before.get(name), after.get(name), name]);
 }
 
 // --- Themes --------------------------------------------------------------------------------
@@ -201,21 +209,65 @@ ${conflictRepos
       `<p><a href="/conflicts?repo=${repo}&theme=${encodeURIComponent(themeId)}">Conflicts page (${repo})</a> <span>the conflicted files of the ${repo} test repo; Merge… opens the merge tool</span></p>`,
   )
   .join('\n')}
+<p><a href="/parts?theme=${encodeURIComponent(themeId)}">Shared parts</a> <span>pills, hashes, file rows, notices, and buttons in each of their states</span></p>
 <ul>${items}</ul></body></html>`;
 }
 
+/** HEAD of a test repo, with the branch it's on, as the extension sends it. */
+function headOf(repo) {
+  try {
+    const branch = execFileSync('git', ['-C', repo, 'symbolic-ref', '--quiet', '--short', 'HEAD'], {
+      encoding: 'utf8',
+    }).trim();
+    return branch ? { kind: 'head', branch } : { kind: 'head' };
+  } catch {
+    return { kind: 'head' };
+  }
+}
+
+/**
+ * The versions a case compares: a made-up commit and its parent, or with `staging`, what the
+ * staging diffs compare. The large file is the test repo's HEAD and working tree.
+ */
+function diffVersions(caseName, staging) {
+  if (staging === 'unstaged') return [{ kind: 'staged' }, { kind: 'workingTree' }];
+  if (staging === 'staged') return [headOf(testRepo), { kind: 'staged' }];
+  if (caseName === 'repo/large') return [headOf(testRepo), { kind: 'workingTree' }];
+  const commit = sampleCommit();
+  return [
+    { kind: 'commit', sha: sampleParent.sha, subject: sampleParent.summary },
+    {
+      kind: 'commit',
+      sha: commit.sha,
+      subject: commit.message.split('\n')[0],
+      author: commit.author,
+      ago: commit.ago,
+    },
+  ];
+}
+
 /** The viewer's data for one file of a case, compared with the given engine options. */
-async function viewData(caseName, fileIndex, options) {
+async function viewData(caseName, fileIndex, options, staging) {
   const pair = filePairs(caseName)[fileIndex];
   if (!pair) return undefined;
-  const [label, before, after, fileName] = pair;
+  const [, before, after, fileName, beforeName] = pair;
   const languageId = languageIds[extname(fileName)] ?? 'plaintext';
-  const result = await engine.diff(languageId, before, after, options);
+  const result = await engine.diff(languageId, before ?? '', after ?? '', options);
+  const [beforeVersion, afterVersion] = diffVersions(caseName, staging);
   return {
-    path: `${caseName}/${label}`,
+    path: `${caseName}/${fileName}`,
     languageId,
-    before: { label: 'before', text: before },
-    after: { label: 'after', text: after },
+    before: {
+      version: beforeVersion,
+      ...(beforeName && { path: `${caseName}/${beforeName}` }),
+      ...(before === undefined && { missing: true }),
+      text: before ?? '',
+    },
+    after: {
+      version: afterVersion,
+      ...(after === undefined && { missing: true }),
+      text: after ?? '',
+    },
     result,
   };
 }
@@ -389,9 +441,9 @@ function onOtherMessage(message) {
 }`,
     );
   }
-  const dataUrl = `/data?case=${encodeURIComponent(caseName)}&file=${fileIndex}`;
   const stagingInfo =
     staging === 'unstaged' || staging === 'staged' ? { kind: staging, version: 1 } : null;
+  const dataUrl = `/data?case=${encodeURIComponent(caseName)}&file=${fileIndex}${stagingInfo ? `&staging=${staging}` : ''}`;
   return webviewPage(
     caseName,
     'diff',
@@ -469,12 +521,24 @@ async function repoFileDiff(index, options) {
     data: {
       path: file.path,
       languageId,
-      before: { label: 'HEAD', text: before },
-      after: { label: 'Working Tree', text: after },
+      before: {
+        version: { kind: 'head' },
+        ...(file.previousPath && { path: file.previousPath }),
+        ...(file.status === 'A' && { missing: true }),
+        text: before,
+      },
+      after: {
+        version: { kind: 'workingTree' },
+        ...(file.status === 'D' && { missing: true }),
+        text: after,
+      },
       result,
     },
   };
 }
+
+/** The made-up commit's parent. */
+const sampleParent = { sha: '9cce04e5a1b2c3d4e5f60718293a4b5c6d7e8f90', summary: 'Add normalize' };
 
 /** A made-up commit for the commit page's header, with issue IDs linked as the extension does. */
 function sampleCommit() {
@@ -487,7 +551,7 @@ function sampleCommit() {
   ];
   return {
     sha: '903041312c4e2b0cfa3a5c0b6f3d1e2a7b8c9d0e',
-    parents: ['9cce04e5a1b2c3d4e5f60718293a4b5c6d7e8f90'],
+    parents: [sampleParent.sha],
     author: 'Alice Ng',
     authorEmail: 'alice@example.com',
     date: 'Jan 12, 2026',
@@ -497,6 +561,12 @@ function sampleCommit() {
       const start = message.indexOf(id);
       return { start, end: start + id.length, url };
     }),
+    refs: [
+      { kind: 'branch', name: 'main', current: true },
+      { kind: 'branch', name: 'feature/search' },
+      { kind: 'remote', name: 'origin/main' },
+      { kind: 'tag', name: 'v1.1.0' },
+    ],
   };
 }
 
@@ -525,7 +595,12 @@ function historyCommitList(ref, otherRef) {
         date: date.toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' }),
       };
     });
-  return { ref, otherRef, commits, total: commits.length };
+  return {
+    version: { kind: 'branch', name: ref, ...(ref === 'main' && { current: true }) },
+    otherVersion: { kind: 'branch', name: otherRef, ...(otherRef === 'main' && { current: true }) },
+    commits,
+    total: commits.length,
+  };
 }
 
 /**
@@ -552,8 +627,8 @@ function asMerge(commit, files) {
   const [first, second] = files;
   if (first) first.resolved = true;
   if (second) {
-    second.against = 'second parent';
-    second.againstDetail = 'Compared with the second parent, 1839341';
+    second.parentIndex = 1;
+    second.before = { kind: 'commit', sha: parents[1].sha, subject: parents[1].summary };
   }
   return {
     commit: { ...commit, parents: parents.map((parent) => parent.sha) },
@@ -576,11 +651,17 @@ async function changesPage(themeId, { withCommit, withLists, withMerge, withStag
   const lists = withLists ? sampleCommitLists() : undefined;
   const files = repoChanges();
   const commit = withCommit || withMerge ? sampleCommit() : undefined;
+  const page = commit && (withMerge ? asMerge(commit, files) : { commit });
+  const parent = page?.merge?.parents[0] ?? sampleParent;
   const data = {
-    title: 'structure-diff test repo',
-    labels: { before: 'HEAD', after: 'Working Tree' },
+    versions: page
+      ? {
+          before: { kind: 'commit', sha: parent.sha, subject: parent.summary },
+          after: { kind: 'commit', sha: page.commit.sha },
+        }
+      : { before: headOf(testRepo), after: { kind: 'workingTree' } },
     files,
-    ...(commit && (withMerge ? asMerge(commit, files) : { commit })),
+    ...page,
     ...(lists && { commitLists: lists }),
     ...(withStaged && { staged: sampleStaged(files) }),
   };
@@ -614,6 +695,18 @@ function repoGit(repo) {
   };
 }
 
+/**
+ * The operation and the sides of a test repo's conflicts, as the extension sends them: the
+ * operation in progress, or the changes applied with conflicts. Nothing when there are neither.
+ */
+async function conflictSides(git, cwd, operation, files) {
+  if (operation) {
+    const { ours, theirs, ...info } = operation;
+    return { operation: info, ours, theirs };
+  }
+  return files.length > 0 ? looseConflicts(git, cwd, files) : {};
+}
+
 const syntaxCheck = (languageId) => async (text) => {
   const summary = await engine.parse(languageId, text);
   return summary ? summary.hasErrors : undefined;
@@ -642,15 +735,7 @@ async function conflictsData(repo) {
   return {
     repository: repo,
     files: infos,
-    ...(operation && {
-      operation: {
-        kind: operation.kind,
-        title: operation.title,
-        ...(operation.progress && { progress: operation.progress }),
-      },
-      ours: operation.ours,
-      theirs: operation.theirs,
-    }),
+    ...(await conflictSides(git, cwd, operation, files)),
   };
 }
 
@@ -680,9 +765,7 @@ async function mergePage(themeId, repo, path, settings) {
   const data = {
     path,
     languageId,
-    title: operation?.title ?? 'Conflicted file',
-    ours: operation?.ours ?? { name: 'Yours', detail: 'Your version' },
-    theirs: operation?.theirs ?? { name: 'Theirs', detail: 'The version being merged' },
+    ...(await conflictSides(git, cwd, operation, [{ path }])),
     base: versions.base,
     oursText: versions.ours,
     theirsText: versions.theirs,
@@ -736,7 +819,11 @@ async function graphData(repo, filters, limit) {
 async function graphDetails(repo, sha) {
   const git = repoGit(repo);
   const cwd = join(root, 'test/repos', repo);
-  const details = await commitDetails(git, cwd, sha);
+  const [details, branches] = await Promise.all([
+    commitDetails(git, cwd, sha),
+    refsContaining(git, cwd, sha, { tags: false }),
+  ]);
+  const days = Math.round((details.authorTime - Date.now()) / 86_400_000);
   return {
     sha: details.sha,
     parents: details.parents,
@@ -744,7 +831,8 @@ async function graphDetails(repo, sha) {
     author: details.author,
     authorEmail: details.authorEmail,
     date: shortDate(details.authorTime),
-    branches: await graphGit.branchesContaining(git, cwd, sha),
+    ago: new Intl.RelativeTimeFormat('en', { numeric: 'auto' }).format(days, 'day'),
+    branches,
     files: details.files,
   };
 }
@@ -879,6 +967,16 @@ createServer(async (request, response) => {
       }
       return;
     }
+    if (url.pathname === '/parts') {
+      const page = webviewPage(
+        'Shared parts',
+        'parts',
+        await loadTheme(themeId),
+        'const onReady = () => {};\nconst onEngineOptionsChange = () => {};',
+      );
+      response.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }).end(page);
+      return;
+    }
     if (url.pathname === '/history-chart') {
       const repo = url.searchParams.get('repo') ?? 'file-chart';
       const entry = chartFiles.find(([name]) => name === repo);
@@ -916,6 +1014,7 @@ createServer(async (request, response) => {
         url.searchParams.get('case') ?? '',
         Number(url.searchParams.get('file') ?? 0),
         engineOptions(url),
+        url.searchParams.get('staging'),
       );
       if (data) {
         response.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify(data));

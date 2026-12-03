@@ -1,19 +1,22 @@
 // A stash's changes: all its files on the commit page, or one file in the diff viewer, with the
 // stash's other files before and after it.
+import type { Version } from '../../protocol/messages';
 import { fileAtRevision } from '../git/log';
 import { type Stash, type StashFile, stashFiles } from '../git/stashes';
 import { languageIdForPath } from '../languages';
 import { ChangesPanel, commitInfo } from '../webviews/changes-panel';
 import { DiffPanel, type ListPlacement, openFromList } from '../webviews/diff-panel';
-import { textFiles } from './commit-changes';
-import { type RevisionDeps, shortSha } from './context';
+import { showCommitDetails, textFiles } from './commit-changes';
+import type { RevisionDeps } from './context';
+import { commitVersion } from './versions';
 
 /** "stash@{0}", from where the stash was in the list when it was read. */
 export function stashName(stash: Stash): string {
   return `stash@{${stash.index}}`;
 }
 
-const UNTRACKED_LABEL = 'Nothing (untracked file)';
+/** An untracked file's older version: none. */
+const UNTRACKED: Version = { kind: 'none', reason: 'untracked' };
 
 /** The file's version in the commit the stash was made on, and in the stash. */
 async function stashFileVersions(
@@ -48,19 +51,19 @@ export async function showStashDetails(
   const open = openStashFile(deps, root, stash, files);
   // Untracked files show "U", as in the Stashes view.
   const pageFiles = files.map((file) =>
-    file.untracked ? { ...file, status: 'U', beforeLabel: UNTRACKED_LABEL } : file,
+    file.untracked ? { ...file, status: 'U', before: UNTRACKED } : file,
   );
   ChangesPanel.show(deps, {
     data: {
-      title: name,
       // Only the commit it was made on: its other parents hold its staged and untracked files.
       commit: {
         ...commitInfo({ ...stash, message: stash.summary, files }, []),
         parents: [stash.base],
       },
-      labels: { before: shortSha(stash.base), after: name },
+      versions: { before: commitVersion(stash.base), after: { kind: 'stash', name } },
       files: pageFiles,
     },
+    openCommit: (sha) => showCommitDetails(deps, root, sha),
     readFile: async (file) => {
       const index = pageFiles.findIndex(
         (other) => other.path === file.path && other.status === file.status,
@@ -108,20 +111,23 @@ async function showStashFile(
   placement?: ListPlacement,
 ): Promise<void> {
   const { before, after } = await stashFileVersions(deps, root, stash, file);
-  const base = shortSha(stash.base);
   const renamed = file.previousPath !== undefined && file.previousPath !== file.path;
-  const beforeLabel = file.untracked
-    ? UNTRACKED_LABEL
-    : before === undefined
-      ? `${base} (file added in the stash)`
-      : `${base}${renamed ? ` · ${file.previousPath}` : ''}`;
   await DiffPanel.show(
     deps,
     {
       path: file.path,
       languageId: languageIdForPath(file.path),
-      before: { label: beforeLabel, text: before ?? '' },
-      after: { label: stashName(stash), text: after ?? '' },
+      before: {
+        version: file.untracked ? UNTRACKED : commitVersion(stash.base),
+        ...(renamed && file.previousPath && { path: file.previousPath }),
+        ...(before === undefined && { missing: true }),
+        text: before ?? '',
+      },
+      after: {
+        version: { kind: 'stash', name: stashName(stash) },
+        ...(after === undefined && { missing: true }),
+        text: after ?? '',
+      },
     },
     { ...placement },
   );

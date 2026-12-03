@@ -5,8 +5,8 @@
 // and when another window's file says what it has open changed (see open-windows.ts).
 import * as path from 'node:path';
 import * as vscode from 'vscode';
-import { absoluteDate, shownTime } from '../blame/format';
-import { dateFormat, dateSource } from '../blame/settings';
+import { plural } from '../../protocol/text';
+import { dateSource } from '../blame/settings';
 import { gitErrorText } from '../git/runner';
 import type { Repository } from '../git/vscode-git';
 import {
@@ -18,19 +18,20 @@ import {
 } from '../git/worktrees';
 import * as graphCommands from '../graph/graph-commands';
 import { currentRepositoryRoot, type RevisionDeps } from '../revisions/context';
+import { shownTime } from '../text/dates';
+import { operationSentence } from '../text/operations';
+import { detachedSentence } from '../text/refs';
+import { trackingSentence } from '../text/tracking';
 import type { OpenWindows } from '../worktrees/open-windows';
 import * as commands from '../worktrees/worktree-commands';
 import {
-  headText,
   loadWorktrees,
-  operationText,
-  plural,
   sortWorktrees,
   type WorktreeInfo,
   worktreeDescription,
 } from '../worktrees/worktree-info';
-import { trackingText } from './branches-view';
-import { STATUS_NAMES, statusFileUri } from './items';
+import { fileRow } from './items';
+import { rowTooltip } from './tooltip';
 
 export type WorktreesNode =
   | { kind: 'worktree'; root: string; info: WorktreeInfo }
@@ -116,7 +117,7 @@ export class WorktreesView implements vscode.TreeDataProvider<WorktreesNode>, vs
   }
 
   getTreeItem(node: WorktreesNode): vscode.TreeItem {
-    return node.kind === 'worktree' ? worktreeItem(node.info) : fileItem(node);
+    return node.kind === 'worktree' ? worktreeItem(node.root, node.info) : fileItem(node);
   }
 
   async getChildren(node?: WorktreesNode): Promise<WorktreesNode[]> {
@@ -365,7 +366,7 @@ function infosKey(infos: readonly WorktreeInfo[]): string {
   return JSON.stringify(infos);
 }
 
-function worktreeItem(info: WorktreeInfo): vscode.TreeItem {
+function worktreeItem(root: string, info: WorktreeInfo): vscode.TreeItem {
   const expandable = !info.missing && info.changes !== 0;
   const item = new vscode.TreeItem(
     info.name,
@@ -377,7 +378,7 @@ function worktreeItem(info: WorktreeInfo): vscode.TreeItem {
     info.missing ? new vscode.ThemeColor('list.warningForeground') : undefined,
   );
   item.description = worktreeDescription(info);
-  item.tooltip = worktreeTooltip(info);
+  item.tooltip = worktreeTooltip(root, info);
   // Menus pick their items by these words: worktree:main:here:missing:locked:branch.
   item.contextValue = [
     'worktree',
@@ -392,16 +393,8 @@ function worktreeItem(info: WorktreeInfo): vscode.TreeItem {
   return item;
 }
 
-function worktreeTooltip(info: WorktreeInfo): vscode.MarkdownString {
+function worktreeTooltip(root: string, info: WorktreeInfo): vscode.MarkdownString {
   const { worktree, branch } = info;
-  const tooltip = new vscode.MarkdownString('', true);
-  tooltip.appendMarkdown(`$(${commands.worktreeIcon(info)}) **`);
-  tooltip.appendText(info.name);
-  tooltip.appendMarkdown('**');
-  if (worktree.main) tooltip.appendMarkdown(', the main worktree');
-  tooltip.appendMarkdown('  \n');
-  tooltip.appendText(worktree.path);
-
   const lines: string[] = [];
   if (info.missing) {
     lines.push(
@@ -410,8 +403,10 @@ function worktreeTooltip(info: WorktreeInfo): vscode.MarkdownString {
   } else {
     lines.push(
       worktree.branch
-        ? `Branch ${worktree.branch}. ${branch ? trackingText(branch) : ''}`.trim()
-        : `HEAD is ${headText(worktree)}.`,
+        ? `Branch ${worktree.branch}. ${branch ? trackingSentence(branch) : ''}`.trim()
+        : worktree.sha
+          ? detachedSentence(worktree.sha)
+          : 'No commits yet.',
     );
     if (info.changes !== undefined) {
       lines.push(
@@ -420,7 +415,7 @@ function worktreeTooltip(info: WorktreeInfo): vscode.MarkdownString {
           : `${plural(info.changes, 'file')} with uncommitted changes.`,
       );
     }
-    if (info.operation) lines.push(operationText(info.operation));
+    if (info.operation) lines.push(operationSentence(info.operation));
   }
   if (worktree.locked !== undefined) {
     lines.push(worktree.locked ? `Locked: ${worktree.locked}` : 'Locked.');
@@ -431,43 +426,33 @@ function worktreeTooltip(info: WorktreeInfo): vscode.MarkdownString {
     const unsaved = window.unsaved > 0 ? `, with ${plural(window.unsaved, 'unsaved file')}` : '';
     lines.push(`Open in ${name}${unsaved}.`);
   }
-  for (const line of lines) {
-    tooltip.appendMarkdown('\n\n');
-    tooltip.appendText(line);
-  }
-
-  if (branch) {
-    const locale = vscode.env.language;
-    const time = shownTime(branch, dateSource());
-    tooltip.appendMarkdown('\n\n');
-    tooltip.appendText(branch.summary || '(no message)');
-    tooltip.appendMarkdown('  \n$(person) ');
-    tooltip.appendText(`${branch.author}, ${absoluteDate(time, locale, dateFormat())}`);
-    tooltip.appendMarkdown(` · $(git-commit) \`${branch.sha.slice(0, 7)}\``);
-  }
-  return tooltip;
+  return rowTooltip({
+    title: {
+      icon: commands.worktreeIcon(info),
+      name: info.name,
+      after: worktree.main ? ', the main worktree' : undefined,
+    },
+    lines: [worktree.path],
+    commit: branch,
+    root,
+    message: branch?.summary,
+    facts: lines,
+  });
 }
 
 function fileItem(node: WorktreesNode & { kind: 'file' }): vscode.TreeItem {
   const { file } = node;
-  const letter = statusLetter(file.xy);
   const conflict = isConflict(file.xy);
-  const item = new vscode.TreeItem(
-    statusFileUri(file.path, letter),
-    vscode.TreeItemCollapsibleState.None,
-  );
-  item.id = `file:${pathKey(node.info.worktree.path)}:${file.path}`;
-  const directory = path.posix.dirname(file.path);
-  item.description = [directory === '.' ? '' : directory, conflict ? 'conflict' : stagedText(file)]
-    .filter(Boolean)
-    .join(' · ');
-  const renamed = file.previousPath ? `${file.previousPath} → ` : '';
-  item.tooltip = `${STATUS_NAMES[letter] ?? letter}${conflict ? ', with a conflict' : ''}: ${renamed}${file.path}`;
-  item.command = {
-    command: 'lineage.worktrees.openFileChange',
-    title: 'Open Changes',
-    arguments: [node],
-  };
+  const item = fileRow(file, {
+    id: `file:${pathKey(node.info.worktree.path)}:${file.path}`,
+    status: statusLetter(file.xy),
+    state: conflict ? 'conflict' : stagedText(file) || undefined,
+    command: {
+      command: 'lineage.worktrees.openFileChange',
+      title: 'Open Changes',
+      arguments: [node],
+    },
+  });
   item.contextValue = 'worktreeFile';
   return item;
 }

@@ -1,7 +1,9 @@
 // Who wrote a block of code (a function or class), from the file's blame: the author who last
 // changed most of its lines, how many others changed it, and whether it has uncommitted edits.
 // No VS Code imports, so it can be tested on its own.
+import { plural } from '../../protocol/text';
 import type { BlameLine } from '../git/blame';
+import { isYourEmail } from '../text/people';
 
 export interface BlockAuthor {
   name: string;
@@ -31,7 +33,6 @@ export function blockAuthors(
 ): BlockAuthors {
   const byPerson = new Map<string, BlockAuthor & { latest: number }>();
   let uncommitted = 0;
-  const you = userEmail?.toLowerCase();
   for (let line = startLine; line <= endLine && line < lines.length; line++) {
     const commit = lines[line]?.commit;
     if (!commit || isBlank(line)) continue;
@@ -44,7 +45,7 @@ export function blockAuthors(
     const entry = byPerson.get(key) ?? {
       name: commit.author,
       lines: 0,
-      you: you !== undefined && email === you,
+      you: isYourEmail(email, userEmail),
       latest: 0,
     };
     entry.lines++;
@@ -62,7 +63,7 @@ export function blockAuthors(
 }
 
 /**
- * The CodeLens text: "Alice Ng", "+2" when two others changed it too, "*" when it has
+ * The CodeLens text: "Alice Ng", "+2" when two others changed it too, "· edited" when it has
  * uncommitted edits. "You" for the user's own lines. Undefined for a block with no lines.
  */
 export function blockAuthorsTitle(block: BlockAuthors): string | undefined {
@@ -70,12 +71,8 @@ export function blockAuthorsTitle(block: BlockAuthors): string | undefined {
   if (!main && block.uncommitted === 0) return undefined;
   const name = !main || main.you ? 'You' : main.name;
   const more = others.length > 0 ? ` +${others.length}` : '';
-  const edited = block.uncommitted > 0 ? ' *' : '';
+  const edited = block.uncommitted > 0 ? ' · edited' : '';
   return `${name}${more}${edited}`;
-}
-
-function lineCount(count: number): string {
-  return count === 1 ? '1 line' : `${count} lines`;
 }
 
 /** The CodeLens tooltip: every author with their line count, and the uncommitted lines. */
@@ -83,11 +80,12 @@ export function blockAuthorsTooltip(block: BlockAuthors): string {
   const parts: string[] = [];
   if (block.authors.length > 0) {
     const names = block.authors.map(
-      (author) => `${author.you ? 'You' : author.name} (${lineCount(author.lines)})`,
+      (author) => `${author.you ? 'You' : author.name} (${plural(author.lines, 'line')})`,
     );
     parts.push(`Last changed by ${names.join(', ')}.`);
   }
-  if (block.uncommitted > 0) parts.push(`Uncommitted changes in ${lineCount(block.uncommitted)}.`);
+  if (block.uncommitted > 0)
+    parts.push(`Uncommitted changes in ${plural(block.uncommitted, 'line')}.`);
   parts.push('Click to show file blame.');
   return parts.join('\n');
 }

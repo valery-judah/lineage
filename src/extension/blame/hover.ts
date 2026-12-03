@@ -3,7 +3,8 @@ import { isOn } from '../features';
 import type { BlameCommit } from '../git/blame';
 import type { Autolink } from '../remotes/autolinks';
 import { appendLinkedText } from '../remotes/issue-links';
-import { type BlameTokens, separateCommitNote } from './format';
+import { separateCommitNote } from '../text/people';
+import type { BlameTokens } from './format';
 import { dateFormat, dateSource } from './settings';
 
 /** Arguments of the "open changes" command, passed through command links. */
@@ -40,7 +41,8 @@ export function openChangesArgs(
   };
 }
 
-function commandLink(label: string, command: string, args: unknown): string {
+/** A Markdown link that runs `command` with `args`; the MarkdownString has to trust it. */
+export function commandLink(label: string, command: string, args: unknown): string {
   return `[${label}](command:${command}?${encodeURIComponent(JSON.stringify([args]))})`;
 }
 
@@ -86,7 +88,7 @@ export function blameHover(
     markdown.appendMarkdown(' ');
     markdown.appendText(`<${commit.authorEmail}>`);
   }
-  markdown.appendMarkdown(', ');
+  markdown.appendMarkdown(' · ');
   markdown.appendText(`${tokens.ago} (${tokens.date})`);
   if (separateNote) {
     markdown.appendMarkdown('  \n');
@@ -97,17 +99,17 @@ export function blameHover(
   appendLinkedText(markdown, message ?? commit.summary, autolinks);
   markdown.appendMarkdown('\n\n---\n\n');
   markdown.appendMarkdown(`$(git-commit) \`${tokens.sha}\` · `);
-  markdown.appendMarkdown(commandLink('$(diff) Open changes', OPEN_CHANGES_COMMAND, args));
+  markdown.appendMarkdown(commandLink('$(diff) Open Changes', OPEN_CHANGES_COMMAND, args));
   markdown.appendMarkdown(' · ');
   markdown.appendMarkdown(
     commandLink('$(info) Details', DETAILS_COMMAND, { root: args.root, sha: commit.sha }),
   );
   markdown.appendMarkdown(' · ');
-  markdown.appendMarkdown(commandLink('$(copy) Copy SHA', COPY_SHA_COMMAND, commit.sha));
+  markdown.appendMarkdown(commandLink('$(copy) Copy Hash', COPY_SHA_COMMAND, commit.sha));
   if (isOn('lineage.remotes.enabled')) {
     markdown.appendMarkdown(' · ');
     markdown.appendMarkdown(
-      commandLink('$(globe) Open on remote', OPEN_ON_REMOTE_COMMAND, {
+      commandLink('$(globe) Open on Remote', OPEN_ON_REMOTE_COMMAND, {
         root: args.root,
         sha: commit.sha,
       }),

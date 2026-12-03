@@ -1,6 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { HistoryChartCommit, HistoryChartData } from '../../protocol/messages';
+import { lineCountsText, plural } from '../../protocol/text';
 import { laneColor } from '../graph/GraphRow';
+import { Button } from '../shared/buttons';
+import { LineCounts, PathLabel } from '../shared/files';
+import { Notice } from '../shared/Notice';
+import { Hash } from '../shared/names';
 import { onMessage, postMessage } from '../shared/vscode-api';
 import {
   authorRows,
@@ -53,15 +58,23 @@ export function HistoryChartApp() {
   }, []);
 
   if (!data) return <p className="status">Loading…</p>;
+  if (data.error) {
+    return (
+      <div className="notice-frame">
+        <Notice
+          kind="error"
+          actions={<Button onClick={() => postMessage({ type: 'showOutput' })}>Show Output</Button>}
+        >
+          Couldn’t read the file’s history: {data.error}
+        </Notice>
+      </div>
+    );
+  }
   if (data.message || !data.path || data.commits.length === 0) {
     return <p className="status">{data.message ?? 'No history to show.'}</p>;
   }
   // A new file starts with the whole history and no selection.
   return <Chart key={`${data.root}:${data.path}`} data={data} path={data.path} />;
-}
-
-function shortSha(sha: string): string {
-  return sha.slice(0, 7);
 }
 
 function Chart({ data, path }: { data: HistoryChartData; path: string }) {
@@ -281,9 +294,8 @@ function Chart({ data, path }: { data: HistoryChartData; path: string }) {
       : []),
     ...(selectedCommit ? [{ commit: selectedCommit, kind: 'selected' }] : []),
   ];
-  const slash = path.lastIndexOf('/');
-  const authorsText = rows.length === 1 ? '1 author' : `${rows.length} authors`;
-  const commitsText = commits.length === 1 ? '1 commit' : `${commits.length} commits`;
+  const authorsText = plural(rows.length, 'author');
+  const commitsText = plural(commits.length, 'commit');
 
   return (
     // A list box of commits: the arrow keys move the selection, which screen readers announce.
@@ -297,20 +309,17 @@ function Chart({ data, path }: { data: HistoryChartData; path: string }) {
       aria-activedescendant={selectedCommit ? `hc-${selectedCommit.sha}` : undefined}
     >
       <div className="hc-header">
-        <span className="hc-file" title={path}>
-          {path.slice(slash + 1)}
-          {slash > 0 && <span className="muted"> {path.slice(0, slash)}</span>}
+        <span className="hc-file">
+          <PathLabel path={path} />
         </span>
         <span className="muted">
           {commitsText} · {authorsText} ·{' '}
         </span>
-        <span className="hc-added">+{totals.added}</span>
-        <span className="hc-deleted">−{totals.deleted}</span>
+        <LineCounts added={totals.added} deleted={totals.deleted} />
         <span className="hc-selection" title={selectedCommit?.summary}>
           {selectedCommit && (
             <>
-              <span className="hc-sha">{shortSha(selectedCommit.sha)}</span>{' '}
-              {selectedCommit.summary || '(no message)'}
+              <Hash sha={selectedCommit.sha} /> {selectedCommit.summary || '(no message)'}
             </>
           )}
         </span>
@@ -332,7 +341,7 @@ function Chart({ data, path }: { data: HistoryChartData; path: string }) {
                   key={row.name}
                   className={`hc-label${hoverAuthor !== undefined && hoverAuthor !== row.name ? ' dim' : ''}`}
                   style={{ height: rowHeight }}
-                  title={`${row.name} <${row.email}>\n${row.commits === 1 ? '1 commit' : `${row.commits} commits`} · +${row.added} −${row.deleted}`}
+                  title={`${row.name} <${row.email}>\n${plural(row.commits, 'commit')} · +${row.added} −${row.deleted}`}
                   onPointerEnter={() => setHoverAuthor(row.name)}
                   onPointerLeave={() => setHoverAuthor(undefined)}
                 >
@@ -388,7 +397,7 @@ function Chart({ data, path }: { data: HistoryChartData; path: string }) {
                     id={`hc-${commit.sha}`}
                     role="option"
                     aria-selected={commit.sha === selected}
-                    aria-label={`${commit.summary || '(no message)'}, ${commit.author}, ${commit.date}, ${commit.added} added, ${commit.deleted} deleted`}
+                    aria-label={`${commit.summary || '(no message)'}, ${commit.author}, ${commit.date}, ${lineCountsText(commit.added, commit.deleted)}`}
                     className={`hc-dot${commit.binary ? ' binary' : ''}${dims(commit) ? ' dim' : ''}${commit.sha === shownSha ? ' shown' : ''}`}
                     cx={xOf(commit.time)}
                     cy={yOf(commit)}
@@ -542,17 +551,10 @@ function Tooltip({
     <div className="hc-tooltip" style={style}>
       <div className="hc-tooltip-summary">{commit.summary || '(no message)'}</div>
       <div className="muted">
-        <span className="hc-sha">{shortSha(commit.sha)}</span> · {commit.author} · {commit.date}
+        <Hash sha={commit.sha} /> · {commit.author} · {commit.date}
       </div>
       <div>
-        {commit.binary ? (
-          <span className="muted">Binary file</span>
-        ) : (
-          <>
-            <span className="hc-added">+{commit.added}</span>{' '}
-            <span className="hc-deleted">−{commit.deleted}</span>
-          </>
-        )}
+        <LineCounts added={commit.binary ? undefined : commit.added} deleted={commit.deleted} />
         {notes.length > 0 && <span className="muted"> · {notes.join(' · ')}</span>}
       </div>
     </div>

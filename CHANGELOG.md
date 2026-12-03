@@ -15,6 +15,44 @@ All notable changes to Lineage are listed here.
 ### Changed
 
 - The conflicts page lists conflicts that Git leaves without a merge, rebase, cherry-pick, or revert, such as when a stash doesn't apply cleanly. Before, it said there was nothing to merge.
+- The current branch in the Commits view says "origin/main is gone" when its upstream branch was deleted on the remote, as the Branches view does. Its tooltip uses the Branches view's words: "Tracking origin/main: 2 commits to push, 1 to pull."
+- A stash made on a detached HEAD shows the commit it was made on, such as `detached at 8c4fc0a`.
+- Hashes in messages, titles, conflict names, and the commit graph are always 7 characters long; the graph showed 8.
+- The diff viewer names the older side of a commit's change by the parent's own hash and subject, such as `b25af39 · Handle empty input in truncate()`, where it said `142711e^`. The newer side adds the commit's subject, author, and age. Commit pages name the parent the same way: `b25af39 → 142711e`.
+- The files on disk are called Working Tree everywhere; the diff viewer said "Working copy". A side whose version doesn't have the file says "no file in this version", where it said "(file not there)".
+- On a merge commit's **Conflict resolutions** page, the tooltip of a file's "vs second parent" tag gives the parent's subject too.
+- A comparison page's toolbar shows the two versions once, such as `main → Working Tree`, where it repeated them after the title.
+- Hashes on commit and comparison pages and in the commit graph's details lose the gray box VS Code drew around them.
+- A file's line counts on commit and comparison pages say what they count on hover: "12 lines added, 3 deleted".
+- The diff viewer names each side as the other pages do: branches and tags in colored pills, HEAD with the branch it's on (or "HEAD detached at 142711e"), and a commit's hash in gray. The side labels are larger, and the toolbar shows the file's name, then its folder in gray.
+- Loading and empty texts in Lineage's pages are centered.
+- Commit pages show the branches and tags that contain the commit, as pills. The parents' hashes are links to their pages, also on stash pages. **Copy SHA** and **Open on Remote** became icon buttons; the copy button's tooltip says **Copy Hash**.
+- Comparison pages show branches and tags as pills in the toolbar and above the commit lists, with the current branch filled. A merge commit's **Compare with** buttons are pills.
+- A renamed file in commit and comparison pages shows "renamed from utils.py" after its folder, and the line counts stay at the right end of the file list. Files in a commit page are separated by one line, where there were two.
+- Errors in Lineage's pages show in a red box: a file whose diff can't be computed, and a commit graph or File History Chart that can't read the history.
+- The commit graph's branch and tag labels use the pills of the other pages: each kind has its own color, where a label took the color of its line, and the current branch is filled.
+- The commit graph's details show the hash with a copy button, the commit's age before its date, and the branches that contain it as pills, which wrap. A renamed file says where it came from.
+- **Copy Commit SHA** is now called **Copy Commit Hash**.
+- The File History Chart shows the file's name, hashes, and line counts as the other pages do.
+- The conflicts page names the branches in its heading as pills, with the checked-out branch filled, and moves a rebase's step to the line below: "Commit 1 of 3 · 1 file with conflicts". The Yours and Theirs columns show what each side did with the letters and colors of file lists. When the page is narrow, the buttons wrap and the table scrolls sideways, where buttons were cut off.
+- Tooltips in the Lineage sidebar have one layout: what the row is, its commit as hash, author, age, and date, the commit message, then other facts. A commit's tags, and who committed it when someone else wrote it, moved below the message.
+- File rows in the Lineage sidebar look the same in every view: status letter, folder, line counts where the view counts them, and state. Their tooltips give the whole path and the status, and a renamed file's old path on a line of its own. A conflicted file in the Worktrees view has the letter "!" in VS Code's conflict color, where it had "M".
+- The Incoming row in the Commits and Branches views shows "3 commits" after its name, where it said "Incoming (3)".
+- The Commits view's row for a rebase in progress shows its step with the conflicts: "commit 1 of 3 · 1 conflicted file". The step was in the row's name.
+- A branch checked out in another worktree names the worktree's folder in its tooltip, where it gave the full path.
+- Branch pickers mark the current branch with a check mark and "current". HEAD's description names the branch it's on, and doesn't call a detached HEAD the current branch.
+- The authors CodeLens says `edited` for uncommitted or unsaved edits, such as `Alice Ng +2 · edited`, where it showed `*`.
+- Git's errors show in one line: what failed, then Git's first error line, with the files Git lists after it. **Show Output** opens the Lineage output channel with the command and Git's whole output; the commit graph's and the File History Chart's error notices have it too. Messages said "git … failed (exit code 1)" or showed all of Git's output.
+- With no folder or no Git repository open, the Changes, Commits, Branches, Worktrees, and Stashes views say so and offer **Open Folder**, where they were empty.
+- The tooltips of commits, branches, and worktrees in the sidebar end with **Open Changes** and **Copy Hash**. The blame hover's links say **Open Changes**, **Copy Hash**, and **Open on Remote**, where they said "Open changes", "Copy SHA", and "Open on remote".
+- Titles of pickers and input boxes use Title Case, as VS Code does: **New Branch at 142711e**, **Compare with Commit**, **Rename Branch feature/search**. Messages name a file by its path from the repository root.
+- Messages name the kind of thing first, without quotes: "Delete the branch feature/search?", "The branch main already exists.", "The commit 142711e isn't on origin yet". Text that people wrote, such as a stash's message, stays in quotes. Messages and setting descriptions use typographic apostrophes and ellipses.
+- The merge tool's pane titles name the sides as the conflicts page does: "Yours · main", "Result · from the common ancestor", "Theirs · ddae264 Add priority field". They said "Changes from main" with a long description, which is now the tooltip.
+
+### Fixed
+
+- **Check Out** on a tag in the commit graph asked to switch to a commit and cut the tag's name to 7 characters. It now asks "Switch to the tag v1.1.0?".
+- A comparison opened from a commit in the commit graph showed the commit's full hash in its title, labels, and commit lists. It now shows 7 characters.
 
 ## 0.3.0 (2026-12-02)
 

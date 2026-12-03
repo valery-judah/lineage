@@ -2,25 +2,36 @@
 // history.
 import * as path from 'node:path';
 import * as vscode from 'vscode';
-import type { DiffInput, HistoryPosition, MergeInfo, MergeView } from '../../protocol/messages';
+import type {
+  DiffInput,
+  HistoryPosition,
+  MergeInfo,
+  MergeView,
+  Version,
+} from '../../protocol/messages';
+import { parentName, shortSha } from '../../protocol/text';
 import type { BlameService } from '../blame/blame-service';
 import { type OpenChangesArgs, openChangesArgs } from '../blame/hover';
+import { dateSource } from '../blame/settings';
 import { isOn } from '../features';
 import {
   type ChangedFile,
   changedFiles,
   commitDetails,
   commitSummaries,
+  refsContaining,
   resolvedFiles,
 } from '../git/commits';
 import { type FileRevision, fileAtRevision, fileHistory, type LineRevision } from '../git/log';
 import { autolinksFor } from '../remotes/issue-links';
+import { relativeTime, shownTime } from '../text/dates';
 import { ChangesPanel, commitInfo } from '../webviews/changes-panel';
 import { DiffPanel, type ListPlacement, openFromList } from '../webviews/diff-panel';
 import { compareWithRevision } from './compare';
-import { activeFileContext, type FileContext, type RevisionDeps, shortSha } from './context';
-import { type MergeEntry, mergeEntries, mergeLabels, parentName, validView } from './merge-view';
+import { activeFileContext, type FileContext, type RevisionDeps } from './context';
+import { type MergeEntry, mergeEntries, validView } from './merge-view';
 import { revisionUri } from './revision-documents';
+import { commitVersion } from './versions';
 
 export interface HistoryFile {
   root: string;
@@ -98,26 +109,43 @@ async function revisionInput(
   parentIndex: number,
 ): Promise<DiffInput> {
   const parent = revision.parents[parentIndex];
-  const [before, after] = await Promise.all([
+  const [before, after, parentSubject] = await Promise.all([
     parent && revision.previousPath
       ? fileAtRevision(deps.git, file.root, parent, revision.previousPath)
       : Promise.resolve(undefined),
     fileAtRevision(deps.git, file.root, revision.sha, revision.path),
+    parent
+      ? commitSummaries(deps.git, file.root, [parent]).then(
+          (summaries) => summaries.get(parent),
+          () => undefined,
+        )
+      : Promise.resolve(undefined),
   ]);
-  const short = shortSha(revision.sha);
-  const parentRef = parentIndex > 0 ? `${short}^${parentIndex + 1}` : `${short}^`;
   const renamed = revision.status === 'R' && revision.previousPath !== revision.path;
+  // The older side names the parent by its own hash and subject; the newer side adds who made the
+  // commit and when.
+  const time = shownTime(revision, dateSource());
+  const ago = time > 0 ? relativeTime(time, Date.now(), vscode.env.language) : undefined;
   return {
     path: revision.path,
     languageId: file.languageId,
     before: {
-      label:
-        before === undefined
-          ? `${parentRef} (file added in ${short})`
-          : `${parentRef}${renamed ? ` · ${revision.previousPath}` : ''}`,
+      version: parent
+        ? commitVersion(parent, { subject: parentSubject })
+        : { kind: 'none', reason: 'firstCommit' },
+      ...(renamed && revision.previousPath && { path: revision.previousPath }),
+      ...(before === undefined && { missing: true }),
       text: before ?? '',
     },
-    after: { label: short, text: after ?? '' },
+    after: {
+      version: commitVersion(revision.sha, {
+        subject: revision.summary,
+        author: revision.author,
+        ago,
+      }),
+      ...(after === undefined && { missing: true }),
+      text: after ?? '',
+    },
   };
 }
 
@@ -148,7 +176,7 @@ export async function showCommitChanges(deps: RevisionDeps, args: OpenChangesArg
       workingUri: uri,
       document,
     };
-    await compareWithRevision(deps, file, 'HEAD', file.workingPath, 'HEAD');
+    await compareWithRevision(deps, file, 'HEAD', file.workingPath, { kind: 'head' });
     return;
   }
 
@@ -195,7 +223,7 @@ export async function openLineCommit(deps: RevisionDeps, blame: BlameService): P
   if (!editor || !file) return;
   if (file.revision) {
     void vscode.window.showInformationMessage(
-      'Open the working copy of the file to see line history.',
+      'Open the file in the working tree to see line history.',
     );
     return;
   }
@@ -312,12 +340,15 @@ export async function showCommitDetails(
   sha: string,
   view: MergeView = 0,
 ): Promise<void> {
-  const details = await commitDetails(deps.git, root, sha);
+  const [details, refs] = await Promise.all([
+    commitDetails(deps.git, root, sha),
+    refsContaining(deps.git, root, sha),
+  ]);
   const parent = details.parents[0];
   const short = shortSha(details.sha);
   const isMerge = details.parents.length > 1;
   let entries: MergeEntry[];
-  let labels: { before: string; after: string };
+  let before: Version;
   let merge: MergeInfo | undefined;
   if (isMerge) {
     const shown = validView(view, details.parents.length);
@@ -334,8 +365,11 @@ export async function showCommitDetails(
         ),
       ),
     ]);
-    entries = mergeEntries(details.sha, details.parents, shown, filesByParent, resolved);
-    labels = mergeLabels(details.sha, shown);
+    entries = mergeEntries(details.parents, shown, filesByParent, resolved, summaries);
+    const shownParent = shown === 'resolutions' ? undefined : details.parents[shown];
+    before = shownParent
+      ? commitVersion(shownParent, { subject: summaries.get(shownParent) })
+      : { kind: 'parents' };
     merge = {
       parents: details.parents.map((parentSha) => ({
         sha: parentSha,
@@ -346,7 +380,7 @@ export async function showCommitDetails(
     };
   } else {
     entries = details.files.map((file) => ({ file, parentIndex: 0 }));
-    labels = { before: parent ? `${short}^` : 'Nothing (first commit)', after: short };
+    before = parent ? commitVersion(parent) : { kind: 'none', reason: 'firstCommit' };
   }
   const files = entries.map((entry) => entry.file);
   const parentOf = new Map(entries.map((entry) => [entry.file, entry.parentIndex]));
@@ -359,9 +393,11 @@ export async function showCommitDetails(
 
   ChangesPanel.show(deps, {
     data: {
-      title: `Commit ${short}`,
-      commit: commitInfo(details, autolinksFor(deps.gitApi, root)),
-      labels,
+      commit: {
+        ...commitInfo(details, autolinksFor(deps.gitApi, root)),
+        ...(refs.length > 0 && { refs }),
+      },
+      versions: { before, after: commitVersion(details.sha) },
       files,
       openOnRemote: isOn('lineage.remotes.enabled'),
       ...(merge && { merge }),
@@ -388,6 +424,7 @@ export async function showCommitDetails(
         sha: details.sha,
       });
     },
+    openCommit: (parentSha) => showCommitDetails(deps, root, parentSha),
     ...(isMerge && {
       changeMergeView: (next: MergeView) => showCommitDetails(deps, root, sha, next),
     }),

@@ -1,5 +1,6 @@
 // Short descriptions of a diff for toolbars and file headers.
 import type { Change, DiffResult, DiffViewData, DiffViewSettings } from '../../protocol/messages';
+import { plural } from '../../protocol/text';
 import { endingChanges } from './lines';
 
 export function modeLabel(result: DiffResult): string {
@@ -8,7 +9,7 @@ export function modeLabel(result: DiffResult): string {
 
 export function modeTooltip(result: DiffResult): string {
   const timing = `Computed in ${result.durationMs.toFixed(0)} ms.`;
-  if (result.mode === 'structure') return `Compared the code's syntax trees. ${timing}`;
+  if (result.mode === 'structure') return `Compared the code’s syntax trees. ${timing}`;
   const reasons = {
     'unsupported-language': 'There is no grammar for this language yet.',
     'syntax-errors': 'One of the versions has syntax errors.',
@@ -30,7 +31,7 @@ export function summarize(data: DiffViewData, settings: DiffViewSettings): strin
     counts.updated && `${counts.updated} changed`,
     counts.added && `${counts.added} added`,
     counts.removed && `${counts.removed} removed`,
-    endings && `${endings} line ending${endings === 1 ? '' : 's'}`,
+    endings && plural(endings, 'line ending'),
   ].filter(Boolean);
   const main = parts.length ? parts.join(', ') : 'No code changes';
   if (formatting === 0) return main;

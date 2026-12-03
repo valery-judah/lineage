@@ -1,6 +1,7 @@
 import * as os from 'node:os';
 import * as path from 'node:path';
 import * as vscode from 'vscode';
+import { shortSha } from '../protocol/text';
 import { AuthorCodeLens, SHOW_FILE_BLAME_COMMAND } from './blame/author-lens';
 import { BlameService } from './blame/blame-service';
 import { CurrentLineBlame } from './blame/current-line';
@@ -9,7 +10,7 @@ import { COPY_SHA_COMMAND, OPEN_CHANGES_COMMAND, type OpenChangesArgs } from './
 import { affectsDates } from './blame/settings';
 import { EngineClient } from './engine-client';
 import { chooseFeatures } from './features';
-import { GitRunner } from './git/runner';
+import { GitError, GitRunner, gitErrorText } from './git/runner';
 import {
   formatGitVersion,
   isSupportedGitVersion,
@@ -20,7 +21,7 @@ import { getGitApi } from './git/vscode-git';
 import * as graphCommands from './graph/graph-commands';
 import { GRAPH_VIEW_ID, GraphView } from './graph/graph-view';
 import { watchLanguages } from './languages';
-import { createLog } from './log';
+import { createLog, showError } from './log';
 import { watchConflictedFiles } from './merge/conflict-context';
 import { openMergeTool, showConflicts } from './merge/merge-tool';
 import {
@@ -313,7 +314,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
       const sha = typeof arg === 'string' ? arg : commitRefOf(arg)?.sha;
       if (!sha) return;
       await vscode.env.clipboard.writeText(sha);
-      vscode.window.setStatusBarMessage(`Copied ${sha.slice(0, 7)}`, 2000);
+      vscode.window.setStatusBarMessage(`Copied ${shortSha(sha)}`, 2000);
     }),
     registerCommand('lineage.toggleCurrentLineBlame', async () => {
       const config = vscode.workspace.getConfiguration('lineage.blame');
@@ -344,14 +345,19 @@ function commitRefOf(arg: unknown): CommitRef | undefined {
   return undefined;
 }
 
-/** Registers a command and shows any error it throws as an error message. */
+/**
+ * Registers a command and shows any error it throws as an error message. An error's cause, such
+ * as the Git error behind "Couldn’t delete the branch fix: …", goes to the output channel.
+ */
 function registerCommand(id: string, run: (arg: unknown) => Promise<void>): vscode.Disposable {
   return vscode.commands.registerCommand(id, async (arg: unknown) => {
     try {
       await run(arg);
     } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
-      void vscode.window.showErrorMessage(message);
+      // A Git error that no sentence of Lineage's wraps shows Git's own first line.
+      if (error instanceof Error && !(error instanceof GitError))
+        showError(error.message, error.cause);
+      else showError(gitErrorText(error), error);
     }
   });
 }

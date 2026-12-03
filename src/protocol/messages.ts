@@ -9,8 +9,50 @@ export type {
   TextRange,
 } from '../engine/api';
 
+/**
+ * A version of a file or of the repository. Pages name it from these facts (see versionName and
+ * versionLabel in text.ts), so the extension sends no finished labels.
+ */
+export type Version =
+  | CommitVersion
+  /** A branch, a remote branch, or a tag; `current` for the branch checked out. */
+  | { kind: 'branch' | 'remote' | 'tag'; name: string; current?: boolean }
+  /**
+   * The commit checked out, by Git's name for it, with its branch, or with its hash when HEAD is
+   * detached.
+   */
+  | { kind: 'head'; branch?: string; sha?: string }
+  /** The index: what the next commit takes. */
+  | { kind: 'staged' }
+  /** The files on disk; `unsaved` when the editor has edits that aren't saved. */
+  | { kind: 'workingTree'; unsaved?: boolean }
+  /** A stash, such as "stash@{0}"; without a name when Lineage can't tell which stash it is. */
+  | { kind: 'stash'; name?: string }
+  /** Changes being applied that Lineage can't name, such as a patch with conflicts. */
+  | { kind: 'applied' }
+  /** Each parent of a merge, on a page that compares each file with the parent it differs from. */
+  | { kind: 'parents' }
+  /** No version: the parent of a first commit, or the past of an untracked file. */
+  | { kind: 'none'; reason: 'firstCommit' | 'untracked' };
+
+/** A commit, with the facts a page shows about it. */
+export interface CommitVersion {
+  kind: 'commit';
+  sha: string;
+  /** The first line of its message. */
+  subject?: string;
+  author?: string;
+  /** When it was made, relative: "4 days ago". */
+  ago?: string;
+}
+
+/** One side of a diff: a version of the file. */
 export interface DiffSide {
-  label: string;
+  version: Version;
+  /** The file's path in this version, when it isn't the diff's: the old path of a renamed file. */
+  path?: string;
+  /** The file isn't in this version: it was added or deleted, or isn't staged. */
+  missing?: boolean;
   text: string;
 }
 
@@ -165,13 +207,15 @@ export interface CommitFile {
    */
   resolved?: boolean;
   /**
-   * What this file is compared with, when files of the page are compared with different versions,
-   * such as "first parent". `againstDetail` says more, for a tooltip.
+   * Merge commits, when the page compares each file with the parent it differs from: the parent
+   * (0 for the first).
    */
-  against?: string;
-  againstDetail?: string;
-  /** This file's "before" label, when it differs from the page's. */
-  beforeLabel?: string;
+  parentIndex?: number;
+  /**
+   * This file's older version, when it isn't the page's: a merge's parent, or nothing for a
+   * stash's untracked file.
+   */
+  before?: Version;
 }
 
 /** What a merge commit's page compares the merge with: a parent (0 for the first), or the resolved files with every parent. */
@@ -186,6 +230,14 @@ export interface MergeInfo {
 }
 
 /** A commit's message and people, at the top of its changes page. */
+/** A branch, remote branch, or tag that contains a commit. */
+export interface ContainingRef {
+  kind: 'branch' | 'remote' | 'tag';
+  name: string;
+  /** The branch checked out. */
+  current?: boolean;
+}
+
 export interface CommitInfo {
   sha: string;
   parents: string[];
@@ -203,6 +255,8 @@ export interface CommitInfo {
   message: string;
   /** Issue IDs in the message and their web pages. */
   messageLinks?: TextLink[];
+  /** The local branches, remote branches, and tags that contain the commit, current branch first. */
+  refs?: ContainingRef[];
 }
 
 /** A linked part of a text: characters `start` to `end` (exclusive) open `url`. */
@@ -214,12 +268,10 @@ export interface TextLink {
 
 /** A page of all changed files: one commit, or a comparison of two versions. */
 export interface ChangesViewData {
-  /** Such as "Commit b84f157" or "main → Working Tree". */
-  title: string;
-  /** Set when the page shows one commit. */
+  /** Set when the page shows one commit (or stash). */
   commit?: CommitInfo;
-  /** The two versions, such as "b84f157^" and "b84f157". */
-  labels: { before: string; after: string };
+  /** The versions compared: a commit's parent and the commit, or the two versions compared. */
+  versions: { before: Version; after: Version };
   files: CommitFile[];
   /** Show the commit's Open on Remote button (remote links are turned on). */
   openOnRemote?: boolean;
@@ -249,10 +301,10 @@ export interface StagedCount {
 
 /** Commits one version has and another doesn't, on a comparison page. */
 export interface CommitList {
-  /** The version the commits are in, such as "old/experiment". */
-  ref: string;
+  /** The version the commits are in, such as the branch old/experiment. */
+  version: Version;
   /** The version they aren't in. */
-  otherRef: string;
+  otherVersion: Version;
   /** Newest first, up to a limit. */
   commits: CommitListItem[];
   /** All of them; more than `commits.length` when the list is cut short. */
@@ -272,19 +324,30 @@ export interface CommitListItem {
 /** What Git is in the middle of. */
 export type OperationKind = 'merge' | 'rebase' | 'cherry-pick' | 'revert';
 
+/** The operation in progress; operationHeading in text.ts words it. */
 export interface OperationInfo {
   kind: OperationKind;
-  /** Such as "Merging feature/discounts into main". */
-  title: string;
+  /** The branch the operation changes (the one being rebased), or HEAD's commit when detached. */
+  current: Version;
+  /**
+   * What it brings in: the branch merged, the branch or commit a rebase goes onto, or the commit
+   * cherry-picked or reverted.
+   */
+  other: Version;
   /** Rebases: the commit being applied, of how many. */
   progress?: { done: number; total: number };
 }
 
-/** One side of a conflict: "main", and "main, your branch" for tooltips and headings. */
+/** One side of a conflict, such as main, with "main, your branch" for tooltips. */
 export interface MergeSideInfo {
-  name: string;
+  version: Version;
+  /** Theirs in a revert: the change that undoes the commit. */
+  undo?: boolean;
   detail: string;
 }
+
+/** What applied changes with conflicts when no operation is in progress: a stash, or a patch. */
+export type AppliedChanges = 'stash' | 'changes';
 
 /** What one side of a merge did to a conflicted file, compared with the common ancestor. */
 export type ConflictSideAction = 'modified' | 'added' | 'deleted';
@@ -310,11 +373,8 @@ export interface ConflictsViewData {
   repository: string;
   /** Undefined when nothing is in progress. */
   operation?: OperationInfo;
-  /**
-   * The title when files have conflicts but nothing is in progress, such as after a stash didn't
-   * apply cleanly.
-   */
-  title?: string;
+  /** Set when files have conflicts but nothing is in progress, such as after a stash. */
+  applied?: AppliedChanges;
   ours?: MergeSideInfo;
   theirs?: MergeSideInfo;
   files: ConflictFileInfo[];
@@ -342,8 +402,9 @@ export interface TextRangeData {
 export interface MergeViewData {
   path: string;
   languageId: string;
-  /** The operation, such as "Merging feature/discounts into main". */
-  title: string;
+  /** The operation in progress; undefined when the conflicts are left from applied changes. */
+  operation?: OperationInfo;
+  applied?: AppliedChanges;
   ours: MergeSideInfo;
   theirs: MergeSideInfo;
   base: string;
@@ -431,10 +492,12 @@ export interface GraphCommitDetails {
   author: string;
   authorEmail: string;
   date: string;
+  /** "4 days ago". */
+  ago: string;
   /** "Committed by Carol Diaz <carol@example.com>, Feb 21, 2026", when separate. */
   separateCommit?: string;
-  /** Branches (local and remote) that contain the commit. */
-  branches: string[];
+  /** Local and remote branches that contain the commit, the current branch first. */
+  branches: ContainingRef[];
   /** Changes against the first parent. */
   files: CommitFile[];
 }
@@ -471,8 +534,10 @@ export interface HistoryChartData {
   shownSha?: string;
   /** VS Code's display language, for the dates on the time axis. */
   locale: string;
-  /** Shown in place of the chart: no file, a file outside Git, no commits yet, or a Git error. */
+  /** Shown in place of the chart: no file, a file outside Git, or no commits yet. */
   message?: string;
+  /** Set when Git failed: its error, without Git's command line. */
+  error?: string;
 }
 
 /** One file's diff on a changes page. The extension sends them one by one. */
@@ -504,6 +569,8 @@ export type ExtensionToWebview =
 
 export type WebviewToExtension =
   | { type: 'ready' }
+  /** Show the Lineage output channel, which has Git's whole output for an error. */
+  | { type: 'showOutput' }
   /** Saves toolbar changes to the lineage.diff.* settings. */
   | { type: 'changeSettings'; settings: Partial<DiffViewSettings> }
   /** Saves the sizes after a drag (all of them: a size left out goes back to its default). */
@@ -550,5 +617,7 @@ export type WebviewToExtension =
   | { type: 'graphOpenFile'; sha: string; index: number }
   /** Graph: open a commit's page. */
   | { type: 'graphOpenCommit'; sha: string }
+  /** Graph: copy a commit's full hash. */
+  | { type: 'graphCopySha'; sha: string }
   /** File History Chart: open what the commit changed in the file. */
   | { type: 'historyChartOpen'; sha: string };

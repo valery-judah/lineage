@@ -131,18 +131,3 @@ export async function headCommits(git: GitRunner, root: string, limit: number): 
     .catch(() => '');
   return output.split('\n').filter(Boolean);
 }
-
-/** Local and remote branches that contain the commit. */
-export async function branchesContaining(
-  git: GitRunner,
-  root: string,
-  sha: string,
-): Promise<string[]> {
-  const output = await git
-    .run(['branch', '--all', '--contains', sha, '--format=%(refname)'], { cwd: root })
-    .catch(() => '');
-  return output
-    .split('\n')
-    .filter((name) => name && !name.endsWith('/HEAD'))
-    .map((name) => name.replace(/^refs\/(heads|remotes)\//, ''));
-}

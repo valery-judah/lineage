@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type {
+  DiffSide,
   DiffViewData,
   FileListPosition,
   HistoryPosition,
@@ -8,6 +9,9 @@ import type {
   StagingInfo,
   SyntaxTheme,
 } from '../../protocol/messages';
+import { joinFacts, plural, shortSha, versionLabel } from '../../protocol/text';
+import { PathLabel } from '../shared/files';
+import { VersionLabel } from '../shared/names';
 import { usePaneSizes } from '../shared/Sash';
 import { TextButton, ToolGroup, ToolSeparator } from '../shared/toolbar';
 import { onMessage, postMessage } from '../shared/vscode-api';
@@ -138,7 +142,7 @@ export function DiffApp() {
             </>
           )}
         </ToolGroup>
-        <span className="path">{data.path}</span>
+        <PathLabel path={data.path} />
         <span className="badge" title={modeTooltip(result)}>
           {modeLabel(result)}
         </span>
@@ -158,15 +162,19 @@ export function DiffApp() {
       </header>
       {settings.layout === 'inline' ? (
         <div className="side-headers single">
-          <div>
-            {data.before.label} → {data.after.label}
+          <div title={`${sideText(data.before)} → ${sideText(data.after)}`}>
+            <SideLabel side={data.before} /> → <SideLabel side={data.after} />
           </div>
         </div>
       ) : (
         <div className="side-headers">
-          <div>{data.before.label}</div>
+          <div title={sideText(data.before)}>
+            <SideLabel side={data.before} />
+          </div>
           <div />
-          <div>{data.after.label}</div>
+          <div title={sideText(data.after)}>
+            <SideLabel side={data.after} />
+          </div>
         </div>
       )}
       <FileDiff
@@ -267,6 +275,28 @@ function FileListControls({ list }: { list: FileListPosition }) {
   );
 }
 
+/** A side has no file in a version that exists; "none" versions say that themselves. */
+function missingNote(side: DiffSide): string | undefined {
+  return side.missing && side.version.kind !== 'none' ? 'no file in this version' : undefined;
+}
+
+/** A side's version, the file's path in it when it had another, and a note when it isn't there. */
+function sideText(side: DiffSide): string {
+  return joinFacts(versionLabel(side.version), side.path, missingNote(side));
+}
+
+/** A side's version as pages name it, its path when it had another, and a note when it isn't there. */
+function SideLabel({ side }: { side: DiffSide }) {
+  const missing = missingNote(side);
+  return (
+    <>
+      <VersionLabel version={side.version} />
+      {side.path && <span className="muted"> · {side.path}</span>}
+      {missing && <span className="missing-file"> · {missing}</span>}
+    </>
+  );
+}
+
 /** Older / Newer for stepping through the commits that changed the file, or the followed lines. */
 function HistoryControls({ history }: { history: HistoryPosition }) {
   const navigate = (direction: 'older' | 'newer') => postMessage({ type: 'navigate', direction });
@@ -287,10 +317,9 @@ function HistoryControls({ history }: { history: HistoryPosition }) {
       </TextButton>
       <span
         className="tool-count"
-        title={`${history.sha.slice(0, 7)} · ${history.author} · ${history.summary}`}
+        title={joinFacts(shortSha(history.sha), history.summary, history.author)}
       >
-        {history.count - history.index + 1}/{history.count}{' '}
-        {history.count === 1 ? 'commit' : 'commits'}
+        {history.count - history.index + 1}/{plural(history.count, 'commit')}
       </span>
       <TextButton
         disabled={!history.hasNewer}

@@ -1,9 +1,9 @@
 // Quick picks for choosing a commit from a file's history, or a branch or tag.
 import * as vscode from 'vscode';
-import { absoluteDate, relativeTime, shownTime } from '../blame/format';
+import { joinFacts, shortSha } from '../../protocol/text';
 import { dateFormat, dateSource } from '../blame/settings';
 import type { FileRevision, GitRef } from '../git/log';
-import { shortSha } from './context';
+import { absoluteDate, relativeTime, shownTime } from '../text/dates';
 
 export async function pickRevision(
   history: FileRevision[],
@@ -56,9 +56,12 @@ function refItems(refs: GitRef[], options: PickRefOptions): RefItem[] {
     });
   }
   if (options.head ?? true) {
+    const current = refs.find((ref) => ref.current);
     items.push({
       label: '$(git-commit) HEAD',
-      description: 'The last commit on the current branch',
+      description: current
+        ? `The last commit on ${current.name}, the current branch`
+        : 'The commit that’s checked out',
       ref: 'HEAD',
     });
   }
@@ -70,8 +73,11 @@ function refItems(refs: GitRef[], options: PickRefOptions): RefItem[] {
       items.push({ label: headings[ref.kind], kind: vscode.QuickPickItemKind.Separator });
     }
     items.push({
-      label: `${icons[ref.kind]} ${ref.name}`,
-      description: ref.time ? relativeTime(ref.time, now, locale) : '',
+      label: `${ref.current ? '$(check)' : icons[ref.kind]} ${ref.name}`,
+      description: joinFacts(
+        ref.current && 'current',
+        ref.time ? relativeTime(ref.time, now, locale) : undefined,
+      ),
       detail: ref.summary,
       ref: ref.name,
     });

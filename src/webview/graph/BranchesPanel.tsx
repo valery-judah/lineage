@@ -131,7 +131,7 @@ export function BranchesPanel({ refs, root, selected, onSelect }: Props) {
           title={current ? `HEAD is on ${current.name}` : 'HEAD is detached'}
           onClick={() => onSelect(selected === 'HEAD' ? undefined : 'HEAD')}
         >
-          <span className="tree-label">HEAD (Current Branch)</span>
+          <span className="tree-label">HEAD (current branch)</span>
         </button>
         {sections.map((section) => (
           <div key={section.key}>

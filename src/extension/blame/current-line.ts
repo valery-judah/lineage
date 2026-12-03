@@ -152,7 +152,7 @@ export class CurrentLineBlame implements vscode.Disposable {
       this.statusBar.text = `$(git-commit) ${formatTemplate(settings.statusBar.format, tokens)}`;
       this.statusBar.tooltip = hover;
       this.statusBar.command = {
-        title: commit.uncommitted ? 'Compare with HEAD' : 'Open changes',
+        title: commit.uncommitted ? 'Compare with HEAD' : 'Open Changes',
         command: OPEN_CHANGES_COMMAND,
         arguments: [args],
       };

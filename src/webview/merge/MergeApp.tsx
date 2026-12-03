@@ -1,11 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
 import type { MergeViewData, SyntaxTheme } from '../../protocol/messages';
+import { conflictsHeadingParts, operationStep, sideName } from '../../protocol/text';
 import { useDiffSettings } from '../diff/settings';
+import { Button } from '../shared/buttons';
 import { MenuCheck, PopupMenu } from '../shared/PopupMenu';
 import { Icon, IconButton, ToolGroup, ToolSeparator } from '../shared/toolbar';
 import { onMessage, postMessage } from '../shared/vscode-api';
 import { MergeEditor } from './merge-editor';
 import { type MergeProgress, progressText } from './merge-model';
+import { HeadingParts, SideName } from './sides';
 
 /** The merge tool for one conflicted file: yours │ result │ theirs. */
 export function MergeApp() {
@@ -77,6 +80,8 @@ export function MergeApp() {
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
+  const step = data?.operation && operationStep(data.operation);
+
   const apply = () => {
     const current = editor.current;
     if (!current) return;
@@ -110,7 +115,7 @@ export function MergeApp() {
             <span className="muted">Apply non-conflicting changes:</span>
             <button
               type="button"
-              title={`Apply every change only ${data.ours.name} made`}
+              title={`Apply every change only ${sideName(data.ours)} made`}
               onClick={() => editor.current?.applyNonConflicting('ours')}
             >
               Left
@@ -124,7 +129,7 @@ export function MergeApp() {
             </button>
             <button
               type="button"
-              title={`Apply every change only ${data.theirs.name} made`}
+              title={`Apply every change only ${sideName(data.theirs)} made`}
               onClick={() => editor.current?.applyNonConflicting('theirs')}
             >
               Right
@@ -140,8 +145,9 @@ export function MergeApp() {
             {progress && progress.simple > 0 ? ` (${progress.simple})` : ''}
           </button>
           <span className="grow" />
-          <span className="muted" title={data.path}>
-            {data.title}
+          <span className="merge-title muted" title={data.path}>
+            <HeadingParts parts={conflictsHeadingParts(data, 1) ?? []} />
+            {step && ` · ${step}`}
           </span>
           {progress && <span>{progressText(progress)}</span>}
           <PopupMenu
@@ -163,17 +169,17 @@ export function MergeApp() {
       {data && (
         <div className="merge-headers">
           <div className="merge-header" title={data.ours.detail}>
-            Changes from <strong>{data.ours.name}</strong>
-            <span className="muted"> · {data.ours.detail}</span>
+            Yours<span className="muted"> · </span>
+            <SideName side={data.ours} />
           </div>
           <div />
-          <div className="merge-header">
-            Result <span className="muted">· starts from the common ancestor; you can edit it</span>
+          <div className="merge-header" title="Starts from the common ancestor. You can edit it.">
+            Result<span className="muted"> · from the common ancestor</span>
           </div>
           <div />
           <div className="merge-header" title={data.theirs.detail}>
-            Changes from <strong>{data.theirs.name}</strong>
-            <span className="muted"> · {data.theirs.detail}</span>
+            Theirs<span className="muted"> · </span>
+            <SideName side={data.theirs} />
           </div>
         </div>
       )}
@@ -186,39 +192,28 @@ export function MergeApp() {
       </div>
       {data && (
         <footer className="merge-footer">
-          <button
-            type="button"
-            className="page-button"
+          <Button
             title={`Resolve the whole file with ${data.ours.detail}`}
             onClick={() => postMessage({ type: 'acceptSide', path: data.path, side: 'ours' })}
           >
             Accept Left
-          </button>
-          <button
-            type="button"
-            className="page-button"
+          </Button>
+          <Button
             title={`Resolve the whole file with ${data.theirs.detail}`}
             onClick={() => postMessage({ type: 'acceptSide', path: data.path, side: 'theirs' })}
           >
             Accept Right
-          </button>
+          </Button>
           <span className="grow" />
-          <button
-            type="button"
-            className="page-button"
+          <Button
             title="Close without changing the file"
             onClick={() => postMessage({ type: 'closeMerge' })}
           >
             Cancel
-          </button>
-          <button
-            type="button"
-            className="page-button primary"
-            title="Save the result to the file and mark it resolved"
-            onClick={apply}
-          >
+          </Button>
+          <Button primary title="Save the result to the file and mark it resolved" onClick={apply}>
             Apply
-          </button>
+          </Button>
         </footer>
       )}
     </div>

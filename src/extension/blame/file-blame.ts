@@ -168,7 +168,7 @@ export class FileBlameAnnotations implements vscode.Disposable {
     const documentBlame = await this.blame.get(document);
     if (!documentBlame) {
       void vscode.window.showInformationMessage(
-        "Can't show blame for this file: it isn't in a Git repository, or it's larger than lineage.blame.maxLines.",
+        'Can’t show blame for this file: it isn’t in a Git repository, or it’s larger than lineage.blame.maxLines.',
       );
       return false;
     }

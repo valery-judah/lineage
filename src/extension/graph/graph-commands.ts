@@ -2,12 +2,15 @@
 // tag, cherry-pick, revert, reset, compare) and on a branch or tag (switch, merge, rebase,
 // compare, delete). Operations that stop on conflicts offer the conflicts page.
 import * as vscode from 'vscode';
+import { refLabel, shortSha } from '../../protocol/text';
 import { gitErrorText } from '../git/runner';
+import { showError } from '../log';
 import { readConflictedFiles } from '../merge/conflict-state';
 import { showConflicts } from '../merge/merge-tool';
 import { showComparison } from '../revisions/compare-refs';
 import type { RevisionDeps } from '../revisions/context';
 import { WORKING_TREE } from '../revisions/pick';
+import { detachedSentence } from '../text/refs';
 
 /** What a right-click in the graph is on, from the row's or label's data-vscode-context. */
 export interface GraphMenuContext {
@@ -20,10 +23,6 @@ export interface GraphMenuContext {
 
 function contextOf(arg: unknown): GraphMenuContext {
   return arg && typeof arg === 'object' ? (arg as GraphMenuContext) : {};
-}
-
-function short(sha: string): string {
-  return sha.slice(0, 7);
 }
 
 /**
@@ -48,7 +47,7 @@ async function runChanging(
       );
       if (choice) await showConflicts(deps, root);
     } else {
-      void vscode.window.showErrorMessage(`Couldn't ${what}: ${gitErrorText(error)}`);
+      showError(`Couldn’t ${what}: ${gitErrorText(error)}`, error);
     }
     return false;
   }
@@ -73,24 +72,33 @@ export function validBranchName(deps: RevisionDeps, root: string) {
       await deps.git.run(['check-ref-format', '--branch', name.trim()], { cwd: root });
       return undefined;
     } catch {
-      return `“${name}” isn't a valid branch name.`;
+      return `“${name}” isn’t a valid branch name.`;
     }
   };
 }
 
 export async function switchToCommit(deps: RevisionDeps, arg: unknown): Promise<void> {
   const { root, sha } = contextOf(arg);
-  if (!root || !sha) return;
+  if (root && sha) await switchDetached(deps, root, sha, `the commit ${shortSha(sha)}`);
+}
+
+/** Asks, then checks out a commit or a tag without a branch: a detached HEAD. */
+async function switchDetached(
+  deps: RevisionDeps,
+  root: string,
+  target: string,
+  name: string,
+): Promise<void> {
   const choice = await vscode.window.showWarningMessage(
-    `Switch to commit ${short(sha)}?`,
+    `Switch to ${name}?`,
     {
       modal: true,
       detail:
-        'HEAD will point at the commit instead of a branch (a "detached HEAD"). Commits made there belong to no branch until you create one.',
+        'HEAD will point at the commit instead of a branch (a “detached HEAD”). Commits made there belong to no branch until you create one.',
     },
     'Switch',
   );
-  if (choice) await runChanging(deps, root, ['switch', '--detach', sha], `switch to ${short(sha)}`);
+  if (choice) await runChanging(deps, root, ['switch', '--detach', target], `switch to ${name}`);
 }
 
 export async function createBranchAt(deps: RevisionDeps, arg: unknown): Promise<void> {
@@ -98,45 +106,55 @@ export async function createBranchAt(deps: RevisionDeps, arg: unknown): Promise<
   const target = sha ?? ref;
   if (!root || !target) return;
   const name = await vscode.window.showInputBox({
-    title: `New branch at ${sha ? short(sha) : ref}`,
+    title: `New Branch at ${sha ? shortSha(sha) : ref}`,
     prompt: 'The new branch is checked out.',
     validateInput: validBranchName(deps, root),
   });
   if (!name) return;
-  await runChanging(deps, root, ['switch', '-c', name.trim(), target], `create ${name.trim()}`);
+  await runChanging(
+    deps,
+    root,
+    ['switch', '-c', name.trim(), target],
+    `create the branch ${name.trim()}`,
+  );
 }
 
 export async function createTagAt(deps: RevisionDeps, arg: unknown): Promise<void> {
   const { root, sha } = contextOf(arg);
   if (!root || !sha) return;
   const name = await vscode.window.showInputBox({
-    title: `New tag at ${short(sha)}`,
+    title: `New Tag at ${shortSha(sha)}`,
     validateInput: async (value) => {
       if (!value.trim()) return 'Enter a name.';
       try {
         await deps.git.run(['check-ref-format', `refs/tags/${value.trim()}`], { cwd: root });
         return undefined;
       } catch {
-        return `“${value}” isn't a valid tag name.`;
+        return `“${value}” isn’t a valid tag name.`;
       }
     },
   });
   if (!name) return;
-  await runChanging(deps, root, ['tag', name.trim(), sha], `create tag ${name.trim()}`);
+  await runChanging(deps, root, ['tag', name.trim(), sha], `create the tag ${name.trim()}`);
 }
 
 export async function cherryPickCommit(deps: RevisionDeps, arg: unknown): Promise<void> {
   const { root, sha } = contextOf(arg);
   if (!root || !sha) return;
   const mainline = (await isMerge(deps, root, sha)) ? ['-m', '1'] : [];
-  await runChanging(deps, root, ['cherry-pick', ...mainline, sha], `cherry-pick ${short(sha)}`);
+  await runChanging(deps, root, ['cherry-pick', ...mainline, sha], `cherry-pick ${shortSha(sha)}`);
 }
 
 export async function revertCommit(deps: RevisionDeps, arg: unknown): Promise<void> {
   const { root, sha } = contextOf(arg);
   if (!root || !sha) return;
   const mainline = (await isMerge(deps, root, sha)) ? ['-m', '1'] : [];
-  await runChanging(deps, root, ['revert', '--no-edit', ...mainline, sha], `revert ${short(sha)}`);
+  await runChanging(
+    deps,
+    root,
+    ['revert', '--no-edit', ...mainline, sha],
+    `revert ${shortSha(sha)}`,
+  );
 }
 
 export async function resetToCommit(deps: RevisionDeps, arg: unknown): Promise<void> {
@@ -167,13 +185,13 @@ export async function resetToCommit(deps: RevisionDeps, arg: unknown): Promise<v
     },
   ];
   const picked = await vscode.window.showQuickPick(modes, {
-    title: `Reset ${branch} to ${short(sha)}`,
-    placeHolder: 'What happens to the changes after this commit?',
+    title: `Reset ${branch} to ${shortSha(sha)}`,
+    placeHolder: 'Pick what happens to the changes after this commit',
   });
   if (!picked) return;
   if (picked.mode === '--hard') {
     const confirm = await vscode.window.showWarningMessage(
-      `Reset ${branch} to ${short(sha)} and discard every uncommitted change?`,
+      `Reset ${branch} to ${shortSha(sha)} and discard every uncommitted change?`,
       { modal: true, detail: 'Uncommitted changes can’t be brought back.' },
       'Reset',
     );
@@ -213,7 +231,7 @@ export async function switchToRef(deps: RevisionDeps, arg: unknown): Promise<voi
     await runChanging(deps, root, args, `switch to ${local}`);
     return;
   }
-  await switchToCommit(deps, { root, sha: ref });
+  await switchDetached(deps, root, ref, refKind === 'tag' ? `the tag ${ref}` : refLabel(ref));
 }
 
 export async function mergeRefIntoCurrent(deps: RevisionDeps, arg: unknown): Promise<void> {
@@ -228,14 +246,17 @@ export async function rebaseCurrentOntoRef(deps: RevisionDeps, arg: unknown): Pr
   if (!root || !ref) return;
   const branch = await currentBranch(deps, root);
   if (!branch) {
-    void vscode.window.showInformationMessage('Switch to a branch first: HEAD is detached.');
+    const head = await deps.git.run(['rev-parse', 'HEAD'], { cwd: root }).catch(() => '');
+    void vscode.window.showInformationMessage(
+      `Switch to a branch first: ${detachedSentence(head.trim() || undefined)}`,
+    );
     return;
   }
   const choice = await vscode.window.showWarningMessage(
     `Rebase ${branch} onto ${ref}?`,
     {
       modal: true,
-      detail: `The commits of ${branch} that ${ref} doesn't have are applied again on top of ${ref}, as new commits.`,
+      detail: `The commits of ${branch} that ${ref} doesn’t have are applied again on top of ${ref}, as new commits.`,
     },
     'Rebase',
   );
@@ -257,21 +278,21 @@ export async function deleteRef(deps: RevisionDeps, arg: unknown): Promise<void>
   }
   if (refKind === 'tag') {
     const choice = await vscode.window.showWarningMessage(
-      `Delete tag ${ref}?`,
+      `Delete the tag ${ref}?`,
       { modal: true, detail: 'Only the local tag is deleted; a pushed tag stays on the remote.' },
       'Delete',
     );
-    if (choice) await runChanging(deps, root, ['tag', '-d', ref], `delete tag ${ref}`);
+    if (choice) await runChanging(deps, root, ['tag', '-d', ref], `delete the tag ${ref}`);
     return;
   }
   if (refKind === 'remote') {
     void vscode.window.showInformationMessage(
-      `${ref} is a remote branch. Delete it on the remote with “git push --delete”.`,
+      `To delete the remote branch ${ref}, use “git push --delete”.`,
     );
     return;
   }
   const choice = await vscode.window.showWarningMessage(
-    `Delete branch ${ref}?`,
+    `Delete the branch ${ref}?`,
     { modal: true, detail: 'Its commits stay in the branches that contain them.' },
     'Delete',
   );
@@ -281,17 +302,17 @@ export async function deleteRef(deps: RevisionDeps, arg: unknown): Promise<void>
   } catch (error) {
     const message = gitErrorText(error);
     if (!/not fully merged/.test(message)) {
-      void vscode.window.showErrorMessage(`Couldn't delete ${ref}: ${message}`);
+      showError(`Couldn’t delete the branch ${ref}: ${message}`, error);
       return;
     }
     const force = await vscode.window.showWarningMessage(
-      `${ref} has commits no other branch has.`,
+      `The branch ${ref} has commits no other branch has.`,
       {
         modal: true,
         detail: 'Deleting it anyway leaves those commits without a branch; Git removes them later.',
       },
       'Delete Anyway',
     );
-    if (force) await runChanging(deps, root, ['branch', '-D', ref], `delete ${ref}`);
+    if (force) await runChanging(deps, root, ['branch', '-D', ref], `delete the branch ${ref}`);
   }
 }

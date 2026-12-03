@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { commitDescription, otherCommitter } from '../../../src/extension/views/describe';
+import { otherCommitter } from '../../../src/extension/text/people';
+import { commitDescription } from '../../../src/extension/views/describe';
 
 const bob = { author: 'Bob Okafor', authorEmail: 'bob@example.com' };
 
