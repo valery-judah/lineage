@@ -10,6 +10,7 @@ The root [README](../README.md) is the Marketplace page: what Lineage does, in s
 
 - [../CONTRIBUTING.md](../CONTRIBUTING.md) covers setup, commands, the webview preview, and the test repos.
 - [architecture.md](architecture.md) describes the tech stack, how the parts connect, and where each part lives.
+- [ui-conventions.md](ui-conventions.md) sets how the UI shows hashes, branches, people, dates, paths, and messages, and names the helpers and shared parts that do it. Follow it in new screens and text.
 - [publishing.md](publishing.md) lists what's still open before the first release, and how to package, install, and publish.
 
 ## Planning and history
