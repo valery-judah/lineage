@@ -25,6 +25,7 @@ import {
 } from '../git/worktrees';
 import { validBranchName } from '../graph/graph-commands';
 import { languageIdForPath } from '../languages';
+import { showError } from '../log';
 import { compareWithRevision } from '../revisions/compare';
 import type { RevisionDeps } from '../revisions/context';
 import { headVersion } from '../revisions/versions';
@@ -123,7 +124,7 @@ async function makeWorktree(
           });
         }
       } catch (error) {
-        throw new Error(`Couldn’t make the worktree: ${gitErrorText(error)}`);
+        throw new Error(`Couldn’t make the worktree: ${gitErrorText(error)}`, { cause: error });
       }
     },
   );
@@ -281,9 +282,7 @@ export async function newBranchWorktree(deps: RevisionDeps, root: string): Promi
     try {
       await moveChanges(deps.git, root, folder, name);
     } catch (error) {
-      void vscode.window.showErrorMessage(
-        `Made the worktree, but couldn’t move your changes: ${gitErrorText(error)}`,
-      );
+      showError(`Made the worktree, but couldn’t move your changes: ${gitErrorText(error)}`, error);
     }
   }
   await openNewWorktree(folder);
@@ -449,7 +448,9 @@ export async function deleteWorktree(
   try {
     await removeWorktree(deps.git, root, folder, force);
   } catch (error) {
-    throw new Error(`Couldn’t delete the worktree ${name}: ${gitErrorText(error)}`);
+    throw new Error(`Couldn’t delete the worktree ${name}: ${gitErrorText(error)}`, {
+      cause: error,
+    });
   }
   if (!worktree.branch) {
     vscode.window.setStatusBarMessage(`Deleted the worktree ${name}`, 4000);
@@ -502,7 +503,9 @@ export async function pruneWorktree(deps: RevisionDeps, root: string, folder: st
   try {
     await removeWorktree(deps.git, root, folder, worktree.locked !== undefined ? 2 : 1);
   } catch (error) {
-    throw new Error(`Couldn’t remove ${name}: ${gitErrorText(error)}`);
+    throw new Error(`Couldn’t remove the worktree ${name}: ${gitErrorText(error)}`, {
+      cause: error,
+    });
   }
   vscode.window.setStatusBarMessage(`Removed ${name} from the list of worktrees`, 4000);
 }
@@ -522,7 +525,7 @@ export async function findMovedFolder(deps: RevisionDeps, root: string, folder: 
   try {
     await repairWorktree(deps.git, root, moved);
   } catch (error) {
-    throw new Error(`Couldn’t repair the worktree: ${gitErrorText(error)}`);
+    throw new Error(`Couldn’t repair the worktree: ${gitErrorText(error)}`, { cause: error });
   }
   const listed = (await listWorktrees(deps.git, root)).some((worktree) =>
     samePath(worktree.path, moved),
@@ -536,7 +539,7 @@ export async function findMovedFolder(deps: RevisionDeps, root: string, folder: 
 /** Locks a worktree, so Git keeps it while its folder can't be found. */
 export async function lockWithReason(deps: RevisionDeps, root: string, folder: string) {
   const reason = await vscode.window.showInputBox({
-    title: `Lock the worktree ${path.basename(folder)}`,
+    title: `Lock Worktree ${path.basename(folder)}`,
     prompt:
       'Git keeps a locked worktree in its list when it can’t find the folder, such as on a drive that isn’t connected.',
     placeHolder: 'Reason (optional)',
@@ -545,7 +548,7 @@ export async function lockWithReason(deps: RevisionDeps, root: string, folder: s
   try {
     await lockWorktree(deps.git, root, folder, reason.trim());
   } catch (error) {
-    throw new Error(`Couldn’t lock the worktree: ${gitErrorText(error)}`);
+    throw new Error(`Couldn’t lock the worktree: ${gitErrorText(error)}`, { cause: error });
   }
 }
 
@@ -553,7 +556,7 @@ export async function unlock(deps: RevisionDeps, root: string, folder: string) {
   try {
     await unlockWorktree(deps.git, root, folder);
   } catch (error) {
-    throw new Error(`Couldn’t unlock the worktree: ${gitErrorText(error)}`);
+    throw new Error(`Couldn’t unlock the worktree: ${gitErrorText(error)}`, { cause: error });
   }
 }
 

@@ -56,11 +56,12 @@ describe('refVersion', () => {
 });
 
 describe('headVersion', () => {
-  it('names the branch HEAD is on, and no branch when HEAD is detached', async () => {
+  it('names the branch HEAD is on, or its commit when HEAD is detached', async () => {
     expect(await headVersion(git, dir)).toEqual({ kind: 'head', branch: 'main' });
+    const sha = run('rev-parse', 'HEAD').trim();
     run('checkout', '-q', '--detach');
     try {
-      expect(await headVersion(git, dir)).toEqual({ kind: 'head' });
+      expect(await headVersion(git, dir)).toEqual({ kind: 'head', sha });
     } finally {
       run('checkout', '-q', 'main');
     }

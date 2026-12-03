@@ -36,7 +36,8 @@ export function currentRepositoryRoot(gitApi: GitApi): string | undefined {
   if (revision) return revision.root;
   const repository =
     (uri?.scheme === 'file' ? gitApi.getRepository(uri) : null) ?? gitApi.repositories[0];
-  if (!repository) void vscode.window.showInformationMessage('No Git repository is open.');
+  if (!repository)
+    void vscode.window.showInformationMessage('Open a folder with a Git repository first.');
   return repository?.rootUri.fsPath;
 }
 

@@ -4,6 +4,7 @@
 import * as vscode from 'vscode';
 import { refLabel, shortSha } from '../../protocol/text';
 import { gitErrorText } from '../git/runner';
+import { showError } from '../log';
 import { readConflictedFiles } from '../merge/conflict-state';
 import { showConflicts } from '../merge/merge-tool';
 import { showComparison } from '../revisions/compare-refs';
@@ -46,7 +47,7 @@ async function runChanging(
       );
       if (choice) await showConflicts(deps, root);
     } else {
-      void vscode.window.showErrorMessage(`Couldn’t ${what}: ${gitErrorText(error)}`);
+      showError(`Couldn’t ${what}: ${gitErrorText(error)}`, error);
     }
     return false;
   }
@@ -105,7 +106,7 @@ export async function createBranchAt(deps: RevisionDeps, arg: unknown): Promise<
   const target = sha ?? ref;
   if (!root || !target) return;
   const name = await vscode.window.showInputBox({
-    title: `New branch at ${sha ? shortSha(sha) : ref}`,
+    title: `New Branch at ${sha ? shortSha(sha) : ref}`,
     prompt: 'The new branch is checked out.',
     validateInput: validBranchName(deps, root),
   });
@@ -122,7 +123,7 @@ export async function createTagAt(deps: RevisionDeps, arg: unknown): Promise<voi
   const { root, sha } = contextOf(arg);
   if (!root || !sha) return;
   const name = await vscode.window.showInputBox({
-    title: `New tag at ${shortSha(sha)}`,
+    title: `New Tag at ${shortSha(sha)}`,
     validateInput: async (value) => {
       if (!value.trim()) return 'Enter a name.';
       try {
@@ -185,7 +186,7 @@ export async function resetToCommit(deps: RevisionDeps, arg: unknown): Promise<v
   ];
   const picked = await vscode.window.showQuickPick(modes, {
     title: `Reset ${branch} to ${shortSha(sha)}`,
-    placeHolder: 'What happens to the changes after this commit?',
+    placeHolder: 'Pick what happens to the changes after this commit',
   });
   if (!picked) return;
   if (picked.mode === '--hard') {
@@ -301,7 +302,7 @@ export async function deleteRef(deps: RevisionDeps, arg: unknown): Promise<void>
   } catch (error) {
     const message = gitErrorText(error);
     if (!/not fully merged/.test(message)) {
-      void vscode.window.showErrorMessage(`Couldn’t delete the branch ${ref}: ${message}`);
+      showError(`Couldn’t delete the branch ${ref}: ${message}`, error);
       return;
     }
     const force = await vscode.window.showWarningMessage(

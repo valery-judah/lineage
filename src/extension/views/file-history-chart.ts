@@ -10,7 +10,8 @@ import type {
 } from '../../protocol/messages';
 import { dateFormat, dateSource } from '../blame/settings';
 import type { FileRevision } from '../git/log';
-import { log } from '../log';
+import { errorDetails, gitErrorText } from '../git/runner';
+import { log, showError, showLog } from '../log';
 import { showRevisionChanges } from '../revisions/commit-changes';
 import type { RevisionDeps } from '../revisions/context';
 import { getWebviewHtml, webviewResourceRoots } from '../webviews/html';
@@ -21,10 +22,6 @@ export const FILE_HISTORY_CHART_VIEW_ID = 'lineage.fileHistoryChart';
 
 /** Wait this long after switching editors, so flipping through tabs doesn't run git for each. */
 const FOLLOW_DELAY_MS = 150;
-
-function errorText(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
-}
 
 export class FileHistoryChartView implements vscode.WebviewViewProvider, vscode.Disposable {
   private view: vscode.WebviewView | undefined;
@@ -75,7 +72,7 @@ export class FileHistoryChartView implements vscode.WebviewViewProvider, vscode.
     view.webview.html = getWebviewHtml(view.webview, this.deps.extensionUri, 'historyChart');
     view.webview.onDidReceiveMessage((message: WebviewToExtension) => {
       void this.receive(message).catch((error: unknown) => {
-        void vscode.window.showErrorMessage(errorText(error));
+        showError(gitErrorText(error), error);
       });
     });
     view.onDidChangeVisibility(() => {
@@ -171,15 +168,16 @@ export class FileHistoryChartView implements vscode.WebviewViewProvider, vscode.
       const message = history.length === 0 ? `${file.workingPath} has no commits yet.` : undefined;
       return { data: { ...base, commits, ...(message && { message }) }, history };
     } catch (error) {
-      log(`File History Chart: ${errorText(error)}`);
-      const text = errorText(error).replace(/^git .*?failed \(exit code \d+\): /, '');
-      return { data: { ...base, commits: [], error: text }, history: [] };
+      log(`File History Chart: ${errorDetails(error)}`);
+      return { data: { ...base, commits: [], error: gitErrorText(error) }, history: [] };
     }
   }
 
   private async receive(message: WebviewToExtension): Promise<void> {
     if (message.type === 'ready') {
       await this.refresh();
+    } else if (message.type === 'showOutput') {
+      showLog();
     } else if (message.type === 'historyChartOpen') {
       const file = this.file;
       const index = this.history.findIndex((revision) => revision.sha === message.sha);

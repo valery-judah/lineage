@@ -1,7 +1,9 @@
 // The one layout of the Lineage views' tooltips: what the row is, its commit, the commit's
-// message, then facts as sentences. Each part can be left out; the order stays the same.
+// message, facts as sentences, then links to open the commit and copy its hash. Each part can be
+// left out; the order stays the same.
 import * as vscode from 'vscode';
 import { shortSha } from '../../protocol/text';
+import { COPY_SHA_COMMAND, commandLink, DETAILS_COMMAND } from '../blame/hover';
 import { dateFormat, dateSource } from '../blame/settings';
 import type { Autolink } from '../remotes/autolinks';
 import { appendLinkedText } from '../remotes/issue-links';
@@ -27,6 +29,8 @@ export interface TooltipContent {
   autolinks?: readonly Autolink[];
   /** Sentences after the message. */
   facts?: readonly Line[];
+  /** The repository of `commit`. With it, the tooltip ends with Open Changes · Copy Hash. */
+  root?: string | undefined;
 }
 
 type Writer = (tooltip: vscode.MarkdownString) => void;
@@ -77,8 +81,22 @@ export function rowTooltip(content: TooltipContent): vscode.MarkdownString {
     ]);
   }
   blocks.push(present(content.facts).map(lineWriter));
+  const { root } = content;
+  if (commit && root) {
+    blocks.push([
+      (tooltip) => {
+        tooltip.appendMarkdown('---\n\n');
+        tooltip.appendMarkdown(
+          commandLink('$(diff) Open Changes', DETAILS_COMMAND, { root, sha: commit.sha }),
+        );
+        tooltip.appendMarkdown(' · ');
+        tooltip.appendMarkdown(commandLink('$(copy) Copy Hash', COPY_SHA_COMMAND, commit.sha));
+      },
+    ]);
+  }
 
   const tooltip = new vscode.MarkdownString('', true);
+  if (commit && root) tooltip.isTrusted = { enabledCommands: [DETAILS_COMMAND, COPY_SHA_COMMAND] };
   let first = true;
   for (const block of blocks) {
     if (block.length === 0) continue;

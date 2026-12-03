@@ -24,7 +24,7 @@ All notable changes to Lineage are listed here.
 - A comparison page's toolbar shows the two versions once, such as `main → Working Tree`, where it repeated them after the title.
 - Hashes on commit and comparison pages and in the commit graph's details lose the gray box VS Code drew around them.
 - A file's line counts on commit and comparison pages say what they count on hover: "12 lines added, 3 deleted".
-- The diff viewer names each side as the other pages do: branches and tags in colored pills, HEAD with the branch it's on, and a commit's hash in gray. The side labels are larger, and the toolbar shows the file's name, then its folder in gray.
+- The diff viewer names each side as the other pages do: branches and tags in colored pills, HEAD with the branch it's on (or "HEAD detached at 142711e"), and a commit's hash in gray. The side labels are larger, and the toolbar shows the file's name, then its folder in gray.
 - Loading and empty texts in Lineage's pages are centered.
 - Commit pages show the branches and tags that contain the commit, as pills. The parents' hashes are links to their pages, also on stash pages. **Copy SHA** and **Open on Remote** became icon buttons; the copy button's tooltip says **Copy Hash**.
 - Comparison pages show branches and tags as pills in the toolbar and above the commit lists, with the current branch filled. A merge commit's **Compare with** buttons are pills.
@@ -42,6 +42,10 @@ All notable changes to Lineage are listed here.
 - A branch checked out in another worktree names the worktree's folder in its tooltip, where it gave the full path.
 - Branch pickers mark the current branch with a check mark and "current". HEAD's description names the branch it's on, and doesn't call a detached HEAD the current branch.
 - The authors CodeLens says `edited` for uncommitted or unsaved edits, such as `Alice Ng +2 · edited`, where it showed `*`.
+- Git's errors show in one line: what failed, then Git's first error line, with the files Git lists after it. **Show Output** opens the Lineage output channel with the command and Git's whole output; the commit graph's and the File History Chart's error notices have it too. Messages said "git … failed (exit code 1)" or showed all of Git's output.
+- With no folder or no Git repository open, the Changes, Commits, Branches, Worktrees, and Stashes views say so and offer **Open Folder**, where they were empty.
+- The tooltips of commits, branches, and worktrees in the sidebar end with **Open Changes** and **Copy Hash**. The blame hover's links say **Open Changes**, **Copy Hash**, and **Open on Remote**, where they said "Open changes", "Copy SHA", and "Open on remote".
+- Titles of pickers and input boxes use Title Case, as VS Code does: **New Branch at 142711e**, **Compare with Commit**, **Rename Branch feature/search**. Messages name a file by its path from the repository root.
 - Messages name the kind of thing first, without quotes: "Delete the branch feature/search?", "The branch main already exists.", "The commit 142711e isn't on origin yet". Text that people wrote, such as a stash's message, stays in quotes. Messages and setting descriptions use typographic apostrophes and ellipses.
 - The merge tool's pane titles name the sides as the conflicts page does: "Yours · main", "Result · from the common ancestor", "Theirs · ddae264 Add priority field". They said "Changes from main" with a long description, which is now the tooltip.
 

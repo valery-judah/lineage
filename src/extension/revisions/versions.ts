@@ -22,13 +22,19 @@ export function commitVersion(
   };
 }
 
-/** HEAD, with the branch it's on; a detached HEAD has none. */
+/** HEAD, with the branch it's on, or with its commit when HEAD is detached. */
 export async function headVersion(git: GitRunner, root: string): Promise<Version> {
   const branch = await git.run(['symbolic-ref', '--quiet', '--short', 'HEAD'], { cwd: root }).then(
     (output) => output.trim(),
     () => '',
   );
-  return branch ? { kind: 'head', branch } : { kind: 'head' };
+  if (branch) return { kind: 'head', branch };
+  // A repository with no commits has no HEAD commit either.
+  const sha = await git.run(['rev-parse', '--verify', '--quiet', 'HEAD'], { cwd: root }).then(
+    (output) => output.trim(),
+    () => '',
+  );
+  return sha ? { kind: 'head', sha } : { kind: 'head' };
 }
 
 /**

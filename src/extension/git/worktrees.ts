@@ -273,7 +273,8 @@ export async function moveChanges(
     await git.run(['stash', 'apply', '--index', sha], { cwd: to });
   } catch (error) {
     throw new Error(
-      `Couldn’t apply the changes in ${to}: ${gitErrorText(error)} They’re in the stash “${message}”.`,
+      `Couldn’t apply the changes in ${to}, so they’re still in the stash “${message}”: ${gitErrorText(error)}`,
+      { cause: error },
     );
   }
   // Drop it by its place in the list, looked up again: the list may have changed meanwhile.

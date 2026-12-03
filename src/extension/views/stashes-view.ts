@@ -182,7 +182,7 @@ export class StashesView implements vscode.TreeDataProvider<StashesNode>, vscode
     const { root, stash } = node;
     const valid = validBranchName(this.deps, root);
     const input = await vscode.window.showInputBox({
-      title: `New branch from the stash “${stash.message}”`,
+      title: `New Branch from Stash “${stash.message}”`,
       prompt: `The branch starts at ${shortSha(stash.base)}, the commit the stash was made on. It’s checked out, and the stash is applied there and dropped.`,
       validateInput: async (value) =>
         (await valid(value)) ??
@@ -221,7 +221,7 @@ export class StashesView implements vscode.TreeDataProvider<StashesNode>, vscode
       return await running;
     } catch (error) {
       if (error instanceof PartlyDoneError) throw error;
-      throw new Error(`${failed}: ${gitErrorText(error)}`);
+      throw new Error(`${failed}: ${gitErrorText(error)}`, { cause: error });
     } finally {
       this.refresh();
     }
@@ -293,7 +293,7 @@ export class StashesView implements vscode.TreeDataProvider<StashesNode>, vscode
       void vscode.window.showInformationMessage(NOTHING_TO_STASH[picked.scope]);
     } else if (result.changesLeft) {
       void vscode.window.showWarningMessage(
-        `Git made the stash, but couldn’t take all the changes out of the working tree, so some are still there too. The stash has all of them. ${result.changesLeft}`,
+        `Git made the stash with all the changes, but couldn’t take some of them out of the working tree: ${result.changesLeft}`,
       );
     }
   }

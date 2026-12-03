@@ -46,7 +46,7 @@ export async function compareRefs(deps: RevisionDeps): Promise<void> {
     listRefs(deps.git, root),
     currentBranch(deps.git, root),
   ]);
-  const first = await pickRefOrCompareWithCurrent(refs, 'Compare: pick the older version', current);
+  const first = await pickRefOrCompareWithCurrent(refs, 'Compare: Pick the Older Version', current);
   if (!first) return;
   const target = first.withCurrent
     ? current
@@ -63,7 +63,7 @@ export async function compareWithCurrentBranch(deps: RevisionDeps): Promise<void
     listRefs(deps.git, root),
     currentBranch(deps.git, root),
   ]);
-  const base = await pickRef(refs, `Compare with ${current} (the current branch)…`, {
+  const base = await pickRef(refs, `Compare with ${current} (Current Branch)…`, {
     head: false,
     exclude: current,
   });

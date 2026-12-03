@@ -117,7 +117,7 @@ export class BranchesView implements vscode.TreeDataProvider<BranchesNode>, vsco
   getTreeItem(node: BranchesNode): vscode.TreeItem {
     switch (node.kind) {
       case 'branch':
-        return branchItem(node.branch);
+        return branchItem(node.root, node.branch);
       case 'incoming': {
         const { branch } = node;
         const item = new vscode.TreeItem('Incoming', vscode.TreeItemCollapsibleState.Collapsed);
@@ -330,7 +330,7 @@ export class BranchesView implements vscode.TreeDataProvider<BranchesNode>, vsco
     const { root, branch } = node;
     const valid = graphCommands.validBranchName(this.deps, root);
     const input = await vscode.window.showInputBox({
-      title: `Rename the branch ${branch.name}`,
+      title: `Rename Branch ${branch.name}`,
       value: branch.name,
       validateInput: async (value) => {
         const name = value.trim();
@@ -350,7 +350,9 @@ export class BranchesView implements vscode.TreeDataProvider<BranchesNode>, vsco
     try {
       await renameBranch(this.deps.git, root, branch.name, name);
     } catch (error) {
-      throw new Error(`Couldn’t rename ${branch.name}: ${gitErrorText(error)}`);
+      throw new Error(`Couldn’t rename the branch ${branch.name}: ${gitErrorText(error)}`, {
+        cause: error,
+      });
     } finally {
       this.refresh();
     }
@@ -395,7 +397,9 @@ export class BranchesView implements vscode.TreeDataProvider<BranchesNode>, vsco
     try {
       deleted = await deleteBranch(this.deps.git, root, branch.name, force);
     } catch (error) {
-      throw new Error(`Couldn’t delete ${branch.name}: ${gitErrorText(error)}`);
+      throw new Error(`Couldn’t delete the branch ${branch.name}: ${gitErrorText(error)}`, {
+        cause: error,
+      });
     } finally {
       this.refresh();
     }
@@ -408,7 +412,9 @@ export class BranchesView implements vscode.TreeDataProvider<BranchesNode>, vsco
     try {
       await restoreBranch(this.deps.git, root, deleted);
     } catch (error) {
-      throw new Error(`Couldn’t restore ${branch.name}: ${gitErrorText(error)}`);
+      throw new Error(`Couldn’t restore the branch ${branch.name}: ${gitErrorText(error)}`, {
+        cause: error,
+      });
     } finally {
       this.refresh();
     }
@@ -508,7 +514,7 @@ async function offerWorktree(name: string, worktree: string): Promise<void> {
   }
 }
 
-function branchItem(branch: Branch): vscode.TreeItem {
+function branchItem(root: string, branch: Branch): vscode.TreeItem {
   const item = new vscode.TreeItem(branch.name, vscode.TreeItemCollapsibleState.Collapsed);
   const locale = vscode.env.language;
   const time = shownTime(branch, dateSource());
@@ -527,6 +533,7 @@ function branchItem(branch: Branch): vscode.TreeItem {
       after: branch.current ? ', the current branch' : undefined,
     },
     commit: branch,
+    root,
     message: branch.summary,
     facts: [
       trackingSentence(branch),

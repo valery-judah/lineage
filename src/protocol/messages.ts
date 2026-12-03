@@ -17,8 +17,11 @@ export type Version =
   | CommitVersion
   /** A branch, a remote branch, or a tag; `current` for the branch checked out. */
   | { kind: 'branch' | 'remote' | 'tag'; name: string; current?: boolean }
-  /** The commit checked out, by Git's name for it, with its branch unless HEAD is detached. */
-  | { kind: 'head'; branch?: string }
+  /**
+   * The commit checked out, by Git's name for it, with its branch, or with its hash when HEAD is
+   * detached.
+   */
+  | { kind: 'head'; branch?: string; sha?: string }
   /** The index: what the next commit takes. */
   | { kind: 'staged' }
   /** The files on disk; `unsaved` when the editor has edits that aren't saved. */
@@ -566,6 +569,8 @@ export type ExtensionToWebview =
 
 export type WebviewToExtension =
   | { type: 'ready' }
+  /** Show the Lineage output channel, which has Git's whole output for an error. */
+  | { type: 'showOutput' }
   /** Saves toolbar changes to the lineage.diff.* settings. */
   | { type: 'changeSettings'; settings: Partial<DiffViewSettings> }
   /** Saves the sizes after a drag (all of them: a size left out goes back to its default). */
