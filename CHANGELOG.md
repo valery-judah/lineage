@@ -17,7 +17,7 @@ All notable changes to Lineage are listed here.
 - The conflicts page lists conflicts that Git leaves without a merge, rebase, cherry-pick, or revert, such as when a stash doesn't apply cleanly. Before, it said there was nothing to merge.
 - The current branch in the Commits view says "origin/main is gone" when its upstream branch was deleted on the remote, as the Branches view does. Its tooltip uses the Branches view's words: "Tracking origin/main: 2 commits to push, 1 to pull."
 - A stash made on a detached HEAD shows the commit it was made on, such as `detached at 8c4fc0a`.
-- Hashes in messages, titles, and conflict names are always 7 characters long.
+- Hashes in messages, titles, conflict names, and the commit graph are always 7 characters long; the graph showed 8.
 - The diff viewer names the older side of a commit's change by the parent's own hash and subject, such as `b25af39 · Handle empty input in truncate()`, where it said `142711e^`. The newer side adds the commit's subject, author, and age. Commit pages name the parent the same way: `b25af39 → 142711e`.
 - The files on disk are called Working Tree everywhere; the diff viewer said "Working copy". A side whose version doesn't have the file says "no file in this version", where it said "(file not there)".
 - On a merge commit's **Conflict resolutions** page, the tooltip of a file's "vs second parent" tag gives the parent's subject too.
@@ -29,7 +29,10 @@ All notable changes to Lineage are listed here.
 - Commit pages show the branches and tags that contain the commit, as pills. The parents' hashes are links to their pages, also on stash pages. **Copy SHA** and **Open on Remote** became icon buttons; the copy button's tooltip says **Copy Hash**.
 - Comparison pages show branches and tags as pills in the toolbar and above the commit lists, with the current branch filled. A merge commit's **Compare with** buttons are pills.
 - A renamed file in commit and comparison pages shows "renamed from utils.py" after its folder, and the line counts stay at the right end of the file list. Files in a commit page are separated by one line, where there were two.
-- A file whose diff can't be computed shows the error in a red box.
+- A file whose diff can't be computed, and a commit graph that can't read its commits, show the error in a red box.
+- The commit graph's branch and tag labels use the pills of the other pages: each kind has its own color, where a label took the color of its line, and the current branch is filled.
+- The commit graph's details show the hash with a copy button, the commit's age before its date, and the branches that contain it as pills, which wrap. A renamed file says where it came from.
+- **Copy Commit SHA** is now called **Copy Commit Hash**.
 
 ### Fixed
 

@@ -37,9 +37,12 @@ export function StatusLetter({ status }: { status: string }) {
 export function PathLabel({
   path,
   previousPath,
+  title,
 }: {
   path: string;
   previousPath?: string | undefined;
+  /** In place of the path on hover. */
+  title?: string;
 }) {
   const { name, folder } = splitPath(path);
   const renamed = previousPath !== undefined && previousPath !== path;
@@ -47,7 +50,10 @@ export function PathLabel({
     .filter(Boolean)
     .join(', ');
   return (
-    <span className="path-label" title={renamed ? `${path}\nRenamed from ${previousPath}` : path}>
+    <span
+      className="path-label"
+      title={title ?? (renamed ? `${path}\nRenamed from ${previousPath}` : path)}
+    >
       <span className="path-name">{name}</span>
       {detail && <span className="path-detail">{detail}</span>}
     </span>

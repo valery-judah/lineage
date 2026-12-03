@@ -171,6 +171,11 @@ code {
   padding-left: var(--space-2);
 }
 
+/* A pill that shows only its icon, such as a tag when the graph hides tag names. */
+.ref-pill.icon-only {
+  padding-right: var(--space-2);
+}
+
 .ref-pill > .codicon {
   flex: none;
   color: var(--pill-icon-color);
@@ -1972,45 +1977,25 @@ button.hash:hover {
   overflow: hidden;
 }
 
+/* A commit's branch and tag pills. In a row they give way to the message: the names are cut,
+   down to the icons. */
 .graph-refs {
   display: inline-flex;
   flex: 0 1000 auto;
-  gap: 4px;
+  gap: var(--space-2);
   min-width: 0;
   overflow: hidden;
 }
 
-.graph-ref {
-  display: inline-flex;
-  gap: 3px;
-  align-items: center;
+.graph-subject .ref-pill {
+  min-width: 24px;
   max-width: 180px;
-  padding: 0 5px;
-  border: 1px solid color-mix(in srgb, var(--ref-color) 70%, transparent);
-  border-radius: 9px;
-  background: color-mix(in srgb, var(--ref-color) 14%, transparent);
-  color: var(--vscode-foreground);
-  font-size: 0.9em;
-  line-height: 16px;
 }
 
-.graph-ref.current {
-  background: color-mix(in srgb, var(--ref-color) 40%, transparent);
-  font-weight: 600;
-}
-
-.graph-ref.remote {
-  border-style: dashed;
-}
-
-.graph-ref.tag {
-  border-color: var(--vscode-descriptionForeground);
-  background: none;
-}
-
-.graph-ref-name {
-  overflow: hidden;
-  text-overflow: ellipsis;
+/* In the details, they wrap. */
+.graph-commit-meta > .graph-refs {
+  flex-wrap: wrap;
+  overflow: visible;
 }
 
 .ref-icon.codicon {
@@ -2019,7 +2004,12 @@ button.hash:hover {
 }
 
 .graph-hash {
-  font-family: var(--vscode-editor-font-family);
+  font-family: var(--font-code);
+  font-size: var(--text-s);
+}
+
+.graph-error {
+  padding: var(--space-4);
 }
 
 .graph-note {
@@ -2073,11 +2063,6 @@ button.hash:hover {
 
 .graph-file:hover {
   background: var(--vscode-list-hoverBackground);
-}
-
-.graph-file-dir {
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 .graph-commit {

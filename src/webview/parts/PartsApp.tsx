@@ -94,6 +94,7 @@ export function PartsApp() {
           <RefPill kind="branch" name="feature/search" />
           <RefPill kind="remote" name="origin/main" />
           <RefPill kind="tag" name="v1.1.0" />
+          <RefPill kind="tag" name="v1.1.0" nameHidden />
           <RefPill kind="head" name="HEAD" />
           <RefPill kind="staged" name="Staged" />
           <RefPill kind="workingTree" name="Working Tree" />

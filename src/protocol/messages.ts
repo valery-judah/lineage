@@ -489,10 +489,12 @@ export interface GraphCommitDetails {
   author: string;
   authorEmail: string;
   date: string;
+  /** "4 days ago". */
+  ago: string;
   /** "Committed by Carol Diaz <carol@example.com>, Feb 21, 2026", when separate. */
   separateCommit?: string;
-  /** Branches (local and remote) that contain the commit. */
-  branches: string[];
+  /** Local and remote branches that contain the commit, the current branch first. */
+  branches: ContainingRef[];
   /** Changes against the first parent. */
   files: CommitFile[];
 }
@@ -608,5 +610,7 @@ export type WebviewToExtension =
   | { type: 'graphOpenFile'; sha: string; index: number }
   /** Graph: open a commit's page. */
   | { type: 'graphOpenCommit'; sha: string }
+  /** Graph: copy a commit's full hash. */
+  | { type: 'graphCopySha'; sha: string }
   /** File History Chart: open what the commit changed in the file. */
   | { type: 'historyChartOpen'; sha: string };

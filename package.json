@@ -90,7 +90,7 @@
       },
       {
         "command": "lineage.copySha",
-        "title": "Copy Commit SHA",
+        "title": "Copy Commit Hash",
         "category": "Lineage"
       },
       {

@@ -1,4 +1,6 @@
 import type { GraphCommit, GraphRef } from '../../protocol/messages';
+import { shortSha } from '../../protocol/text';
+import { RefPill } from '../shared/names';
 import type { GraphRow as LaneRow } from './lanes';
 import type { GraphOptions } from './options';
 
@@ -92,42 +94,35 @@ export function RefIcon({ kind }: { kind: GraphRef['kind'] }) {
   return <span className={`ref-icon codicon codicon-${REF_ICONS[kind]}`} aria-hidden="true" />;
 }
 
-/** The branch and tag labels of a commit. */
+/** The branch and tag labels of a commit, as pills with the right-click menu of a branch or tag. */
 export function RefLabels({
   refs,
   root,
-  color,
   tagNames,
 }: {
   refs: readonly GraphRef[];
   root: string;
-  color: string;
   tagNames: boolean;
 }) {
   return (
     <span className="graph-refs">
-      {refs.map((ref) => {
-        const showName = ref.kind !== 'tag' || tagNames;
-        return (
-          <span
-            key={`${ref.kind}:${ref.name}`}
-            className={`graph-ref ${ref.kind}${ref.current ? ' current' : ''}`}
-            style={{ '--ref-color': color } as React.CSSProperties}
-            title={`${ref.kind === 'tag' ? 'Tag' : ref.kind === 'remote' ? 'Remote branch' : ref.current ? 'Current branch' : 'Branch'} ${ref.name}`}
-            data-vscode-context={JSON.stringify({
-              webviewSection: 'ref',
-              root,
-              ref: ref.name,
-              refKind: ref.kind,
-              current: Boolean(ref.current),
-              preventDefaultContextMenuItems: true,
-            })}
-          >
-            <RefIcon kind={ref.kind} />
-            {showName && <span className="graph-ref-name">{ref.name}</span>}
-          </span>
-        );
-      })}
+      {refs.map((ref) => (
+        <RefPill
+          key={`${ref.kind}:${ref.name}`}
+          kind={ref.kind}
+          name={ref.name}
+          current={ref.current === true}
+          nameHidden={ref.kind === 'tag' && !tagNames}
+          context={{
+            webviewSection: 'ref',
+            root,
+            ref: ref.name,
+            refKind: ref.kind,
+            current: Boolean(ref.current),
+            preventDefaultContextMenuItems: true,
+          }}
+        />
+      ))}
     </span>
   );
 }
@@ -172,12 +167,7 @@ export function CommitRow({
     options.highlight.mine && mine && 'mine',
   ].filter(Boolean);
   const labels = refs.length > 0 && (
-    <RefLabels
-      refs={refs}
-      root={root}
-      color={laneColor(row?.color ?? 0)}
-      tagNames={options.tagNames}
-    />
+    <RefLabels refs={refs} root={root} tagNames={options.tagNames} />
   );
   return (
     <div
@@ -216,7 +206,7 @@ export function CommitRow({
         </div>
       )}
       {options.columns.date && <div className="graph-date">{commit.date}</div>}
-      {options.columns.hash && <div className="graph-hash">{commit.sha.slice(0, 8)}</div>}
+      {options.columns.hash && <div className="graph-hash">{shortSha(commit.sha)}</div>}
     </div>
   );
 }

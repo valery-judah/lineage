@@ -58,7 +58,9 @@ const languageIds = {
 const conflictRepos = ['merge-conflict', 'rebase-conflict'];
 const graphRepos = ['graph', 'history'];
 const graphGit = await import(pathToFileURL(join(root, 'out/graph/graph/graph-git.mjs')).href);
-const { commitDetails } = await import(pathToFileURL(join(root, 'out/graph/git/commits.mjs')).href);
+const { commitDetails, refsContaining } = await import(
+  pathToFileURL(join(root, 'out/graph/git/commits.mjs')).href
+);
 const { readChartCommits } = await import(
   pathToFileURL(join(root, 'out/graph/views/history-chart-data.mjs')).href
 );
@@ -817,7 +819,11 @@ async function graphData(repo, filters, limit) {
 async function graphDetails(repo, sha) {
   const git = repoGit(repo);
   const cwd = join(root, 'test/repos', repo);
-  const details = await commitDetails(git, cwd, sha);
+  const [details, branches] = await Promise.all([
+    commitDetails(git, cwd, sha),
+    refsContaining(git, cwd, sha, { tags: false }),
+  ]);
+  const days = Math.round((details.authorTime - Date.now()) / 86_400_000);
   return {
     sha: details.sha,
     parents: details.parents,
@@ -825,7 +831,8 @@ async function graphDetails(repo, sha) {
     author: details.author,
     authorEmail: details.authorEmail,
     date: shortDate(details.authorTime),
-    branches: await graphGit.branchesContaining(git, cwd, sha),
+    ago: new Intl.RelativeTimeFormat('en', { numeric: 'auto' }).format(days, 'day'),
+    branches,
     files: details.files,
   };
 }

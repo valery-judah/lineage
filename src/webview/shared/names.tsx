@@ -29,25 +29,39 @@ const PILLS: Record<PillKind, { icon?: string; word?: string }> = {
 
 const COLORED: ReadonlySet<PillKind> = new Set(['branch', 'remote', 'tag']);
 
-/** A branch, remote branch, tag, or other named version as a pill. The current branch is filled. */
+/**
+ * A branch, remote branch, tag, or other named version as a pill. The current branch is filled.
+ * With `nameHidden`, only the icon shows and the tooltip names it. `context` is what VS Code's
+ * right-click menu gets (data-vscode-context).
+ */
 export function RefPill({
   kind,
   name,
   current,
+  nameHidden,
+  context,
 }: {
   kind: PillKind;
   name: string;
   current?: boolean;
+  nameHidden?: boolean;
+  context?: Record<string, unknown>;
 }) {
   const { icon, word } = PILLS[kind];
-  const classes = ['ref-pill', COLORED.has(kind) && kind, current && 'current'];
+  const classes = [
+    'ref-pill',
+    COLORED.has(kind) && kind,
+    current && 'current',
+    nameHidden && 'icon-only',
+  ];
   return (
     <span
       className={classes.filter(Boolean).join(' ')}
       title={word && `${current ? 'Current branch' : word} ${name}`}
+      data-vscode-context={context && JSON.stringify(context)}
     >
       {icon && <Icon name={icon} />}
-      <span className="ref-pill-name">{name}</span>
+      {!nameHidden && <span className="ref-pill-name">{name}</span>}
     </span>
   );
 }
