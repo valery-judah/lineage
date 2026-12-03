@@ -14,6 +14,7 @@ import type { RevisionDeps } from '../revisions/context';
 import { revisionUri } from '../revisions/revision-documents';
 import { committedLines } from './committed-lines';
 import { commitItem } from './items';
+import { rowTooltip } from './tooltip';
 import { type TrackedFile, trackedFileOf } from './tracked-file';
 
 /** The lines the view follows. */
@@ -110,7 +111,10 @@ export class LineHistoryView
     if (node.kind === 'uncommitted') {
       const item = new vscode.TreeItem('Uncommitted changes');
       item.id = 'lineHistory:uncommitted';
-      item.tooltip = 'Compare the working copy with HEAD';
+      item.tooltip = rowTooltip({
+        title: { icon: 'circle-outline', name: 'Uncommitted changes' },
+        facts: ['Click to compare the file in the working tree with HEAD.'],
+      });
       item.iconPath = new vscode.ThemeIcon('circle-outline');
       item.command = {
         command: 'lineage.lineHistory.openChanges',

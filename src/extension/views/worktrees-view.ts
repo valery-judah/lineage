@@ -5,8 +5,8 @@
 // and when another window's file says what it has open changed (see open-windows.ts).
 import * as path from 'node:path';
 import * as vscode from 'vscode';
-import { joinFacts, plural, shortSha, splitPath } from '../../protocol/text';
-import { dateFormat, dateSource } from '../blame/settings';
+import { plural } from '../../protocol/text';
+import { dateSource } from '../blame/settings';
 import { gitErrorText } from '../git/runner';
 import type { Repository } from '../git/vscode-git';
 import {
@@ -18,7 +18,7 @@ import {
 } from '../git/worktrees';
 import * as graphCommands from '../graph/graph-commands';
 import { currentRepositoryRoot, type RevisionDeps } from '../revisions/context';
-import { absoluteDate, shownTime } from '../text/dates';
+import { shownTime } from '../text/dates';
 import { operationSentence } from '../text/operations';
 import { detachedSentence } from '../text/refs';
 import { trackingSentence } from '../text/tracking';
@@ -30,7 +30,8 @@ import {
   type WorktreeInfo,
   worktreeDescription,
 } from '../worktrees/worktree-info';
-import { STATUS_NAMES, statusFileUri } from './items';
+import { fileRow } from './items';
+import { rowTooltip } from './tooltip';
 
 export type WorktreesNode =
   | { kind: 'worktree'; root: string; info: WorktreeInfo }
@@ -394,14 +395,6 @@ function worktreeItem(info: WorktreeInfo): vscode.TreeItem {
 
 function worktreeTooltip(info: WorktreeInfo): vscode.MarkdownString {
   const { worktree, branch } = info;
-  const tooltip = new vscode.MarkdownString('', true);
-  tooltip.appendMarkdown(`$(${commands.worktreeIcon(info)}) **`);
-  tooltip.appendText(info.name);
-  tooltip.appendMarkdown('**');
-  if (worktree.main) tooltip.appendMarkdown(', the main worktree');
-  tooltip.appendMarkdown('  \n');
-  tooltip.appendText(worktree.path);
-
   const lines: string[] = [];
   if (info.missing) {
     lines.push(
@@ -433,43 +426,32 @@ function worktreeTooltip(info: WorktreeInfo): vscode.MarkdownString {
     const unsaved = window.unsaved > 0 ? `, with ${plural(window.unsaved, 'unsaved file')}` : '';
     lines.push(`Open in ${name}${unsaved}.`);
   }
-  for (const line of lines) {
-    tooltip.appendMarkdown('\n\n');
-    tooltip.appendText(line);
-  }
-
-  if (branch) {
-    const locale = vscode.env.language;
-    const time = shownTime(branch, dateSource());
-    tooltip.appendMarkdown('\n\n');
-    tooltip.appendText(branch.summary || '(no message)');
-    tooltip.appendMarkdown('  \n$(person) ');
-    tooltip.appendText(`${branch.author}, ${absoluteDate(time, locale, dateFormat())}`);
-    tooltip.appendMarkdown(` · $(git-commit) \`${shortSha(branch.sha)}\``);
-  }
-  return tooltip;
+  return rowTooltip({
+    title: {
+      icon: commands.worktreeIcon(info),
+      name: info.name,
+      after: worktree.main ? ', the main worktree' : undefined,
+    },
+    lines: [worktree.path],
+    commit: branch,
+    message: branch?.summary,
+    facts: lines,
+  });
 }
 
 function fileItem(node: WorktreesNode & { kind: 'file' }): vscode.TreeItem {
   const { file } = node;
-  const letter = statusLetter(file.xy);
   const conflict = isConflict(file.xy);
-  const item = new vscode.TreeItem(
-    statusFileUri(file.path, letter),
-    vscode.TreeItemCollapsibleState.None,
-  );
-  item.id = `file:${pathKey(node.info.worktree.path)}:${file.path}`;
-  item.description = joinFacts(
-    splitPath(file.path).folder,
-    conflict ? 'conflict' : stagedText(file),
-  );
-  const renamed = file.previousPath ? `${file.previousPath} → ` : '';
-  item.tooltip = `${STATUS_NAMES[letter] ?? letter}${conflict ? ', with a conflict' : ''}: ${renamed}${file.path}`;
-  item.command = {
-    command: 'lineage.worktrees.openFileChange',
-    title: 'Open Changes',
-    arguments: [node],
-  };
+  const item = fileRow(file, {
+    id: `file:${pathKey(node.info.worktree.path)}:${file.path}`,
+    status: statusLetter(file.xy),
+    state: conflict ? 'conflict' : stagedText(file) || undefined,
+    command: {
+      command: 'lineage.worktrees.openFileChange',
+      title: 'Open Changes',
+      arguments: [node],
+    },
+  });
   item.contextValue = 'worktreeFile';
   return item;
 }

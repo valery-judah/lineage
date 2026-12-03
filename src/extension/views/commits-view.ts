@@ -2,7 +2,13 @@
 // incoming commits. Expanding a commit lists its changed files.
 import * as path from 'node:path';
 import * as vscode from 'vscode';
-import { operationHeading, plural } from '../../protocol/text';
+import {
+  capitalize,
+  joinFacts,
+  operationHeading,
+  operationStep,
+  plural,
+} from '../../protocol/text';
 import { isOn } from '../features';
 import {
   type BranchStatus,
@@ -21,13 +27,14 @@ import { autolinksFor } from '../remotes/issue-links';
 import { detachedLabel, detachedSentence } from '../text/refs';
 import { trackingDescription, trackingSentence } from '../text/tracking';
 import { changedFileItem, commitItem } from './items';
+import { rowTooltip } from './tooltip';
 
 const PAGE_SIZE = 50;
 
 type Node =
   | { kind: 'status'; root: string; status: BranchStatus }
   /** A merge, rebase, cherry-pick, or revert in progress. */
-  | { kind: 'operation'; root: string; title: string; conflicts: number }
+  | { kind: 'operation'; root: string; title: string; step?: string; conflicts: number }
   | { kind: 'incoming'; root: string; count: number }
   | {
       kind: 'commit';
@@ -100,16 +107,17 @@ export class CommitsView implements vscode.TreeDataProvider<Node>, vscode.Dispos
       case 'operation':
         return operationItem(node);
       case 'incoming': {
-        const item = new vscode.TreeItem(
-          `Incoming (${node.count})`,
-          vscode.TreeItemCollapsibleState.Collapsed,
-        );
+        const item = new vscode.TreeItem('Incoming', vscode.TreeItemCollapsibleState.Collapsed);
         item.id = 'incoming';
+        item.description = plural(node.count, 'commit');
         item.iconPath = new vscode.ThemeIcon(
           'arrow-circle-down',
           new vscode.ThemeColor('charts.blue'),
         );
-        item.tooltip = 'Commits on the upstream branch that this branch doesn’t have yet';
+        item.tooltip = rowTooltip({
+          title: { icon: 'arrow-circle-down', name: 'Incoming' },
+          lines: ['Commits on the upstream branch that this branch doesn’t have yet'],
+        });
         return item;
       }
       case 'commit': {
@@ -203,7 +211,13 @@ export class CommitsView implements vscode.TreeDataProvider<Node>, vscode.Dispos
       : undefined;
     if (operation) {
       const conflicts = (await readConflictedFiles(this.git, root)).length;
-      nodes.push({ kind: 'operation', root, title: operationHeading(operation), conflicts });
+      nodes.push({
+        kind: 'operation',
+        root,
+        title: operationHeading(operation),
+        step: operationStep(operation),
+        conflicts,
+      });
     }
     nodes.push({ kind: 'status', root, status });
     if (status.behind > 0) nodes.push({ kind: 'incoming', root, count: status.behind });
@@ -256,18 +270,32 @@ function stateKey(repository: Repository): string {
   return `${head?.name}|${head?.commit}|${head?.upstream?.name}|${head?.ahead}|${head?.behind}|${conflicts}`;
 }
 
-function operationItem(node: { root: string; title: string; conflicts: number }): vscode.TreeItem {
+function operationItem(node: {
+  root: string;
+  title: string;
+  step?: string | undefined;
+  conflicts: number;
+}): vscode.TreeItem {
   const item = new vscode.TreeItem(node.title, vscode.TreeItemCollapsibleState.None);
   item.id = 'operation';
   const resolved = node.conflicts === 0;
-  item.description = resolved ? 'conflicts resolved' : plural(node.conflicts, 'conflicted file');
+  item.description = joinFacts(
+    node.step,
+    resolved ? 'conflicts resolved' : plural(node.conflicts, 'conflicted file'),
+  );
   item.iconPath = new vscode.ThemeIcon(
     'git-merge',
     new vscode.ThemeColor(resolved ? 'charts.green' : 'charts.orange'),
   );
-  item.tooltip = resolved
-    ? 'Every conflict is resolved. Click to continue or abort.'
-    : 'Click to see the conflicted files, merge them, or abort.';
+  item.tooltip = rowTooltip({
+    title: { icon: 'git-merge', name: node.title },
+    lines: [node.step && capitalize(node.step)],
+    facts: [
+      resolved
+        ? 'Every conflict is resolved. Click to continue or abort.'
+        : 'Click to see the conflicted files, merge them, or abort.',
+    ],
+  });
   item.command = {
     command: 'lineage.showConflicts',
     title: 'Show Merge Conflicts',
@@ -282,13 +310,16 @@ function statusItem(status: BranchStatus): vscode.TreeItem {
   item.id = 'status';
   item.iconPath = new vscode.ThemeIcon(status.branch ? 'git-branch' : 'debug-disconnect');
   if (!status.branch) {
-    item.tooltip = detachedSentence(status.head);
+    item.tooltip = rowTooltip({ facts: [detachedSentence(status.head)] });
     return item;
   }
   const tracking = status.goneUpstream
     ? { ...status, upstream: status.goneUpstream, upstreamGone: true }
     : status;
   item.description = trackingDescription(tracking);
-  item.tooltip = trackingSentence(tracking);
+  item.tooltip = rowTooltip({
+    title: { icon: 'git-branch', name: status.branch, after: ', the current branch' },
+    facts: [trackingSentence(tracking)],
+  });
   return item;
 }

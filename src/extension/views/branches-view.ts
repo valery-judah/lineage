@@ -5,8 +5,8 @@
 import { existsSync } from 'node:fs';
 import * as path from 'node:path';
 import * as vscode from 'vscode';
-import { joinFacts, shortSha } from '../../protocol/text';
-import { dateFormat, dateSource } from '../blame/settings';
+import { joinFacts, plural } from '../../protocol/text';
+import { dateSource } from '../blame/settings';
 import {
   type Branch,
   branchExists,
@@ -28,10 +28,11 @@ import { autolinksFor } from '../remotes/issue-links';
 import { showComparison } from '../revisions/compare-refs';
 import type { RevisionDeps } from '../revisions/context';
 import { WORKING_TREE } from '../revisions/pick';
-import { absoluteDate, relativeTime, shownTime } from '../text/dates';
+import { relativeTime, shownTime } from '../text/dates';
 import { trackingDescription, trackingSentence } from '../text/tracking';
 import { newWorktree } from '../worktrees/worktree-commands';
 import { changedFileItem, commitItem } from './items';
+import { rowTooltip } from './tooltip';
 
 type BranchNode = { kind: 'branch'; root: string; branch: Branch };
 
@@ -119,16 +120,17 @@ export class BranchesView implements vscode.TreeDataProvider<BranchesNode>, vsco
         return branchItem(node.branch);
       case 'incoming': {
         const { branch } = node;
-        const item = new vscode.TreeItem(
-          `Incoming (${branch.behind})`,
-          vscode.TreeItemCollapsibleState.Collapsed,
-        );
+        const item = new vscode.TreeItem('Incoming', vscode.TreeItemCollapsibleState.Collapsed);
         item.id = `incoming:${branch.name}`;
+        item.description = plural(branch.behind, 'commit');
         item.iconPath = new vscode.ThemeIcon(
           'arrow-circle-down',
           new vscode.ThemeColor('charts.blue'),
         );
-        item.tooltip = `Commits on ${branch.upstream} that ${branch.name} doesn’t have yet`;
+        item.tooltip = rowTooltip({
+          title: { icon: 'arrow-circle-down', name: 'Incoming' },
+          lines: [`Commits on ${branch.upstream} that ${branch.name} doesn’t have yet`],
+        });
         return item;
       }
       case 'commit': {
@@ -518,23 +520,22 @@ function branchItem(branch: Branch): vscode.TreeItem {
     relativeTime(time, Date.now(), locale),
   );
 
-  const tooltip = new vscode.MarkdownString('', true);
-  tooltip.appendMarkdown(`$(${branch.current ? 'check' : 'git-branch'}) **`);
-  tooltip.appendText(branch.name);
-  tooltip.appendMarkdown('**');
-  if (branch.current) tooltip.appendMarkdown(', the current branch');
-  tooltip.appendMarkdown('\n\n');
-  tooltip.appendText(trackingSentence(branch));
-  if (branch.worktree) {
-    tooltip.appendMarkdown('\n\n$(folder) Checked out in the worktree at ');
-    tooltip.appendText(branch.worktree);
-  }
-  tooltip.appendMarkdown('\n\n');
-  tooltip.appendText(branch.summary || '(no message)');
-  tooltip.appendMarkdown('  \n$(person) ');
-  tooltip.appendText(`${branch.author}, ${absoluteDate(time, locale, dateFormat())}`);
-  tooltip.appendMarkdown(` · $(git-commit) \`${shortSha(branch.sha)}\``);
-  item.tooltip = tooltip;
+  item.tooltip = rowTooltip({
+    title: {
+      icon: branch.current ? 'check' : 'git-branch',
+      name: branch.name,
+      after: branch.current ? ', the current branch' : undefined,
+    },
+    commit: branch,
+    message: branch.summary,
+    facts: [
+      trackingSentence(branch),
+      branch.worktree && {
+        icon: 'folder',
+        text: `Checked out in ${path.basename(branch.worktree)}`,
+      },
+    ],
+  });
 
   item.contextValue = branch.current
     ? 'currentBranch'

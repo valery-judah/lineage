@@ -35,6 +35,13 @@ All notable changes to Lineage are listed here.
 - **Copy Commit SHA** is now called **Copy Commit Hash**.
 - The File History Chart shows the file's name, hashes, and line counts as the other pages do.
 - The conflicts page names the branches in its heading as pills, with the checked-out branch filled, and moves a rebase's step to the line below: "Commit 1 of 3 · 1 file with conflicts". The Yours and Theirs columns show what each side did with the letters and colors of file lists. When the page is narrow, the buttons wrap and the table scrolls sideways, where buttons were cut off.
+- Tooltips in the Lineage sidebar have one layout: what the row is, its commit as hash, author, age, and date, the commit message, then other facts. A commit's tags, and who committed it when someone else wrote it, moved below the message.
+- File rows in the Lineage sidebar look the same in every view: status letter, folder, line counts where the view counts them, and state. Their tooltips give the whole path and the status, and a renamed file's old path on a line of its own. A conflicted file in the Worktrees view has the letter "!" in VS Code's conflict color, where it had "M".
+- The Incoming row in the Commits and Branches views shows "3 commits" after its name, where it said "Incoming (3)".
+- The Commits view's row for a rebase in progress shows its step with the conflicts: "commit 1 of 3 · 1 conflicted file". The step was in the row's name.
+- A branch checked out in another worktree names the worktree's folder in its tooltip, where it gave the full path.
+- Branch pickers mark the current branch with a check mark and "current". HEAD's description names the branch it's on, and doesn't call a detached HEAD the current branch.
+- The authors CodeLens says `edited` for uncommitted or unsaved edits, such as `Alice Ng +2 · edited`, where it showed `*`.
 - The merge tool's pane titles name the sides as the conflicts page does: "Yours · main", "Result · from the common ancestor", "Theirs · ddae264 Add priority field". They said "Changes from main" with a long description, which is now the tooltip.
 
 ### Fixed

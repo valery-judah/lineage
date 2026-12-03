@@ -58,7 +58,7 @@ describe('blockAuthors', () => {
   it('marks uncommitted lines with "*" without counting them for anyone', () => {
     const block = blockAuthors(blame([bob, uncommitted, bob]), 0, 2, noBlankLines, undefined);
     expect(block).toMatchObject({ uncommitted: 1, authors: [{ name: 'Bob Okafor', lines: 2 }] });
-    expect(blockAuthorsTitle(block)).toBe('Bob Okafor *');
+    expect(blockAuthorsTitle(block)).toBe('Bob Okafor · edited');
     expect(blockAuthorsTooltip(block)).toBe(
       'Last changed by Bob Okafor (2 lines).\nUncommitted changes in 1 line.\nClick to show file blame.',
     );
@@ -68,7 +68,7 @@ describe('blockAuthors', () => {
     const mine = blockAuthors(blame([bob, bob]), 0, 1, noBlankLines, 'BOB@example.com');
     expect(blockAuthorsTitle(mine)).toBe('You');
     const fresh = blockAuthors(blame([uncommitted, uncommitted]), 0, 1, noBlankLines, undefined);
-    expect(blockAuthorsTitle(fresh)).toBe('You *');
+    expect(blockAuthorsTitle(fresh)).toBe('You · edited');
   });
 
   it('has no title for a block without lines', () => {

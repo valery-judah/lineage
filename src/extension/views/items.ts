@@ -1,13 +1,13 @@
 // Tree items shared by the Lineage views.
 import * as vscode from 'vscode';
-import { joinFacts, shortSha, splitPath } from '../../protocol/text';
+import { joinFacts, splitPath } from '../../protocol/text';
 import { dateFormat, dateSource } from '../blame/settings';
 import type { ChangedFile, Commit } from '../git/commits';
 import type { Autolink } from '../remotes/autolinks';
-import { appendLinkedText } from '../remotes/issue-links';
-import { absoluteDate, relativeTime, shownTime } from '../text/dates';
+import { relativeTime, shownTime } from '../text/dates';
 import { separateCommitNote } from '../text/people';
 import { commitDescription } from './describe';
+import { rowTooltip } from './tooltip';
 
 /** Arguments of the commands that open a commit or one file's change in it. */
 export interface CommitRef {
@@ -58,28 +58,16 @@ export function commitItem(
     ? new vscode.ThemeIcon('arrow-circle-up', new vscode.ThemeColor('charts.yellow'))
     : new vscode.ThemeIcon(tags.length > 0 ? 'tag' : 'git-commit');
 
-  const tooltip = new vscode.MarkdownString('', true);
-  tooltip.appendMarkdown('$(person) **');
-  tooltip.appendText(commit.author);
-  tooltip.appendMarkdown('**, ');
-  tooltip.appendText(absoluteDate(time, locale, dateFormat()));
-  const note = separateCommitNote(commit, { source, locale, dateFormat: dateFormat() });
-  if (note) {
-    tooltip.appendMarkdown('  \n');
-    tooltip.appendText(note);
-  }
-  tooltip.appendMarkdown('\n\n');
-  appendLinkedText(tooltip, commit.summary, options.autolinks ?? []);
-  tooltip.appendMarkdown(`\n\n$(git-commit) \`${shortSha(commit.sha)}\``);
-  for (const tag of tags) {
-    tooltip.appendMarkdown(' · $(tag) ');
-    tooltip.appendText(tag);
-  }
-  if (options.note) {
-    tooltip.appendMarkdown(' · ');
-    tooltip.appendText(options.note);
-  }
-  item.tooltip = tooltip;
+  item.tooltip = rowTooltip({
+    commit,
+    message: commit.summary,
+    autolinks: options.autolinks,
+    facts: [
+      tags.length > 0 && { icon: 'tag', text: tags.join(', ') },
+      separateCommitNote(commit, { source, locale, dateFormat: dateFormat() }),
+      options.note,
+    ],
+  });
 
   const ref: CommitRef = { root, sha: commit.sha };
   item.command = {
@@ -99,6 +87,49 @@ export const STATUS_FILE_SCHEME = 'lineage-file-status';
 /** A URI that shows `status` next to the file in a tree view, with the file's icon. */
 export function statusFileUri(file: string, status: string): vscode.Uri {
   return vscode.Uri.from({ scheme: STATUS_FILE_SCHEME, path: `/${file}`, query: status });
+}
+
+/**
+ * A file row, as every view shows it: the file's icon and name with its status letter, then its
+ * folder, its line counts when they're counted ("binary" for a binary file), and its state, such
+ * as "staged" or "conflict". The tooltip has the whole path, the status, and where a renamed file
+ * came from.
+ */
+export function fileRow(
+  file: { path: string; previousPath?: string | undefined },
+  options: {
+    id: string;
+    /** The letter the row shows (A, M, D, R, C, T, U, or ! for a conflict). */
+    status: string;
+    command: vscode.Command;
+    counts?: { added: number | undefined; deleted: number | undefined };
+    /** "staged", "partly staged", or "conflict", after the folder and counts. */
+    state?: string | undefined;
+    /** A state for the tooltip only, where the row's group already says it. */
+    tooltipState?: string | undefined;
+  },
+): vscode.TreeItem {
+  const item = new vscode.TreeItem(
+    statusFileUri(file.path, options.status),
+    vscode.TreeItemCollapsibleState.None,
+  );
+  item.id = options.id;
+  const { counts } = options;
+  const countsText =
+    counts && (counts.added === undefined ? 'binary' : `+${counts.added} −${counts.deleted ?? 0}`);
+  item.description = joinFacts(splitPath(file.path).folder, countsText, options.state);
+  const status = STATUS_NAMES[options.status] ?? options.status;
+  const state = options.state ?? options.tooltipState;
+  const renamed = file.previousPath !== undefined && file.previousPath !== file.path;
+  item.tooltip = rowTooltip({
+    title: { icon: 'file', name: file.path },
+    lines: [
+      state && state !== status.toLowerCase() ? `${status}, ${state}` : status,
+      renamed && `Renamed from ${file.previousPath}`,
+    ],
+  });
+  item.command = options.command;
+  return item;
 }
 
 /** One file changed by a commit. Clicking it opens the file's change in the diff viewer. */
@@ -122,18 +153,12 @@ export function listedFileItem(
   id: string,
   command: vscode.Command,
 ): vscode.TreeItem {
-  const item = new vscode.TreeItem(
-    statusFileUri(file.path, status),
-    vscode.TreeItemCollapsibleState.None,
-  );
-  item.id = id;
-  const counts = file.added === undefined ? 'binary' : `+${file.added} −${file.deleted ?? 0}`;
-  item.description = joinFacts(splitPath(file.path).folder, counts);
-  item.tooltip = `${STATUS_NAMES[status] ?? status}: ${
-    file.previousPath && file.previousPath !== file.path ? `${file.previousPath} → ` : ''
-  }${file.path}`;
-  item.command = command;
-  return item;
+  return fileRow(file, {
+    id,
+    status,
+    command,
+    counts: { added: file.added, deleted: file.deleted },
+  });
 }
 
 export const STATUS_NAMES: Record<string, string> = {
@@ -144,6 +169,7 @@ export const STATUS_NAMES: Record<string, string> = {
   C: 'Copied',
   T: 'Type changed',
   U: 'Untracked',
+  '!': 'Conflict',
 };
 
 const STATUS_COLORS: Record<string, string> = {
@@ -153,6 +179,7 @@ const STATUS_COLORS: Record<string, string> = {
   R: 'gitDecoration.renamedResourceForeground',
   C: 'gitDecoration.addedResourceForeground',
   U: 'gitDecoration.untrackedResourceForeground',
+  '!': 'gitDecoration.conflictingResourceForeground',
 };
 
 /** The status letter and color of listed files (A, M, D, R, ...). */

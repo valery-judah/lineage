@@ -14,7 +14,7 @@ Settings are under `lineage.blame.*` (text templates, on/off switches, size limi
 
 ## Authors above functions
 
-Above each function, method, and class, a CodeLens names who last changed most of its lines, such as `Alice Ng +2 *`: `+2` means two other people changed it too, and `*` that it has uncommitted or unsaved edits. Hovering it lists everyone with their line counts; clicking it shows file blame. Blank lines don't count. TypeScript, JavaScript, Python, and Scala use Lineage's own parser; other languages use the outline their language extension provides. `lineage.codeLens.authors.enabled` turns it off.
+Above each function, method, and class, a CodeLens names who last changed most of its lines, such as `Alice Ng +2 · edited`: `+2` means two other people changed it too, and `edited` that it has uncommitted or unsaved edits. Hovering it lists everyone with their line counts; clicking it shows file blame. Blank lines don't count. TypeScript, JavaScript, Python, and Scala use Lineage's own parser; other languages use the outline their language extension provides. `lineage.codeLens.authors.enabled` turns it off.
 
 ## File blame
 
@@ -34,6 +34,8 @@ VS Code doesn't report clicks on labels, so Lineage treats a click that puts the
 - **File History**: the commits that changed the active file, following renames; the version on screen is marked. Click a commit to open its change (with Older / Newer); the inline button opens the file at that commit.
 - **Line History**: the commits that changed the lines selected in the active editor. See [Line history](#line-history).
 - **Function History**: the commits that changed the function, method, or class at the cursor. See [Function history](#function-history).
+
+The views' tooltips have one layout: what the row is, then its commit (hash, author, age, and date), then the commit message, then other facts. A file row shows the file's status letter in the colors of Source Control, with "!" for a conflict, then its folder; its tooltip gives the whole path and the status.
 
 ## Line history
 
@@ -69,7 +71,7 @@ A worktree is another folder of the same repository, with another branch checked
 
 The **Worktrees** view in the Lineage sidebar lists the repository's worktrees: the ones this window has open first, then the main worktree, then the others by their branch's last commit, newest first. It starts collapsed. Each worktree shows its branch (or `detached at 8c4fc0a`), the number of files with uncommitted changes, how far the branch is from its upstream branch (`↑2 ↓1`), a merge, rebase, cherry-pick, revert, or bisect in progress, "locked", and where it's open: "this window", "open in another window", or "open in 2 other windows". The icon shows the same: a check mark for this window, two windows for another window, a lock, or a warning when the folder is missing. The tooltip adds the folder, the last commit, and the names of the windows that have the worktree open, with their unsaved files.
 
-- Expand a worktree to list its changed files, marked "staged", "partly staged", or "conflict". Click a file to compare it with the worktree's HEAD. The inline button opens the file.
+- Expand a worktree to list its changed files, marked "staged", "partly staged", or "conflict". A conflicted file has the letter "!". Click a file to compare it with the worktree's HEAD. The inline button opens the file.
 - **Open in New Window** (the inline button) opens the worktree in a new VS Code window. If a window has it open already, VS Code brings that window to the front. The right-click menu also has **Open in This Window**, **Add to Workspace**, **Open in Integrated Terminal**, **Reveal in Finder** (**Reveal in File Explorer** on Windows, **Open Containing Folder** on Linux), **Compare with Current Branch**, **Lock…**, **Unlock**, and **Delete Worktree…**.
 - **New Worktree…** (the **+** button in the view's title bar) lists the local branches that no worktree has checked out, and the remote branches that have no local branch of the same name. For a remote branch, Git makes a local branch that tracks it. **New Branch…** at the top of the list makes a new branch, as below.
 - **New Branch in New Worktree…** (in the view's "…" menu) makes a branch at the current commit, in a new worktree. If you have uncommitted changes, it asks whether to move them to the new worktree. Lineage moves them with a stash: it stashes them here, applies the stash in the new worktree, then drops the stash. If a step fails, the changes stay in the stash. Unsaved edits don't move, so save your files first.
@@ -155,7 +157,7 @@ A feature that's off disappears from buttons, menus, views, and the Command Pale
 
 ## Comparisons
 
-**Lineage: Compare Branches or Tags (All Files)…** (also the compare button in the Commits view) shows the same page as a commit for any two branches, tags, or HEAD, or for one of them and the working tree. In its first list, the compare button next to a branch or tag compares it with the current branch right away; **Lineage: Compare Branch or Tag with Current Branch (All Files)…** (also in the Commits view's "…" menu) does the same.
+**Lineage: Compare Branches or Tags (All Files)…** (also the compare button in the Commits view) shows the same page as a commit for any two branches, tags, or HEAD, or for one of them and the working tree. In its first list, the current branch has a check mark and says "current", and the compare button next to a branch or tag compares it with the current branch right away; **Lineage: Compare Branch or Tag with Current Branch (All Files)…** (also in the Commits view's "…" menu) does the same.
 
 The toolbar names the two versions, with branches and tags as pills. Above the files, the page lists the commits only in the first version and the commits only in the second, as `git log second..first` and `git log first..second` list them (for the working tree, the commits of HEAD). Each list shows the 200 newest and counts the rest. Clicking a commit opens its page in a tab of its own, so the comparison stays open.
 
