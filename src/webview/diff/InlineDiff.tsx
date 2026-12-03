@@ -47,7 +47,7 @@ import {
 } from './staging-ui';
 import { applySyntax, syntaxExtension, type TokenRun } from './syntax';
 import type { SyntaxRuns } from './use-syntax';
-import { setWrap, wrapExtension } from './wrap';
+import { setWrap, wrapExtension, wrapsLines } from './wrap';
 
 interface Inline {
   view: EditorView;
@@ -79,7 +79,8 @@ export const InlineDiff = forwardRef<FileDiffHandle, DiffViewProps>(function Inl
   const runsRef = useRef(runs);
   runsRef.current = runs;
   const lastScroll = useRef<{ path: string; top: number } | null>(null);
-  const { collapseUnchanged, contextLines, showFormatting, ignoreLineEndings, wordWrap } = settings;
+  const { collapseUnchanged, contextLines, showFormatting, ignoreLineEndings } = settings;
+  const wordWrap = wrapsLines(settings, data.languageId);
   /** Read when the editor is made; turning wrapping on or off changes the open editor. */
   const wordWrapRef = useRef(wordWrap);
   wordWrapRef.current = wordWrap;

@@ -195,16 +195,26 @@ export interface DiffViewSettings {
    */
   alignChanges: boolean;
   /**
-   * Long lines wrap to the width of the pane. While they wrap, side by side diffs aren't padded,
-   * whatever `alignChanges` says: padding is counted in lines, and a wrapped line is taller.
+   * Whether long lines wrap to the width of the pane: "inherit" wraps them when VS Code's diff
+   * editor would (`editorWordWrap`). While they wrap, side by side diffs aren't padded, whatever
+   * `alignChanges` says: padding is counted in lines, and a wrapped line is taller.
    */
-  wordWrap: boolean;
+  wordWrap: 'off' | 'on' | 'inherit';
+  /**
+   * From VS Code's settings, not lineage.diff.*: whether VS Code's diff editor wraps lines
+   * (diffEditor.wordWrap, or editor.wordWrap when that is "inherit"). `languages` holds the
+   * language IDs whose own settings say otherwise, such as Markdown, which VS Code wraps.
+   */
+  editorWordWrap: { on: boolean; languages: Record<string, boolean> };
   /**
    * Commit and comparison pages: list the functions, classes, and methods with changes under each
    * file in the file list.
    */
   showOutline: boolean;
 }
+
+/** Settings the diff viewer changes; `editorWordWrap` is VS Code's, so it can't. */
+export type DiffSettingsChange = Partial<Omit<DiffViewSettings, 'editorWordWrap'>>;
 
 /**
  * The commit graph's view options (lineage.graph.*), which its View menu changes. Each key is the
@@ -648,7 +658,7 @@ export type WebviewToExtension =
   /** Show the Lineage output channel, which has Git's whole output for an error. */
   | { type: 'showOutput' }
   /** Saves toolbar changes to the lineage.diff.* settings. */
-  | { type: 'changeSettings'; settings: Partial<DiffViewSettings> }
+  | { type: 'changeSettings'; settings: DiffSettingsChange }
   /** Saves the sizes after a drag (all of them: a size left out goes back to its default). */
   | { type: 'savePaneSizes'; sizes: PaneSizes }
   /** Show the change before (older) or after (newer) the current one in the file's history. */

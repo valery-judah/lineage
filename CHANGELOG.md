@@ -6,7 +6,7 @@ All notable changes to Lineage are listed here.
 
 ### Added
 
-- Word wrap in the diff viewer and on commit and comparison pages: **Word wrap** in the gear menu, or **Alt+Z** as in VS Code (`lineage.diff.wordWrap`, off by default). Long lines wrap to the width of their pane, in both layouts, and a wrapped line's next rows start below its text, after its indentation. While lines wrap, side by side diffs aren't padded, even with **Align changes** on.
+- Word wrap in the diff viewer and on commit and comparison pages: **Word Wrap** in the gear menu, with **Off**, **On**, and **Same as the editor** (`lineage.diff.wordWrap`). **Same as the editor**, the default, follows VS Code's `diffEditor.wordWrap` and `editor.wordWrap`, including their settings for one language, so Markdown diffs wrap as they do in VS Code. **Alt+Z**, as in VS Code, switches word wrap on or off. Long lines wrap to the width of their pane, in both layouts, and a wrapped line's next rows start below its text, after its indentation. While lines wrap, side by side diffs aren't padded, even with **Align changes** on.
 
 ## 0.6.0 (2026-12-03)
 

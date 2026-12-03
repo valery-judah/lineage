@@ -66,7 +66,7 @@ import {
 } from './staging-ui';
 import { applySyntax, syntaxExtension } from './syntax';
 import type { SyntaxRuns } from './use-syntax';
-import { setWrap, wrapExtension } from './wrap';
+import { setWrap, wrapExtension, wrapsLines } from './wrap';
 
 const SIDES = ['before', 'after'] as const;
 
@@ -124,7 +124,8 @@ export const SideBySideDiff = forwardRef<FileDiffHandle, DiffViewProps>(function
    * the lines' heights.
    */
   const lastScroll = useRef<{ path: string; top: TopPlace } | null>(null);
-  const { collapseUnchanged, contextLines, showFormatting, ignoreLineEndings, wordWrap } = settings;
+  const { collapseUnchanged, contextLines, showFormatting, ignoreLineEndings } = settings;
+  const wordWrap = wrapsLines(settings, data.languageId);
   const aligned = settings.alignChanges && !wordWrap;
   /** Read when the editors are made; turning wrapping on or off changes the open editors. */
   const wordWrapRef = useRef(wordWrap);
