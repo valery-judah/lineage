@@ -46,6 +46,13 @@ describe('editor settings menu', () => {
     expect(properties['lineage.codeLens.authors.enabled']?.default).toBe(false);
   });
 
+  it('labels file blame with initials by default, and the full style with a narrow column', () => {
+    const properties = manifest.contributes.configuration.properties;
+    expect(properties['lineage.blame.gutter.style']?.default).toBe('compact');
+    expect(properties['lineage.blame.gutter.format']?.default).not.toMatch(/message/);
+    expect(properties['lineage.blame.gutter.width']?.default).toBe(30);
+  });
+
   it('checks a box only for its checked value', () => {
     const style = entries.find((entry) => entry.setting === 'lineage.blame.gutter.style');
     expect(style && isChecked(style, 'compact')).toBe(true);

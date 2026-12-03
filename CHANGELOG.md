@@ -13,6 +13,7 @@ All notable changes to Lineage are listed here.
 ### Changed
 
 - The file blame (person) and ← buttons are no longer in the editor title of files in the working tree. Both are in the new gear menu. To bring the buttons back, turn on `lineage.blame.gutter.showButton` and `lineage.revisions.showButton`, or check them in Lineage Settings. Files at a commit still show their ← and → buttons.
+- File blame shows only the author's initials by default, in a column three characters wide. To show the author's name and the date, clear **Initials only** in Lineage Settings, or set `lineage.blame.gutter.style` to `full`. That style is now 30 characters wide (`lineage.blame.gutter.width`, was 40) and leaves out the commit message (`lineage.blame.gutter.format` is `${author}, ${ago}`), which the hover shows.
 - The authors above functions are off by default. To show them, check **Authors above functions** in Lineage Settings, or turn on `lineage.codeLens.authors.enabled`.
 
 ## 0.5.0 (2026-12-03)

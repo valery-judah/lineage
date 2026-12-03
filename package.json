@@ -1801,19 +1801,19 @@
             "The text of `#lineage.blame.gutter.format#`, `#lineage.blame.gutter.width#` characters wide.",
             "Only the author’s initials (\"You\" for your own lines), three characters wide."
           ],
-          "default": "full",
+          "default": "compact",
           "markdownDescription": "How file blame (**Lineage: Toggle File Blame**) labels each group of lines. Both styles show the age bar and the commit on hover."
         },
         "lineage.blame.gutter.format": {
           "type": "string",
-          "default": "${author}, ${ago} • ${message}",
+          "default": "${author}, ${ago}",
           "markdownDescription": "Text of file blame (**Lineage: Toggle File Blame**), shown on the first line of each group of lines from the same commit. Same placeholders as `#lineage.blame.currentLine.format#`. Not used when `#lineage.blame.gutter.style#` is `compact`."
         },
         "lineage.blame.gutter.width": {
           "type": "number",
-          "default": 40,
+          "default": 30,
           "minimum": 10,
-          "markdownDescription": "Width of file blame text, in characters. Longer text is cut off with \"…\"."
+          "markdownDescription": "Width of file blame text, in characters, when `#lineage.blame.gutter.style#` is `full`. Longer text is cut off with \"…\"."
         },
         "lineage.blame.gutter.ageColors": {
           "type": "boolean",

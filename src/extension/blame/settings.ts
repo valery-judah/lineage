@@ -35,9 +35,9 @@ export function blameSettings(): BlameSettings {
     hover: { enabled: config.get('hover.enabled', true) },
     gutter: {
       enabled: config.get('gutter.enabled', true),
-      style: config.get('gutter.style') === 'compact' ? 'compact' : 'full',
-      format: config.get('gutter.format', '${author}, ${ago} • ${message}'),
-      width: Math.max(10, config.get('gutter.width', 40)),
+      style: config.get('gutter.style') === 'full' ? 'full' : 'compact',
+      format: config.get('gutter.format', '${author}, ${ago}'),
+      width: Math.max(10, config.get('gutter.width', 30)),
       ageColors: config.get('gutter.ageColors', true),
       openCommitOnClick: config.get('gutter.openCommitOnClick', true),
     },
