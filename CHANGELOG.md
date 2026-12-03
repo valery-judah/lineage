@@ -22,6 +22,8 @@ All notable changes to Lineage are listed here.
 - The files on disk are called Working Tree everywhere; the diff viewer said "Working copy". A side whose version doesn't have the file says "no file in this version", where it said "(file not there)".
 - On a merge commit's **Conflict resolutions** page, the tooltip of a file's "vs second parent" tag gives the parent's subject too.
 - A comparison page's toolbar shows the two versions once, such as `main → Working Tree`, where it repeated them after the title.
+- Hashes on commit and comparison pages and in the commit graph's details lose the gray box VS Code drew around them.
+- A file's line counts on commit and comparison pages say what they count on hover: "12 lines added, 3 deleted".
 
 ### Fixed
 

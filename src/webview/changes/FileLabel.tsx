@@ -1,16 +1,7 @@
 import type { CommitFile, StagedCount } from '../../protocol/messages';
 import { parentName, versionLabel } from '../../protocol/text';
+import { LineCounts, StatusLetter } from '../shared/files';
 import { stagedTag } from './staged';
-
-const STATUS_NAMES: Record<string, string> = {
-  A: 'Added',
-  M: 'Modified',
-  D: 'Deleted',
-  R: 'Renamed',
-  C: 'Copied',
-  T: 'Type changed',
-  U: 'Untracked',
-};
 
 /**
  * A key that tells the page's files apart, also when one file is listed once per parent, or a
@@ -42,9 +33,7 @@ export function FileLabel({
   const renamed = file.previousPath && file.previousPath !== file.path;
   return (
     <>
-      <span className={`file-status status-${file.status}`} title={STATUS_NAMES[file.status]}>
-        {file.status}
-      </span>
+      <StatusLetter status={file.status} />
       <span className="file-name">{name}</span>
       <span className="muted file-dir" title={file.path}>
         {renamed ? `${file.previousPath} → ` : ''}
@@ -68,16 +57,7 @@ export function FileLabel({
           resolved
         </span>
       )}
-      <span className="file-counts">
-        {file.added === undefined ? (
-          <span className="muted">binary</span>
-        ) : (
-          <>
-            <span className="added">+{file.added}</span>{' '}
-            <span className="deleted">−{file.deleted ?? 0}</span>
-          </>
-        )}
-      </span>
+      <LineCounts added={file.added} deleted={file.deleted} />
     </>
   );
 }

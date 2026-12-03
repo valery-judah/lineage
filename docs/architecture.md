@@ -98,7 +98,8 @@ One package, with each part in its own folder and its own `tsconfig.json`. The e
 │   │   ├── graph/            commit graph: lanes, rows, branches panel, details
 │   │   ├── history-chart/    File History Chart: rows by author, time axis, zoom
 │   │   ├── merge/            conflicts page and three-pane merge tool
-│   │   └── shared/           theme colors, message client, popup menu, toolbar buttons, lines to drag between columns
+│   │   ├── parts/            a page of the shared parts in each of their states, which only the preview opens
+│   │   └── shared/           theme colors, message client, popup menu, toolbar buttons, lines to drag between columns, and the parts every page uses: branch and tag pills, hashes, people, dates, file rows, notices, buttons
 │   └── protocol/             message types, the limits of the sizes set by dragging, and text helpers (short hashes, plurals, paths, version names), shared by the extension host and the webview
 ├── grammars/                 tree-sitter .wasm files, copied from npm packages or GitHub releases by scripts/build-grammars.mjs and committed
 ├── test/

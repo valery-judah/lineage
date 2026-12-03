@@ -42,6 +42,20 @@ export function splitPath(filePath: string): { name: string; folder: string } {
   return { name: filePath.slice(slash + 1), folder: slash < 0 ? '' : filePath.slice(0, slash) };
 }
 
+/**
+ * Where a renamed file came from, as file lists say it: the old name when the folder is the same
+ * ("utils.py"), the old path when the file moved to another folder.
+ */
+export function renamedFrom(filePath: string, previousPath: string): string {
+  const before = splitPath(previousPath);
+  return before.folder === splitPath(filePath).folder ? before.name : previousPath;
+}
+
+/** "12 lines added, 3 deleted": line counts in words, for tooltips and messages. */
+export function lineCountsText(added: number, deleted: number): string {
+  return `${plural(added, 'line')} added, ${deleted} deleted`;
+}
+
 /** A version's name: "142711e", "main", "HEAD", "Staged", "Working Tree", "stash@{0}". */
 export function versionName(version: Version): string {
   switch (version.kind) {
