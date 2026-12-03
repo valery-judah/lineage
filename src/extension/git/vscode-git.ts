@@ -7,6 +7,7 @@ export interface GitApi {
   readonly git: { readonly path: string };
   readonly repositories: readonly Repository[];
   readonly onDidOpenRepository: vscode.Event<Repository>;
+  readonly onDidCloseRepository: vscode.Event<Repository>;
   getRepository(uri: vscode.Uri): Repository | null;
 }
 
@@ -15,6 +16,12 @@ export interface Repository {
   readonly state: RepositoryState;
   /** Reads the repository's status again, updating `state`. */
   status(): Promise<void>;
+  /**
+   * Runs `git worktree add`, then copies the files that git.worktreeIncludeFiles names, links the
+   * folders git.worktreeSymlinkFolders names, and runs tasks set to run when a worktree is made.
+   * Returns the worktree's folder. Missing in older VS Code.
+   */
+  createWorktree?(options: { path: string; commitish: string; branch?: string }): Promise<string>;
 }
 
 export interface RepositoryState {

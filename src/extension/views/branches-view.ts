@@ -28,6 +28,7 @@ import { autolinksFor } from '../remotes/issue-links';
 import { showComparison } from '../revisions/compare-refs';
 import type { RevisionDeps } from '../revisions/context';
 import { WORKING_TREE } from '../revisions/pick';
+import { newWorktree } from '../worktrees/worktree-commands';
 import { changedFileItem, commitItem } from './items';
 
 type BranchNode = { kind: 'branch'; root: string; branch: Branch };
@@ -282,6 +283,15 @@ export class BranchesView implements vscode.TreeDataProvider<BranchesNode>, vsco
     const ref = node?.branch.name ?? (await currentBranchName(this.deps, root)) ?? 'HEAD';
     await graphCommands.createBranchAt(this.deps, { root, ref });
     this.refresh();
+  }
+
+  /** Checks the branch out in a new worktree, in a folder of its own, and opens it. */
+  async openInNewWorktree(node: BranchesNode): Promise<void> {
+    try {
+      await newWorktree(this.deps, node.root, node.branch.name);
+    } finally {
+      this.refresh();
+    }
   }
 
   async merge(node: BranchesNode): Promise<void> {
@@ -544,7 +554,7 @@ function trackingDescription(branch: Branch): string {
   return counts ? `${counts} · ${branch.upstream}` : branch.upstream;
 }
 
-function trackingText(branch: Branch): string {
+export function trackingText(branch: Branch): string {
   if (!branch.upstream) return 'No upstream branch.';
   if (branch.upstreamGone) {
     return `Its upstream branch, ${branch.upstream}, is gone: deleted on the remote, or not fetched.`;
