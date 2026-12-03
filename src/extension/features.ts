@@ -52,6 +52,18 @@ export const FEATURE_SWITCHES: readonly FeatureSwitch[] = [
     detail: 'The current branch’s commits in the Lineage sidebar',
   },
   {
+    setting: 'lineage.views.branches.enabled',
+    label: 'Branches view',
+    detail:
+      'The local branches in the Lineage sidebar, to check out, merge, compare, and delete them',
+  },
+  {
+    setting: 'lineage.views.worktrees.enabled',
+    label: 'Worktrees view',
+    detail:
+      'The worktrees in the Lineage sidebar, with their changes and the windows that have them open',
+  },
+  {
     setting: 'lineage.views.stashes.enabled',
     label: 'Stashes view',
     detail: 'The repository’s stashes in the Lineage sidebar, to see, apply, pop, and drop them',
@@ -65,6 +77,11 @@ export const FEATURE_SWITCHES: readonly FeatureSwitch[] = [
     setting: 'lineage.views.lineHistory.enabled',
     label: 'Line History view',
     detail: 'The commits that changed the selected lines, in the Lineage sidebar',
+  },
+  {
+    setting: 'lineage.views.functionHistory.enabled',
+    label: 'Function History view',
+    detail: 'The commits that changed the function at the cursor, in the Lineage sidebar',
   },
   {
     setting: 'lineage.remotes.enabled',
