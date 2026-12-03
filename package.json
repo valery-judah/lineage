@@ -433,6 +433,30 @@
         "icon": "$(go-to-file)"
       },
       {
+        "command": "lineage.showFunctionHistory",
+        "title": "Show Function History",
+        "category": "Lineage",
+        "icon": "$(history)"
+      },
+      {
+        "command": "lineage.functionHistory.refresh",
+        "title": "Refresh",
+        "category": "Lineage",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "lineage.functionHistory.openChanges",
+        "title": "Open Changes",
+        "category": "Lineage",
+        "icon": "$(diff)"
+      },
+      {
+        "command": "lineage.functionHistory.openFile",
+        "title": "Open File at Commit",
+        "category": "Lineage",
+        "icon": "$(go-to-file)"
+      },
+      {
         "command": "lineage.openFileOnRemote",
         "title": "Open File on Remote",
         "category": "Lineage",
@@ -812,6 +836,22 @@
           "when": "false"
         },
         {
+          "command": "lineage.showFunctionHistory",
+          "when": "config.lineage.views.functionHistory.enabled && (resourceScheme == file || resourceScheme == lineage-rev) && resourceLangId =~ /^(python|typescript|typescriptreact|javascript|javascriptreact|scala)$/"
+        },
+        {
+          "command": "lineage.functionHistory.refresh",
+          "when": "false"
+        },
+        {
+          "command": "lineage.functionHistory.openChanges",
+          "when": "false"
+        },
+        {
+          "command": "lineage.functionHistory.openFile",
+          "when": "false"
+        },
+        {
           "command": "lineage.openFileOnRemote",
           "when": "config.lineage.remotes.enabled && (resourceScheme == file || resourceScheme == lineage-rev)"
         },
@@ -1042,13 +1082,18 @@
           "group": "navigation@1"
         },
         {
+          "command": "lineage.functionHistory.refresh",
+          "when": "view == lineage.functionHistory",
+          "group": "navigation@1"
+        },
+        {
           "command": "lineage.openRepositoryOnRemote",
           "when": "config.lineage.remotes.enabled && (view == lineage.commits)",
           "group": "navigation@1"
         },
         {
           "command": "lineage.chooseFeatures",
-          "when": "view == lineage.changes || view == lineage.commits || view == lineage.branches || view == lineage.worktrees || view == lineage.fileHistory || view == lineage.lineHistory",
+          "when": "view == lineage.changes || view == lineage.commits || view == lineage.branches || view == lineage.worktrees || view == lineage.fileHistory || view == lineage.lineHistory || view == lineage.functionHistory",
           "group": "9_settings@1"
         },
         {
@@ -1309,28 +1354,38 @@
           "group": "1_open@1"
         },
         {
+          "command": "lineage.functionHistory.openFile",
+          "when": "view == lineage.functionHistory && viewItem == lineRevision",
+          "group": "inline"
+        },
+        {
+          "command": "lineage.functionHistory.openFile",
+          "when": "view == lineage.functionHistory && viewItem == lineRevision",
+          "group": "1_open@1"
+        },
+        {
           "command": "lineage.showCommitDetails",
-          "when": "view == lineage.lineHistory && viewItem == lineRevision",
+          "when": "(view == lineage.lineHistory || view == lineage.functionHistory) && viewItem == lineRevision",
           "group": "1_open@2"
         },
         {
           "command": "lineage.graph.showCommit",
-          "when": "config.lineage.graph.enabled && view == lineage.lineHistory && viewItem == lineRevision",
+          "when": "config.lineage.graph.enabled && (view == lineage.lineHistory || view == lineage.functionHistory) && viewItem == lineRevision",
           "group": "1_open@3"
         },
         {
           "command": "lineage.copySha",
-          "when": "view == lineage.lineHistory && viewItem == lineRevision",
+          "when": "(view == lineage.lineHistory || view == lineage.functionHistory) && viewItem == lineRevision",
           "group": "2_copy@1"
         },
         {
           "command": "lineage.openCommitOnRemote",
-          "when": "config.lineage.remotes.enabled && (view == lineage.lineHistory && viewItem == lineRevision)",
+          "when": "config.lineage.remotes.enabled && (view == lineage.lineHistory || view == lineage.functionHistory) && viewItem == lineRevision",
           "group": "3_remote@1"
         },
         {
           "command": "lineage.copyCommitLink",
-          "when": "config.lineage.remotes.enabled && (view == lineage.lineHistory && viewItem == lineRevision)",
+          "when": "config.lineage.remotes.enabled && (view == lineage.lineHistory || view == lineage.functionHistory) && viewItem == lineRevision",
           "group": "3_remote@2"
         }
       ],
@@ -1338,6 +1393,11 @@
         {
           "command": "lineage.showLineHistory",
           "when": "config.lineage.views.lineHistory.enabled && (resourceScheme == file || resourceScheme == lineage-rev)",
+          "group": "lineage@0"
+        },
+        {
+          "command": "lineage.showFunctionHistory",
+          "when": "config.lineage.views.functionHistory.enabled && (resourceScheme == file || resourceScheme == lineage-rev) && resourceLangId =~ /^(python|typescript|typescriptreact|javascript|javascriptreact|scala)$/",
           "group": "lineage@0"
         },
         {
@@ -1639,6 +1699,11 @@
           "default": true,
           "markdownDescription": "Show the **Line History** view in the Lineage sidebar: the commits that changed the selected lines."
         },
+        "lineage.views.functionHistory.enabled": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "Show the **Function History** view in the Lineage sidebar: the commits that changed the function, method, or class at the cursor, in TypeScript, JavaScript, Python, and Scala files."
+        },
         "lineage.remotes.enabled": {
           "type": "boolean",
           "default": true,
@@ -1912,6 +1977,11 @@
           "id": "lineage.lineHistory",
           "name": "Line History",
           "when": "config.lineage.views.lineHistory.enabled"
+        },
+        {
+          "id": "lineage.functionHistory",
+          "name": "Function History",
+          "when": "config.lineage.views.functionHistory.enabled"
         }
       ],
       "lineagePanel": [
