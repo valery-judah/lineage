@@ -1,9 +1,11 @@
+import { existsSync } from 'node:fs';
 import * as path from 'node:path';
 import * as vscode from 'vscode';
 import type {
   DiffInput,
   DiffViewData,
   DiffViewSettings,
+  EditorTarget,
   ExtensionToWebview,
   LineSelection,
   PaneSizes,
@@ -13,7 +15,7 @@ import type {
   WebviewToExtension,
 } from '../../protocol/messages';
 import type { EngineClient } from '../engine-client';
-import { gitErrorText } from '../git/runner';
+import { type GitRunner, gitErrorText } from '../git/runner';
 import { log, showError } from '../log';
 import { loadActiveTheme, onThemeChange } from '../theme/active-theme';
 import {
@@ -23,16 +25,20 @@ import {
   sameEngineOptions,
   updateDiffSettings,
 } from './diff-settings';
+import { editorTargets } from './editor-targets';
 import { type DiffStart, type FileList, fileListPosition } from './file-list';
 import { getWebviewHtml, webviewResourceRoots } from './html';
+import { type DiffFiles, openInEditor } from './open-in-editor';
 import { onPaneSizesChange, readPaneSizes, savePaneSizes } from './pane-sizes';
 
 export type { DiffStart, FileList, ListPlacement } from './file-list';
 export { openFromList } from './file-list';
+export type { DiffFiles } from './open-in-editor';
 
 export interface DiffPanelDeps {
   extensionUri: vscode.Uri;
   engine: EngineClient;
+  git: GitRunner;
 }
 
 /** Where the shown versions come from, for diffs that change: the panel reads them again. */
@@ -65,6 +71,8 @@ export interface DiffPanelOptions {
   fileList?: FileList;
   /** Where the viewer starts: at the first change (the default) or the last. */
   start?: DiffStart;
+  /** Where the file is, so the viewer can open its versions in the editor. */
+  files?: DiffFiles;
 }
 
 /** Wait this long after the last edit before recomputing the diff. */
@@ -121,6 +129,18 @@ export class DiffPanel {
     const version = ++panel.version;
     panel.input = input;
     panel.update(data, version, true);
+  }
+
+  /**
+   * Opens a version of the shown file in the editor, at the line the viewer shows (F4). The
+   * viewer knows the line, so it's asked to send the request. Only while the viewer is the active
+   * tab: once the file opens, a repeated F4 is for the editor.
+   */
+  static requestOpenInEditor(target: EditorTarget): void {
+    const panel = DiffPanel.current;
+    if (!panel?.panel.active) return;
+    const message: ExtensionToWebview = { type: 'requestOpenInEditor', target };
+    void panel.panel.webview.postMessage(message);
   }
 
   private constructor(private readonly deps: DiffPanelDeps) {
@@ -187,6 +207,14 @@ export class DiffPanel {
       await list.open(index, message.start).catch((error: unknown) => {
         showError(`Couldn’t open that file: ${gitErrorText(error)}`, error);
       });
+    } else if (message.type === 'openInEditor') {
+      const { files } = this.options;
+      if (!files || !this.input) return;
+      await openInEditor(this.deps.git, files, this.input, message.target, message.lines).catch(
+        (error: unknown) => {
+          showError(`Couldn’t open ${this.input?.path}: ${gitErrorText(error)}`, error);
+        },
+      );
     }
   }
 
@@ -251,12 +279,18 @@ export class DiffPanel {
   private update(data: DiffViewData, version: number, reveal: boolean): void {
     this.shown.set(version, { before: data.before.text, after: data.after.text });
     for (const old of this.shown.keys()) if (old < version - 10) this.shown.delete(old);
-    const { staging, fileList, start } = this.options;
+    const { staging, fileList, start, files } = this.options;
     this.data = {
       ...data,
       ...(staging && { staging: { kind: staging.kind, version } }),
       ...(fileList && { fileList: fileListPosition(fileList) }),
       ...(start && { start }),
+      ...(files && {
+        editorTargets: editorTargets(
+          data,
+          existsSync(path.join(files.root, files.workingPath ?? data.path)),
+        ),
+      }),
     };
     this.panel.title = `${staging?.kind === 'staged' ? 'Staged' : staging ? 'Unstaged' : 'Diff'}: ${path.posix.basename(data.path)}`;
     if (reveal) this.panel.reveal();

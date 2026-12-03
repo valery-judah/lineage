@@ -1,6 +1,7 @@
 import * as assert from 'node:assert';
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { execFileSync } from 'node:child_process';
+import { mkdtemp, realpath, rm, writeFile } from 'node:fs/promises';
+import { devNull, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import * as vscode from 'vscode';
 import { readGraphSettings, updateGraphSettings } from '../../src/extension/graph/graph-settings';
@@ -28,6 +29,75 @@ suite('Extension', () => {
       const document = await vscode.workspace.openTextDocument(file);
       assert.strictEqual(document.languageId, 'scala');
     } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  // F4 in the diff viewer runs lineage.diff.openWorkingFile: the viewer sends the line it shows,
+  // and the working tree's file opens at the same code, past lines added since the commit.
+  test('opens the working tree at the diff viewer’s line', async () => {
+    const dir = await realpath(await mkdtemp(join(tmpdir(), 'lineage-')));
+    const git = (...args: string[]) =>
+      execFileSync('git', args, {
+        cwd: dir,
+        encoding: 'utf8',
+        env: {
+          ...process.env,
+          GIT_CONFIG_GLOBAL: devNull,
+          GIT_CONFIG_NOSYSTEM: '1',
+          GIT_AUTHOR_NAME: 'Alice Ng',
+          GIT_AUTHOR_EMAIL: 'alice@example.com',
+          GIT_COMMITTER_NAME: 'Alice Ng',
+          GIT_COMMITTER_EMAIL: 'alice@example.com',
+        },
+      }).trim();
+    const file = join(dir, 'a.txt');
+    const lines = Array.from({ length: 30 }, (_, i) => `line ${i + 1}`);
+    try {
+      git('init', '-q', '-b', 'main');
+      await writeFile(file, `${lines.join('\n')}\n`);
+      git('add', '.');
+      git('commit', '-q', '-m', 'One');
+      const parent = git('rev-parse', 'HEAD');
+      // The commit changes line 20 (0-based 19); later, two lines are added at the top.
+      lines[19] = 'line twenty';
+      await writeFile(file, `${lines.join('\n')}\n`);
+      git('commit', '-q', '-am', 'Two');
+      const sha = git('rev-parse', 'HEAD');
+      await writeFile(file, `new 1\nnew 2\n${lines.join('\n')}\n`);
+
+      await vscode.commands.executeCommand('lineage.blame.openChanges', {
+        uri: vscode.Uri.file(file).toString(),
+        languageId: 'plaintext',
+        root: dir,
+        sha,
+        uncommitted: false,
+        path: 'a.txt',
+        previous: { sha: parent, path: 'a.txt' },
+      });
+      // The viewer starts at the commit's change. Until it has loaded, the request goes unanswered,
+      // and F4 only asks the viewer while it's the active tab.
+      const viewerActive = () => {
+        const input = vscode.window.tabGroups.activeTabGroup.activeTab?.input;
+        return input instanceof vscode.TabInputWebview && input.viewType.endsWith('lineage.diff');
+      };
+      const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+      for (let tries = 0; tries < 50 && !viewerActive(); tries++) await wait(100);
+      assert.ok(viewerActive(), 'the diff viewer didn’t open');
+      // Time for the viewer to load and scroll to the change.
+      await wait(1000);
+      const opened = (editor: vscode.TextEditor | undefined) =>
+        editor?.document.uri.fsPath === file ? editor : undefined;
+      let editor: vscode.TextEditor | undefined;
+      for (let tries = 0; tries < 20 && !editor; tries++) {
+        await vscode.commands.executeCommand('lineage.diff.openWorkingFile');
+        await wait(250);
+        editor = opened(vscode.window.activeTextEditor);
+      }
+      assert.ok(editor, 'the working tree’s file didn’t open');
+      assert.strictEqual(editor.selection.active.line, 21);
+    } finally {
+      await vscode.commands.executeCommand('workbench.action.closeAllEditors');
       await rm(dir, { recursive: true, force: true });
     }
   });

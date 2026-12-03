@@ -269,6 +269,13 @@ async function viewData(caseName, fileIndex, options, staging) {
       text: after ?? '',
     },
     result,
+    // The extension's rule (editorTargets): a side opens unless it's staged or has no file.
+    // Opening goes to the console, with the lines the viewer sends.
+    editorTargets: {
+      workingTree: true,
+      before: before !== undefined && beforeVersion.kind !== 'staged',
+      after: after !== undefined && afterVersion.kind !== 'staged',
+    },
   };
 }
 

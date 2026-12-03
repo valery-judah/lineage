@@ -2,6 +2,12 @@
 
 All notable changes to Lineage are listed here.
 
+## Unreleased
+
+### Added
+
+- The diff viewer opens the file in the editor at the line you're on. The file button in the toolbar, or F4 as in PyCharm, opens the working tree's file, also from an old commit's change: Lineage finds the same line in the working tree, past the lines added or removed since. The button after each side's name opens that side's version: the working tree's file, or a read-only copy at a commit, HEAD, a branch, a tag, or a stash. The line is the one you clicked, or the change F7 went to, or the middle of the view.
+
 ## 0.5.0 (2026-12-03)
 
 ### Changed

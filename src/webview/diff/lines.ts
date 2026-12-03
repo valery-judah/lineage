@@ -293,6 +293,23 @@ function blocksOf(
 }
 
 /**
+ * The line (0-based) of each side at one place in the diff, from line `line` of `side`: the other
+ * side's line next to it, or the line its code would come before.
+ */
+export function linesAt(
+  alignment: readonly [number, number][],
+  side: Side,
+  line: number,
+  lineCounts: Record<Side, number>,
+): Record<Side, number> {
+  const other = otherSide(side);
+  const partner =
+    counterpartLine(alignment, side, line, lineCounts) ??
+    insertionLine(alignment, side, line, lineCounts[other]);
+  return side === 'before' ? { before: line, after: partner } : { before: partner, after: line };
+}
+
+/**
  * Where a line of one side that has no partner sits on the other side: the other side's line
  * (0-based) it comes before, the next aligned one, or `otherLines` past the end.
  */

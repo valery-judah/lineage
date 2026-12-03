@@ -18,6 +18,7 @@ import {
   keptLines,
   kindSpans,
   lineKinds,
+  linesAt,
   lineTerminators,
   mapLine,
   realLineCount,
@@ -176,6 +177,30 @@ describe('sideBySideFolds', () => {
       { before: { from: 8, to: 13 }, after: { from: 8, to: 13 } },
       { before: { from: 17, to: 19 }, after: { from: 17, to: 19 } },
     ]);
+  });
+});
+
+describe('linesAt', () => {
+  // before: a b c d   after: a B x c d   (b → B, x added)
+  const alignment: [number, number][] = [
+    [0, 0],
+    [2, 3],
+    [3, 4],
+  ];
+  const counts = { before: 4, after: 5 };
+
+  it('pairs aligned lines', () => {
+    expect(linesAt(alignment, 'before', 2, counts)).toEqual({ before: 2, after: 3 });
+    expect(linesAt(alignment, 'after', 4, counts)).toEqual({ before: 3, after: 4 });
+  });
+
+  it('pairs lines inside a changed block by their place in it', () => {
+    expect(linesAt(alignment, 'before', 1, counts)).toEqual({ before: 1, after: 1 });
+    expect(linesAt(alignment, 'after', 1, counts)).toEqual({ before: 1, after: 1 });
+  });
+
+  it('puts an added line with no partner before the next aligned line', () => {
+    expect(linesAt(alignment, 'after', 2, counts)).toEqual({ before: 2, after: 2 });
   });
 });
 

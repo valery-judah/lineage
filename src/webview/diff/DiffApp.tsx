@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type {
   DiffSide,
   DiffViewData,
+  EditorTarget,
   FileListPosition,
   HistoryPosition,
   LineSelection,
@@ -9,11 +10,11 @@ import type {
   StagingInfo,
   SyntaxTheme,
 } from '../../protocol/messages';
-import { joinFacts, plural, shortSha, versionLabel } from '../../protocol/text';
+import { joinFacts, plural, shortSha, versionLabel, versionName } from '../../protocol/text';
 import { PathLabel } from '../shared/files';
 import { VersionLabel } from '../shared/names';
 import { usePaneSizes } from '../shared/Sash';
-import { TextButton, ToolGroup, ToolSeparator } from '../shared/toolbar';
+import { IconButton, TextButton, ToolGroup, ToolSeparator } from '../shared/toolbar';
 import { onMessage, postMessage } from '../shared/vscode-api';
 import { FileDiff, type FileDiffHandle } from './FileDiff';
 import { type Direction, stepPastEnd } from './file-steps';
@@ -81,10 +82,21 @@ export function DiffApp() {
     }
   };
 
+  /** Opens a version of the file in the editor, at the line the diff shows. */
+  const openRef = useRef<(target: EditorTarget) => void>(() => {});
+  openRef.current = (target) => {
+    if (!data?.editorTargets?.[target]) return;
+    const lines = fileDiff.current?.currentLines() ?? { before: 0, after: 0 };
+    postMessage({ type: 'openInEditor', target, lines });
+  };
+  const openInEditor = (target: EditorTarget) => openRef.current(target);
+
   useEffect(() => {
     const stop = onMessage((message) => {
       if (message.type === 'showDiff') setData(message.data);
       else if (message.type === 'theme') setTheme(message.theme);
+      // F4, a VS Code keybinding, so it wins over F4's other uses only here.
+      else if (message.type === 'requestOpenInEditor') openRef.current(message.target);
     });
     postMessage({ type: 'ready' });
     return stop;
@@ -126,6 +138,21 @@ export function DiffApp() {
               <HistoryControls history={data.history} />
             </>
           )}
+          {data.editorTargets && (
+            <>
+              <ToolSeparator />
+              <IconButton
+                icon="go-to-file"
+                title={
+                  data.editorTargets.workingTree
+                    ? 'Open the file in the working tree, at this line (F4)'
+                    : 'The file isn’t in the working tree'
+                }
+                disabled={!data.editorTargets.workingTree}
+                onClick={() => openInEditor('workingTree')}
+              />
+            </>
+          )}
           <ToolSeparator />
           <CollapseToggle settings={settings} onChange={changeSettings} />
           {result.outline && (
@@ -163,17 +190,31 @@ export function DiffApp() {
       {settings.layout === 'inline' ? (
         <div className="side-headers single">
           <div title={`${sideText(data.before)} → ${sideText(data.after)}`}>
-            <SideLabel side={data.before} /> → <SideLabel side={data.after} />
+            <SideLabel side={data.before} />
+            {data.editorTargets?.before && (
+              <OpenSideButton side={data.before} onClick={() => openInEditor('before')} />
+            )}
+            <span>→</span>
+            <SideLabel side={data.after} />
+            {data.editorTargets?.after && (
+              <OpenSideButton side={data.after} onClick={() => openInEditor('after')} />
+            )}
           </div>
         </div>
       ) : (
         <div className="side-headers">
           <div title={sideText(data.before)}>
             <SideLabel side={data.before} />
+            {data.editorTargets?.before && (
+              <OpenSideButton side={data.before} onClick={() => openInEditor('before')} />
+            )}
           </div>
           <div />
           <div title={sideText(data.after)}>
             <SideLabel side={data.after} />
+            {data.editorTargets?.after && (
+              <OpenSideButton side={data.after} onClick={() => openInEditor('after')} />
+            )}
           </div>
         </div>
       )}
@@ -289,12 +330,22 @@ function sideText(side: DiffSide): string {
 function SideLabel({ side }: { side: DiffSide }) {
   const missing = missingNote(side);
   return (
-    <>
+    <span className="side-label">
       <VersionLabel version={side.version} />
       {side.path && <span className="muted"> · {side.path}</span>}
       {missing && <span className="missing-file"> · {missing}</span>}
-    </>
+    </span>
   );
+}
+
+/** Opens a side's version in the editor: the file on disk, or a read-only copy at a commit. */
+function OpenSideButton({ side, onClick }: { side: DiffSide; onClick(): void }) {
+  const { version } = side;
+  const title =
+    version.kind === 'workingTree'
+      ? 'Open the file in the working tree, at this line'
+      : `Open the file as it is in ${versionName(version)}, at this line (read-only)`;
+  return <IconButton icon="go-to-file" title={title} onClick={onClick} />;
 }
 
 /** Older / Newer for stepping through the commits that changed the file, or the followed lines. */

@@ -147,6 +147,7 @@ async function showStaging(
     staging: stagingHandler(deps, file, kind),
     ...stagingList(deps, file, kind),
     ...(start && { start }),
+    files: { root: file.root },
   });
 }
 

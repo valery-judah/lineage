@@ -63,6 +63,7 @@ export async function showRevisionChanges(
       // Older and Newer leave the list: the other files didn't change in those commits.
       navigate: (direction) =>
         showRevisionChanges(deps, file, history, direction === 'older' ? index + 1 : index - 1),
+      files: { root: file.root, workingPath: file.workingPath },
       ...placement,
     },
   );
@@ -97,6 +98,7 @@ export async function showLineRevisionChanges(
           direction === 'older' ? index + 1 : index - 1,
           of,
         ),
+      files: { root: file.root, workingPath: file.workingPath },
     },
   );
 }
