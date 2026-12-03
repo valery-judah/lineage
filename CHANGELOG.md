@@ -6,8 +6,13 @@ All notable changes to Lineage are listed here.
 
 ### Added
 
+- A gear button in the editor title opens Lineage's menu for the file: **Show File Blame**, **Open Previous Revision**, **Lineage Settings…**, and **Turn Features On or Off…**. **Lineage Settings…** shows a checklist of the settings for what the editor shows: blame at the end of the line, in the status bar, and on hover, authors above functions, skipping the commits in `.git-blame-ignore-revs`, file blame's initials, age colors, and clicks, buttons for file blame and the previous revision, and commit or author dates. Its buttons open all of Lineage's settings in the Settings editor and the features checklist.
 - The diff viewer opens the file in the editor at the line you're on. The file button in the toolbar, or F4 as in PyCharm, opens the working tree's file, also from an old commit's change: Lineage finds the same line in the working tree, past the lines added or removed since. The button after each side's name opens that side's version: the working tree's file, or a read-only copy at a commit, HEAD, a branch, a tag, or a stash. The line is the one you clicked, or the change F7 went to, or the middle of the view.
 - Edit the working tree's file in the diff viewer. When the new side is the working tree, as in Compare with HEAD or the unstaged changes, click in it and type: the edits go into the file's document in VS Code, and the diff updates a moment after you stop typing. Undo, Enter, and Tab work as in the editor, and Ctrl+S or Cmd+S saves the file. Only the side by side layout can edit.
+
+### Changed
+
+- The file blame (person) and ← buttons are no longer in the editor title of files in the working tree. Both are in the new gear menu. To bring the buttons back, turn on `lineage.blame.gutter.showButton` and `lineage.revisions.showButton`, or check them in Lineage Settings. Files at a commit still show their ← and → buttons.
 
 ## 0.5.0 (2026-12-03)
 

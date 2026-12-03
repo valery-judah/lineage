@@ -94,6 +94,7 @@ Priorities:
 | Feature             | What it does                                                                                           | P   |
 | ------------------- | ------------------------------------------------------------------------------------------------------ | --- |
 | Per-feature toggles | Every feature above can be turned off.                                                                 | P0  |
+| Gear menu           | A gear in the editor title with file blame, the previous revision, and a checklist of settings.        | P1  |
 | Text templates      | Configurable format for blame text and hovers, using tokens like `${author}`, `${date}`, `${message}`. | P0  |
 | Date format         | Relative ("3 days ago") or absolute, with a custom format string.                                      | P0  |
 | Unsaved files       | Blame stays correct while the file has unsaved edits.                                                  | P0  |

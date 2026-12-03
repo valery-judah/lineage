@@ -53,7 +53,7 @@ interface Labels {
   commits: Map<number, BlameCommit>;
 }
 
-/** Context key for the editor title button: true when the active file shows file blame. */
+/** Context key for the editor title's button and menu: true when the active file shows file blame. */
 const SHOWN_CONTEXT_KEY = 'lineage.fileBlameShown';
 
 export class FileBlameAnnotations implements vscode.Disposable {
