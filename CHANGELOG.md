@@ -7,6 +7,7 @@ All notable changes to Lineage are listed here.
 ### Fixed
 
 - When Git refuses to switch branches because of local changes, the message names every file in the way. When some of the files were staged and others weren't, it named only the first group.
+- The message when switching to a branch fails names the branch as a branch: "Couldn’t switch to the branch old/experiment: …", where it said "switch to old/experiment".
 
 ## 0.4.0 (2026-12-03)
 

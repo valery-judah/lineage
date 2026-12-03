@@ -217,7 +217,7 @@ export async function switchToRef(deps: RevisionDeps, arg: unknown): Promise<voi
   const { root, ref, refKind } = contextOf(arg);
   if (!root || !ref) return;
   if (refKind === 'branch') {
-    await runChanging(deps, root, ['switch', ref], `switch to ${ref}`);
+    await runChanging(deps, root, ['switch', ref], `switch to the branch ${ref}`);
     return;
   }
   if (refKind === 'remote') {
@@ -228,7 +228,7 @@ export async function switchToRef(deps: RevisionDeps, arg: unknown): Promise<voi
       .then(() => true)
       .catch(() => false);
     const args = exists ? ['switch', local] : ['switch', '-c', local, '--track', ref];
-    await runChanging(deps, root, args, `switch to ${local}`);
+    await runChanging(deps, root, args, `switch to the branch ${local}`);
     return;
   }
   await switchDetached(deps, root, ref, refKind === 'tag' ? `the tag ${ref}` : refLabel(ref));
