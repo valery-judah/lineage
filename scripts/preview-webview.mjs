@@ -844,14 +844,35 @@ async function graphPage(themeId, repo) {
     await loadTheme(themeId),
     `let filters = {};
 let limit = 500;
+// Stands in for VS Code's lineage.graph.* settings (the defaults in package.json).
+const graphDefaults = {
+  showBranchesPanel: true,
+  showCommitDetails: true,
+  showTagNames: false,
+  referencesOnLeft: false,
+  showAuthorColumn: true,
+  showDateColumn: true,
+  showHashColumn: false,
+  highlightMyCommits: true,
+  dimMergeCommits: true,
+  highlightCurrentBranch: true,
+};
+let graphSettings = { ...graphDefaults, ...JSON.parse(localStorage.getItem('lineage.graph') ?? '{}') };
 const sendGraph = async () => {
   const url = '/graph/data?repo=${repo}&limit=' + limit + '&filters=' + encodeURIComponent(JSON.stringify(filters));
   send({ type: 'showGraph', data: await (await fetch(url)).json() });
 };
-const onReady = sendGraph;
+const onReady = () => {
+  send({ type: 'graphSettings', settings: graphSettings });
+  return sendGraph();
+};
 const onEngineOptionsChange = () => {};
 function onOtherMessage(message) {
-  if (message.type === 'graphFilter') {
+  if (message.type === 'changeGraphSettings') {
+    graphSettings = { ...graphSettings, ...message.settings };
+    localStorage.setItem('lineage.graph', JSON.stringify(graphSettings));
+    send({ type: 'graphSettings', settings: graphSettings });
+  } else if (message.type === 'graphFilter') {
     filters = message.filters;
     limit = 500;
     void sendGraph();

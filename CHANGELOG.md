@@ -2,6 +2,12 @@
 
 All notable changes to Lineage are listed here.
 
+## Unreleased
+
+### Changed
+
+- The Commit Graph's view options (the eye button) are now settings: `lineage.graph.showBranchesPanel`, `showCommitDetails`, `showTagNames`, `referencesOnLeft`, `showAuthorColumn`, `showDateColumn`, `showHashColumn`, `highlightMyCommits`, `dimMergeCommits`, and `highlightCurrentBranch`. Set them in the Settings editor or a workspace's settings, and every window uses the same ones. Choices made in the menu before this version go back to their defaults once.
+
 ## 0.4.1 (2026-12-03)
 
 ### Fixed

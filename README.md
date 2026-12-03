@@ -91,6 +91,7 @@ Every setting is under **Lineage** in the Settings editor. The main groups:
 | `lineage.blame.*`     | Current line, status bar, and file blame: on/off switches, text templates, width, compact style, age colors          |
 | `lineage.dates.*`     | Date format (such as `YYYY-MM-DD HH:mm`), and whether to show the authored or the committed date                     |
 | `lineage.diff.*`      | Diff layout, aligning changes, collapsing unchanged code, what the comparison ignores, F7 moving on to the next file |
+| `lineage.graph.*`     | Commit Graph: the side panels, columns, tag names, and highlights                                                    |
 | `lineage.merge.*`     | What the merge tool applies when it opens                                                                            |
 | `lineage.remotes.*`   | Whether file links point to a commit or a branch, and self-hosted servers                                            |
 | `lineage.autolinks.*` | Issue links in commit messages                                                                                       |
