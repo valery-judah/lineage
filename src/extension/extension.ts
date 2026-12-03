@@ -1,4 +1,5 @@
 import * as os from 'node:os';
+import * as path from 'node:path';
 import * as vscode from 'vscode';
 import { AuthorCodeLens, SHOW_FILE_BLAME_COMMAND } from './blame/author-lens';
 import { BlameService } from './blame/blame-service';
@@ -50,6 +51,7 @@ import {
 } from './revisions/navigate';
 import { REVISION_SCHEME, RevisionDocumentProvider } from './revisions/revision-documents';
 import { showStagedChanges, showUnstagedChanges } from './staging/staging';
+import { type BranchesNode, BranchesView } from './views/branches-view';
 import { type ChangesNode, ChangesView, OPEN_CHANGED_FILE_COMMAND } from './views/changes-view';
 import { CommitsView } from './views/commits-view';
 import { FILE_HISTORY_CHART_VIEW_ID, FileHistoryChartView } from './views/file-history-chart';
@@ -63,7 +65,9 @@ import {
   StatusFileDecorations,
 } from './views/items';
 import { type LineHistoryNode, LineHistoryView } from './views/line-history-view';
+import { type WorktreesNode, WorktreesView } from './views/worktrees-view';
 import { storePaneSizesIn } from './webviews/pane-sizes';
+import { OpenWindows } from './worktrees/open-windows';
 
 export async function activate(context: vscode.ExtensionContext): Promise<void> {
   context.subscriptions.push(createLog(), storePaneSizesIn(context.globalState));
@@ -82,6 +86,15 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   const toggleFileBlame = () => fileBlame.toggle(vscode.window.activeTextEditor);
   const authorLens = new AuthorCodeLens(blame, engine);
   const commitsView = new CommitsView(git, gitApi);
+  const branchesView = new BranchesView(revisions);
+  // Each window's file of the worktrees it has open, in a folder all windows share.
+  const openWindows = new OpenWindows(
+    path.join(context.globalStorageUri.fsPath, 'windows'),
+    gitApi,
+  );
+  const worktreesView = new WorktreesView(revisions, openWindows);
+  const worktreeCommand = (id: string, run: (node: WorktreesNode) => Promise<void>) =>
+    registerCommand(`lineage.worktrees.${id}`, (node) => run(node as WorktreesNode));
   const changesView = new ChangesView(revisions);
   const links = { git, gitApi, blame };
   const fileHistoryView = new FileHistoryView(revisions);
@@ -161,6 +174,9 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
       showCommitChanges(revisions, args as OpenChangesArgs),
     ),
     commitsView,
+    branchesView,
+    openWindows,
+    worktreesView,
     changesView,
     fileHistoryView,
     lineHistoryView,
@@ -171,11 +187,61 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     vscode.workspace.onDidChangeConfiguration((event) => {
       if (!affectsDates(event)) return;
       commitsView.refresh();
+      branchesView.refresh();
+      worktreesView.refresh();
       fileHistoryView.refresh();
       lineHistoryView.refresh();
       functionHistoryView.refresh();
     }),
     registerCommand('lineage.commits.loadMore', async () => commitsView.loadMore()),
+    registerCommand('lineage.branches.refresh', async () => branchesView.refresh()),
+    registerCommand('lineage.branches.loadMore', async (node) =>
+      branchesView.loadMore(node as BranchesNode),
+    ),
+    registerCommand('lineage.branches.checkOut', (node) =>
+      branchesView.checkOut(node as BranchesNode),
+    ),
+    // The view's title bar passes the selected branch too, so its button has a command of its own.
+    registerCommand('lineage.branches.newBranch', () => branchesView.newBranch()),
+    registerCommand('lineage.branches.newBranchHere', (node) =>
+      branchesView.newBranch(node as BranchesNode),
+    ),
+    registerCommand('lineage.branches.merge', (node) => branchesView.merge(node as BranchesNode)),
+    registerCommand('lineage.branches.rebase', (node) => branchesView.rebase(node as BranchesNode)),
+    registerCommand('lineage.branches.compareWithCurrent', (node) =>
+      branchesView.compareWithCurrent(node as BranchesNode),
+    ),
+    registerCommand('lineage.branches.compareWithWorkingTree', (node) =>
+      branchesView.compareWithWorkingTree(node as BranchesNode),
+    ),
+    registerCommand('lineage.branches.showInGraph', (node) =>
+      branchesView.showInGraph(node as BranchesNode),
+    ),
+    registerCommand('lineage.branches.rename', (node) => branchesView.rename(node as BranchesNode)),
+    registerCommand('lineage.branches.delete', (node) => branchesView.delete(node as BranchesNode)),
+    registerCommand('lineage.branches.openInNewWorktree', (node) =>
+      branchesView.openInNewWorktree(node as BranchesNode),
+    ),
+    registerCommand('lineage.worktrees.refresh', async () => worktreesView.refresh()),
+    registerCommand('lineage.worktrees.newWorktree', () => worktreesView.newWorktree()),
+    registerCommand('lineage.worktrees.newBranchWorktree', () => worktreesView.newBranchWorktree()),
+    registerCommand('lineage.worktrees.switch', () => worktreesView.switchWorktree()),
+    worktreeCommand('open', (node) => worktreesView.open(node)),
+    worktreeCommand('openHere', (node) => worktreesView.openHere(node)),
+    worktreeCommand('addToWorkspace', (node) => worktreesView.addToWorkspace(node)),
+    worktreeCommand('openTerminal', (node) => worktreesView.openTerminal(node)),
+    // One command per system, for the menu's name: Finder, File Explorer, or a file manager.
+    worktreeCommand('revealInFinder', (node) => worktreesView.revealInOS(node)),
+    worktreeCommand('revealInExplorer', (node) => worktreesView.revealInOS(node)),
+    worktreeCommand('openContainingFolder', (node) => worktreesView.revealInOS(node)),
+    worktreeCommand('compareWithCurrent', (node) => worktreesView.compareWithCurrent(node)),
+    worktreeCommand('lock', (node) => worktreesView.lock(node)),
+    worktreeCommand('unlock', (node) => worktreesView.unlock(node)),
+    worktreeCommand('delete', (node) => worktreesView.delete(node)),
+    worktreeCommand('prune', (node) => worktreesView.prune(node)),
+    worktreeCommand('repair', (node) => worktreesView.repair(node)),
+    worktreeCommand('openFileChange', (node) => worktreesView.openFileChange(node)),
+    worktreeCommand('openFile', (node) => worktreesView.openFile(node)),
     registerCommand('lineage.changes.refresh', () => changesView.refresh()),
     registerCommand(OPEN_CHANGED_FILE_COMMAND, (node) => changesView.open(node as ChangesNode)),
     registerCommand('lineage.changes.openFile', (node) =>
