@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import type { OperationInfo, Version } from '../../../src/protocol/messages';
 import {
+  capitalize,
   changesTitle,
-  conflictsHeading,
+  conflictsHeadingParts,
   joinFacts,
   lineCountsText,
   operationHeading,
+  operationStep,
   parentName,
   plural,
   refLabel,
@@ -172,9 +174,31 @@ describe('conflict headings', () => {
 
   it('heads conflicts that no operation left', () => {
     const ours = { version: main, detail: 'main, your branch' };
-    expect(conflictsHeading({ applied: 'stash', ours }, 2)).toBe('Applying a stash to main');
-    expect(conflictsHeading({ applied: 'changes', ours }, 1)).toBe('Conflicted file');
-    expect(conflictsHeading({ applied: 'changes', ours }, 2)).toBe('Conflicted files');
-    expect(conflictsHeading({}, 0)).toBeUndefined();
+    expect(conflictsHeadingParts({ applied: 'stash', ours }, 2)).toEqual([
+      'Applying a stash to ',
+      main,
+    ]);
+    expect(conflictsHeadingParts({ applied: 'changes', ours }, 1)).toEqual(['Conflicted file']);
+    expect(conflictsHeadingParts({ applied: 'changes', ours }, 2)).toEqual(['Conflicted files']);
+    expect(conflictsHeadingParts({}, 0)).toBeUndefined();
+  });
+
+  it('gives a heading’s versions apart from its words, and a rebase’s step apart', () => {
+    const branch: Version = { kind: 'branch', name: 'feature/priority' };
+    const rebase: OperationInfo = {
+      kind: 'rebase',
+      current: branch,
+      other: main,
+      progress: { done: 1, total: 3 },
+    };
+    expect(conflictsHeadingParts({ operation: rebase }, 1)).toEqual([
+      'Rebasing ',
+      branch,
+      ' onto ',
+      main,
+    ]);
+    expect(operationStep(rebase)).toBe('commit 1 of 3');
+    expect(operationStep(operation('cherry-pick'))).toBeUndefined();
+    expect(capitalize(operationStep(rebase) ?? '')).toBe('Commit 1 of 3');
   });
 });

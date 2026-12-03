@@ -31,6 +31,11 @@ export function plural(count: number, one: string, many = `${one}s`): string {
   return `${count} ${count === 1 ? one : many}`;
 }
 
+/** The text with its first letter in capitals: "Commit 1 of 3". */
+export function capitalize(text: string): string {
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
 /** Joins the facts that aren't empty with " · ": "↑2 ↓1 · origin/main". */
 export function joinFacts(...facts: readonly (string | false | null | undefined)[]): string {
   return facts.filter((fact): fact is string => !!fact).join(' · ');
@@ -124,37 +129,52 @@ function headingName(version: Version): string {
     : versionName(version);
 }
 
-/** "Merging feature/discounts into main", "Rebasing feature/priority onto main (commit 1 of 3)". */
-export function operationHeading(operation: OperationInfo): string {
-  const current = versionName(operation.current);
-  const other = headingName(operation.other);
+/** Words and the versions they name, so that pages can show the versions as pills. */
+export type HeadingPart = string | Version;
+
+/** "Merging feature/discounts into main" in parts: ['Merging ', other, ' into ', current]. */
+export function operationParts(operation: OperationInfo): HeadingPart[] {
+  const { current, other } = operation;
   switch (operation.kind) {
     case 'merge':
-      return `Merging ${other} into ${current}`;
-    case 'rebase': {
-      const { progress } = operation;
-      const step = progress ? ` (commit ${progress.done} of ${progress.total})` : '';
-      return `Rebasing ${current} onto ${other}${step}`;
-    }
+      return ['Merging ', other, ' into ', current];
+    case 'rebase':
+      return ['Rebasing ', current, ' onto ', other];
     case 'cherry-pick':
-      return `Cherry-picking ${other} onto ${current}`;
+      return ['Cherry-picking ', other, ' onto ', current];
     case 'revert':
-      return `Reverting ${other}`;
+      return ['Reverting ', other];
   }
 }
 
+/** A rebase's step: "commit 1 of 3". */
+export function operationStep(operation: OperationInfo): string | undefined {
+  const { progress } = operation;
+  return operation.kind === 'rebase' && progress
+    ? `commit ${progress.done} of ${progress.total}`
+    : undefined;
+}
+
+/** "Merging feature/discounts into main", "Rebasing feature/priority onto main (commit 1 of 3)". */
+export function operationHeading(operation: OperationInfo): string {
+  const text = operationParts(operation)
+    .map((part) => (typeof part === 'string' ? part : headingName(part)))
+    .join('');
+  const step = operationStep(operation);
+  return step ? `${text} (${step})` : text;
+}
+
 /**
- * The heading of the conflicts page and the merge tool: the operation, or the changes applied
- * with conflicts. Undefined when there's nothing to merge.
+ * The heading of the conflicts page and the merge tool, in parts: the operation (a rebase's step
+ * comes apart, from operationStep), or the changes applied with conflicts. Undefined when there's
+ * nothing to merge.
  */
-export function conflictsHeading(
+export function conflictsHeadingParts(
   data: { operation?: OperationInfo; applied?: AppliedChanges; ours?: MergeSideInfo },
   files: number,
-): string | undefined {
-  if (data.operation) return operationHeading(data.operation);
-  if (data.applied === 'stash' && data.ours) {
-    return `Applying a stash to ${versionName(data.ours.version)}`;
-  }
-  if (data.applied) return files === 1 ? 'Conflicted file' : 'Conflicted files';
+): HeadingPart[] | undefined {
+  if (data.operation) return operationParts(data.operation);
+  if (data.applied === 'stash' && data.ours) return ['Applying a stash to ', data.ours.version];
+  if (data.applied) return [files === 1 ? 'Conflicted file' : 'Conflicted files'];
   return undefined;
 }

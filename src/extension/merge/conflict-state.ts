@@ -67,7 +67,7 @@ export interface LooseConflicts {
 /** The branch checked out, or HEAD's commit when it's detached. */
 async function currentVersion(run: (args: string[]) => Promise<string>): Promise<Version> {
   const branch = await run(['symbolic-ref', '--short', '-q', 'HEAD']).catch(() => '');
-  if (branch) return { kind: 'branch', name: branch };
+  if (branch) return { kind: 'branch', name: branch, current: true };
   const sha = await run(['rev-parse', 'HEAD']).catch(() => '');
   return sha ? commitVersion(sha) : { kind: 'head' };
 }

@@ -33,6 +33,8 @@ All notable changes to Lineage are listed here.
 - The commit graph's branch and tag labels use the pills of the other pages: each kind has its own color, where a label took the color of its line, and the current branch is filled.
 - The commit graph's details show the hash with a copy button, the commit's age before its date, and the branches that contain it as pills, which wrap. A renamed file says where it came from.
 - **Copy Commit SHA** is now called **Copy Commit Hash**.
+- The conflicts page names the branches in its heading as pills, with the checked-out branch filled, and moves a rebase's step to the line below: "Commit 1 of 3 · 1 file with conflicts". The Yours and Theirs columns show what each side did with the letters and colors of file lists. When the page is narrow, the buttons wrap and the table scrolls sideways, where buttons were cut off.
+- The merge tool's pane titles name the sides as the conflicts page does: "Yours · main", "Result · from the common ancestor", "Theirs · ddae264 Add priority field". They said "Changes from main" with a long description, which is now the tooltip.
 
 ### Fixed
 
