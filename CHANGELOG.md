@@ -13,6 +13,7 @@ All notable changes to Lineage are listed here.
 ### Changed
 
 - The file blame (person) and ← buttons are no longer in the editor title of files in the working tree. Both are in the new gear menu. To bring the buttons back, turn on `lineage.blame.gutter.showButton` and `lineage.revisions.showButton`, or check them in Lineage Settings. Files at a commit still show their ← and → buttons.
+- The authors above functions are off by default. To show them, check **Authors above functions** in Lineage Settings, or turn on `lineage.codeLens.authors.enabled`.
 
 ## 0.5.0 (2026-12-03)
 

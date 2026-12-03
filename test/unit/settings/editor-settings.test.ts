@@ -41,6 +41,11 @@ describe('editor settings menu', () => {
     }
   });
 
+  it('leaves the authors above functions off by default', () => {
+    const properties = manifest.contributes.configuration.properties;
+    expect(properties['lineage.codeLens.authors.enabled']?.default).toBe(false);
+  });
+
   it('checks a box only for its checked value', () => {
     const style = entries.find((entry) => entry.setting === 'lineage.blame.gutter.style');
     expect(style && isChecked(style, 'compact')).toBe(true);
