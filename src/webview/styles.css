@@ -495,6 +495,7 @@ button.hash:hover {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  vertical-align: middle;
   min-width: 22px;
   height: 22px;
   padding: 0 3px;
@@ -1008,8 +1009,8 @@ button.hash:hover {
 }
 
 .commit-summary {
-  margin: 0 0 8px;
-  font-size: 1.4em;
+  margin: 0 0 var(--space-4);
+  font-size: var(--text-xl);
   font-weight: 600;
 }
 
@@ -1024,32 +1025,26 @@ button.hash:hover {
   text-decoration: underline;
 }
 
+/* 4px between the lines under the subject. */
 .commit-meta {
-  margin: 4px 0;
+  margin: var(--space-2) 0;
 }
 
-.commit-meta .person {
+.commit-meta .person-name {
   font-weight: 600;
 }
 
-.commit-meta .sha {
-  font-family: var(--vscode-editor-font-family);
-  font-size: 0.95em;
-}
-
-.commit-meta .copy-button {
-  margin-left: 6px;
-  padding: 1px 8px;
-  border: 1px solid var(--vscode-button-border, transparent);
-  border-radius: 2px;
-  background: var(--vscode-button-secondaryBackground);
-  color: var(--vscode-button-secondaryForeground);
-  cursor: pointer;
+/* The branches and tags that contain the commit. */
+.commit-refs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
 }
 
 /* A merge commit's comparisons: one button per parent, and the resolved files. */
 .merge-chooser {
-  margin: 10px 0 4px;
+  margin: var(--space-5) 0 var(--space-2);
 }
 
 .merge-buttons {
@@ -1059,12 +1054,19 @@ button.hash:hover {
   align-items: center;
 }
 
+/* The parents to compare with, as pills; the one shown is filled. */
 .merge-button {
-  padding: 2px 8px;
-  border: 1px solid var(--vscode-button-border, transparent);
-  border-radius: 2px;
+  display: inline-flex;
+  gap: var(--space-2);
+  align-items: center;
+  box-sizing: border-box;
+  height: var(--height-row);
+  padding: 0 var(--space-4);
+  border: 1px solid var(--vscode-button-border, var(--diff-border));
+  border-radius: calc(var(--height-row) / 2);
   background: var(--vscode-button-secondaryBackground);
   color: var(--vscode-button-secondaryForeground);
+  font: inherit;
   cursor: pointer;
 }
 
@@ -1078,8 +1080,8 @@ button.hash:hover {
   cursor: default;
 }
 
-.merge-button code {
-  font-family: var(--vscode-editor-font-family);
+.merge-button .hash {
+  color: inherit;
 }
 
 .merge-note {
@@ -1107,14 +1109,15 @@ button.hash:hover {
   color: var(--vscode-editor-background, #1e1e1e);
 }
 
+/* 16px below the lines above it. */
 .commit-body {
-  margin: 16px 0;
-  padding: 10px 12px;
+  margin: var(--space-6) 0;
+  padding: var(--space-5);
   white-space: pre-wrap;
   font-family: var(--vscode-editor-font-family);
   font-size: var(--vscode-editor-font-size);
   background: var(--vscode-textCodeBlock-background, rgba(128, 128, 128, 0.1));
-  border-radius: 3px;
+  border-radius: var(--radius-box);
 }
 
 .file-row {
@@ -1135,11 +1138,9 @@ button.hash:hover {
   background: var(--vscode-list-hoverBackground);
 }
 
-.file-dir {
-  flex: 1;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+/* The line counts and tags go to the right end of the row. */
+.file-row .path-label {
+  flex: 1 1 auto;
 }
 
 /* Change outline: the functions, classes, and methods with changes, under each file of the file
@@ -1310,10 +1311,6 @@ button.hash:hover {
   font-weight: 600;
 }
 
-.commit-list-heading .ref {
-  font-family: var(--vscode-editor-font-family);
-}
-
 .commit-list p {
   margin: 4px 0;
 }
@@ -1346,10 +1343,8 @@ button.hash:hover {
   background: var(--vscode-list-hoverBackground);
 }
 
-.commit-row .sha {
+.commit-row .hash {
   flex: none;
-  font-family: var(--vscode-editor-font-family);
-  font-size: 0.95em;
 }
 
 .commit-row-summary {
@@ -1367,8 +1362,13 @@ button.hash:hover {
   text-overflow: ellipsis;
 }
 
+/* One line between file blocks: each has a line below it, and the first one above it. */
 .file-block {
   border-bottom: 1px solid var(--diff-border);
+}
+
+.file-block:first-of-type {
+  border-top: 1px solid var(--diff-border);
 }
 
 /* Stays at the top while its file's diff scrolls by. Above CodeMirror's gutters. Its height is
@@ -1384,13 +1384,8 @@ button.hash:hover {
   align-items: center;
   padding: 3px 8px;
   background: var(--vscode-sideBarSectionHeader-background, var(--vscode-editor-background));
-  border-top: 1px solid var(--diff-border);
   border-bottom: 1px solid var(--diff-border);
   white-space: nowrap;
-}
-
-.file-header .file-dir {
-  flex: 0 1 auto;
 }
 
 .file-header .grow {
@@ -1417,7 +1412,7 @@ button.hash:hover {
 
 .file-note {
   margin: 0;
-  padding: 8px 16px;
+  padding: var(--space-4) var(--space-6);
 }
 
 @media (max-width: 700px) {

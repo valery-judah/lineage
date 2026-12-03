@@ -19,6 +19,7 @@ import {
   changedFiles,
   commitDetails,
   commitSummaries,
+  refsContaining,
   resolvedFiles,
 } from '../git/commits';
 import { type FileRevision, fileAtRevision, fileHistory, type LineRevision } from '../git/log';
@@ -339,7 +340,10 @@ export async function showCommitDetails(
   sha: string,
   view: MergeView = 0,
 ): Promise<void> {
-  const details = await commitDetails(deps.git, root, sha);
+  const [details, refs] = await Promise.all([
+    commitDetails(deps.git, root, sha),
+    refsContaining(deps.git, root, sha),
+  ]);
   const parent = details.parents[0];
   const short = shortSha(details.sha);
   const isMerge = details.parents.length > 1;
@@ -389,7 +393,10 @@ export async function showCommitDetails(
 
   ChangesPanel.show(deps, {
     data: {
-      commit: commitInfo(details, autolinksFor(deps.gitApi, root)),
+      commit: {
+        ...commitInfo(details, autolinksFor(deps.gitApi, root)),
+        ...(refs.length > 0 && { refs }),
+      },
       versions: { before, after: commitVersion(details.sha) },
       files,
       openOnRemote: isOn('lineage.remotes.enabled'),
@@ -417,6 +424,7 @@ export async function showCommitDetails(
         sha: details.sha,
       });
     },
+    openCommit: (parentSha) => showCommitDetails(deps, root, parentSha),
     ...(isMerge && {
       changeMergeView: (next: MergeView) => showCommitDetails(deps, root, sha, next),
     }),

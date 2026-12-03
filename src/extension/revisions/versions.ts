@@ -43,8 +43,13 @@ export async function refVersion(git: GitRunner, root: string, ref: string): Pro
       (output) => output.trim(),
       () => '',
     );
-  const full = await run(['rev-parse', '--symbolic-full-name', ref]);
-  if (full.startsWith('refs/heads/')) return { kind: 'branch', name: ref };
+  const [full, head] = await Promise.all([
+    run(['rev-parse', '--symbolic-full-name', ref]),
+    run(['symbolic-ref', '--quiet', 'HEAD']),
+  ]);
+  if (full.startsWith('refs/heads/')) {
+    return { kind: 'branch', name: ref, ...(full === head && { current: true }) };
+  }
   if (full.startsWith('refs/remotes/')) return { kind: 'remote', name: ref };
   if (full.startsWith('refs/tags/')) return { kind: 'tag', name: ref };
   const sha = await run(['rev-parse', '--verify', '--quiet', `${ref}^{commit}`]);

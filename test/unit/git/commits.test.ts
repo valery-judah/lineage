@@ -13,6 +13,7 @@ import {
   parseChangedFiles,
   parseCombinedDiffPaths,
   parseLeftRightCount,
+  refsContaining,
   resolvedFiles,
   revList,
 } from '../../../src/extension/git/commits';
@@ -193,6 +194,24 @@ describe('commitDetails', () => {
     ]);
     const deletion = await commitDetails(git, root, shas.delete as string);
     expect(deletion.files).toEqual([{ status: 'D', path: 'logo.bin' }]);
+  });
+});
+
+describe('refsContaining', () => {
+  it('lists the branches, remote branches, and tags with the commit, current branch first', async () => {
+    run(root, '2025-01-05T10:00:00Z', 'tag', 'v1.0.0', shas.first as string);
+    try {
+      expect(await refsContaining(git, root, shas.first as string)).toEqual([
+        { kind: 'branch', name: 'main', current: true },
+        { kind: 'remote', name: 'origin/main' },
+        { kind: 'tag', name: 'v1.0.0' },
+      ]);
+      expect(await refsContaining(git, root, shas.delete as string)).toEqual([
+        { kind: 'branch', name: 'main', current: true },
+      ]);
+    } finally {
+      run(root, '2025-01-05T10:00:00Z', 'tag', '-d', 'v1.0.0');
+    }
   });
 });
 

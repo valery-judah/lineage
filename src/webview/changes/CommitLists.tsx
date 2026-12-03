@@ -1,23 +1,22 @@
 import type { CommitList } from '../../protocol/messages';
+import { plural, shortSha, versionName } from '../../protocol/text';
+import { Hash, VersionLabel } from '../shared/names';
 import { postMessage } from '../shared/vscode-api';
-
-function commitCount(count: number): string {
-  return count === 1 ? '1 commit' : `${count} commits`;
-}
 
 /** A comparison's commits only in the first version and only in the second, side by side. */
 export function CommitLists({ lists }: { lists: readonly CommitList[] }) {
   return (
     <div className="commit-lists">
       {lists.map((list) => (
-        <section key={list.ref} className="commit-list">
+        <section key={versionName(list.version)} className="commit-list">
           <h2 className="commit-list-heading">
-            Only in <span className="ref">{list.ref}</span>{' '}
-            <span className="muted">({commitCount(list.total)})</span>
+            Only in <VersionLabel version={list.version} brief />
+            <span className="muted"> · {plural(list.total, 'commit')}</span>
           </h2>
           {list.commits.length === 0 ? (
             <p className="muted">
-              None: {list.otherRef} has every commit of {list.ref}.
+              None: <VersionLabel version={list.otherVersion} brief /> has every commit of{' '}
+              <VersionLabel version={list.version} brief />.
             </p>
           ) : (
             <ul>
@@ -26,13 +25,13 @@ export function CommitLists({ lists }: { lists: readonly CommitList[] }) {
                   <button
                     type="button"
                     className="commit-row"
-                    title={`${commit.summary}\n${commit.sha.slice(0, 7)} · ${commit.author}, ${commit.date}\nClick to open the commit.`}
+                    title={`${commit.summary}\n${shortSha(commit.sha)} · ${commit.author}, ${commit.date}\nClick to open the commit.`}
                     onClick={() => postMessage({ type: 'openCommit', sha: commit.sha })}
                   >
-                    <code className="sha">{commit.sha.slice(0, 7)}</code>
+                    <Hash sha={commit.sha} />
                     <span className="commit-row-summary">{commit.summary || '(no message)'}</span>
                     <span className="muted">
-                      {commit.author}, {commit.ago}
+                      · {commit.author}, {commit.ago}
                     </span>
                   </button>
                 </li>
@@ -42,7 +41,7 @@ export function CommitLists({ lists }: { lists: readonly CommitList[] }) {
           {list.total > list.commits.length && (
             <p className="muted">
               The {list.commits.length} newest are shown; {list.total - list.commits.length} more
-              aren't.
+              aren’t.
             </p>
           )}
         </section>

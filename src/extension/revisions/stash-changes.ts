@@ -6,7 +6,7 @@ import { type Stash, type StashFile, stashFiles } from '../git/stashes';
 import { languageIdForPath } from '../languages';
 import { ChangesPanel, commitInfo } from '../webviews/changes-panel';
 import { DiffPanel, type ListPlacement, openFromList } from '../webviews/diff-panel';
-import { textFiles } from './commit-changes';
+import { showCommitDetails, textFiles } from './commit-changes';
 import type { RevisionDeps } from './context';
 import { commitVersion } from './versions';
 
@@ -63,6 +63,7 @@ export async function showStashDetails(
       versions: { before: commitVersion(stash.base), after: { kind: 'stash', name } },
       files: pageFiles,
     },
+    openCommit: (sha) => showCommitDetails(deps, root, sha),
     readFile: async (file) => {
       const index = pageFiles.findIndex(
         (other) => other.path === file.path && other.status === file.status,
