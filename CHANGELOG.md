@@ -2,6 +2,12 @@
 
 All notable changes to Lineage are listed here.
 
+## Unreleased
+
+### Fixed
+
+- When Git refuses to switch branches because of local changes, the message names every file in the way. When some of the files were staged and others weren't, it named only the first group.
+
 ## 0.4.0 (2026-12-03)
 
 ### Added
