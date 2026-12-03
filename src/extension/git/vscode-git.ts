@@ -69,7 +69,7 @@ interface GitExtension {
 
 export async function getGitApi(): Promise<GitApi> {
   const extension = vscode.extensions.getExtension<GitExtension>('vscode.git');
-  if (!extension) throw new Error("VS Code's built-in Git extension is missing.");
+  if (!extension) throw new Error('VS Code’s built-in Git extension is missing.');
   const exports = extension.isActive ? extension.exports : await extension.activate();
   if (!exports.enabled) throw new Error('Git is turned off in VS Code settings (git.enabled).');
   return exports.getAPI(1);

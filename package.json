@@ -144,7 +144,7 @@
       },
       {
         "command": "lineage.openLineCommit",
-        "title": "Open Changes of the Line's Commit",
+        "title": "Open Changes of the Line’s Commit",
         "category": "Lineage"
       },
       {
@@ -1688,7 +1688,7 @@
         "lineage.blame.statusBar.enabled": {
           "type": "boolean",
           "default": true,
-          "markdownDescription": "Show the current line's blame in the status bar."
+          "markdownDescription": "Show the current line’s blame in the status bar."
         },
         "lineage.blame.statusBar.format": {
           "type": "string",
@@ -1698,12 +1698,12 @@
         "lineage.blame.hover.enabled": {
           "type": "boolean",
           "default": true,
-          "markdownDescription": "Show the commit's details when hovering the current line blame or the status bar blame."
+          "markdownDescription": "Show the commit’s details when hovering the current line blame or the status bar blame."
         },
         "lineage.blame.gutter.enabled": {
           "type": "boolean",
           "default": true,
-          "markdownDescription": "Show the **File Blame** button in the editor title and its command. Turning it off also hides file blame where it's shown."
+          "markdownDescription": "Show the **File Blame** button in the editor title and its command. Turning it off also hides file blame where it’s shown."
         },
         "lineage.blame.gutter.style": {
           "type": "string",
@@ -1713,7 +1713,7 @@
           ],
           "markdownEnumDescriptions": [
             "The text of `#lineage.blame.gutter.format#`, `#lineage.blame.gutter.width#` characters wide.",
-            "Only the author's initials (\"You\" for your own lines), three characters wide."
+            "Only the author’s initials (\"You\" for your own lines), three characters wide."
           ],
           "default": "full",
           "markdownDescription": "How file blame (**Lineage: Toggle File Blame**) labels each group of lines. Both styles show the age bar and the commit on hover."
@@ -1732,33 +1732,33 @@
         "lineage.blame.gutter.ageColors": {
           "type": "boolean",
           "default": true,
-          "markdownDescription": "Show a colored bar next to file blame for each line's age: orange for today, through green, to dim blue for more than two years."
+          "markdownDescription": "Show a colored bar next to file blame for each line’s age: orange for today, through green, to dim blue for more than two years."
         },
         "lineage.blame.gutter.openCommitOnClick": {
           "type": "boolean",
           "default": true,
-          "markdownDescription": "Clicking a file blame label opens that commit's page. VS Code can't tell a click on the label from a click at the start of the line, so turn this off if it gets in the way when placing the cursor."
+          "markdownDescription": "Clicking a file blame label opens that commit’s page. VS Code can’t tell a click on the label from a click at the start of the line, so turn this off if it gets in the way when placing the cursor."
         },
         "lineage.codeLens.authors.enabled": {
           "type": "boolean",
           "default": true,
-          "markdownDescription": "Above each function, method, and class, show who last changed most of its lines, `+N` when others changed it too, and `*` when it has uncommitted or unsaved edits. Clicking it shows file blame. Uses the blame of the whole file, so it's hidden for files longer than `#lineage.blame.maxLines#`. VS Code's `#editor.codeLens#` setting also hides it."
+          "markdownDescription": "Above each function, method, and class, show who last changed most of its lines, `+N` when others changed it too, and `· edited` when it has uncommitted or unsaved edits. Clicking it shows file blame. Uses the blame of the whole file, so it’s hidden for files longer than `#lineage.blame.maxLines#`. VS Code’s `#editor.codeLens#` setting also hides it."
         },
         "lineage.blame.useIgnoreRevsFile": {
           "type": "boolean",
           "default": true,
-          "markdownDescription": "Skip the commits listed in the repository's `.git-blame-ignore-revs` file (such as bulk reformatting), and show the commit before them instead."
+          "markdownDescription": "Skip the commits listed in the repository’s `.git-blame-ignore-revs` file (such as bulk reformatting), and show the commit before them instead."
         },
         "lineage.blame.maxLines": {
           "type": "number",
           "default": 20000,
           "minimum": 0,
-          "markdownDescription": "Don't blame files with more lines than this."
+          "markdownDescription": "Don’t blame files with more lines than this."
         },
         "lineage.dates.format": {
           "type": "string",
           "default": "",
-          "markdownDescription": "How Lineage writes dates: in `${date}` of the blame texts and hovers, in commit tooltips, on commit pages, and in commit pickers. Tokens: `YYYY` `YY` (year), `MMMM` `MMM` `MM` `M` (month), `DD` `D` (day), `dddd` `ddd` (weekday), `HH` `H` (24-hour), `hh` `h` (12-hour), `mm` `m` (minutes), `ss` `s` (seconds), `A` `a` (AM/PM), `Z` (time zone offset). Put other words in brackets: `D MMM [at] HH:mm`. Empty: the usual date and time of VS Code's display language. For relative dates (\"3 days ago\"), use `${ago}` in the blame texts."
+          "markdownDescription": "How Lineage writes dates: in `${date}` of the blame texts and hovers, in commit tooltips, on commit pages, and in commit pickers. Tokens: `YYYY` `YY` (year), `MMMM` `MMM` `MM` `M` (month), `DD` `D` (day), `dddd` `ddd` (weekday), `HH` `H` (24-hour), `hh` `h` (12-hour), `mm` `m` (minutes), `ss` `s` (seconds), `A` `a` (AM/PM), `Z` (time zone offset). Put other words in brackets: `D MMM [at] HH:mm`. Empty: the usual date and time of VS Code’s display language. For relative dates (\"3 days ago\"), use `${ago}` in the blame texts."
         },
         "lineage.dates.source": {
           "type": "string",
@@ -1776,7 +1776,7 @@
         "lineage.revisions.enabled": {
           "type": "boolean",
           "default": true,
-          "markdownDescription": "Show the buttons in the editor title for stepping through a file's history (← and →, the working copy, and the change of a revision), and their commands."
+          "markdownDescription": "Show the buttons in the editor title for stepping through a file’s history (← and →, the working tree, and the change of a revision), and their commands."
         },
         "lineage.views.changes.enabled": {
           "type": "boolean",
@@ -1816,7 +1816,7 @@
         "lineage.views.stashes.enabled": {
           "type": "boolean",
           "default": true,
-          "markdownDescription": "Show the **Stashes** view in the Lineage sidebar: the repository's stashes, to see, apply, pop, and drop them."
+          "markdownDescription": "Show the **Stashes** view in the Lineage sidebar: the repository’s stashes, to see, apply, pop, and drop them."
         },
         "lineage.views.fileHistory.enabled": {
           "type": "boolean",
@@ -1847,7 +1847,7 @@
           "default": "commit",
           "enumDescriptions": [
             "Link to the commit: the link keeps showing the same lines.",
-            "Link to the branch: the link shows the branch's latest version, where lines may have moved."
+            "Link to the branch: the link shows the branch’s latest version, where lines may have moved."
           ],
           "markdownDescription": "What file links (**Open File on Remote**, **Copy Remote File Link**) point to."
         },
@@ -1864,7 +1864,7 @@
               "gitea"
             ]
           },
-          "markdownDescription": "Self-hosted servers whose names don't tell which software they run, mapped to it. For example `{ \"git.mycorp.com\": \"gitlab\" }`."
+          "markdownDescription": "Self-hosted servers whose names don’t tell which software they run, mapped to it. For example `{ \"git.mycorp.com\": \"gitlab\" }`."
         },
         "lineage.autolinks.enabled": {
           "type": "boolean",
@@ -1883,7 +1883,7 @@
               },
               "pattern": {
                 "type": "string",
-                "markdownDescription": "A regular expression, for IDs a prefix can't describe. Its first group (or the whole match, without groups) is the ID."
+                "markdownDescription": "A regular expression, for IDs a prefix can’t describe. Its first group (or the whole match, without groups) is the ID."
               },
               "url": {
                 "type": "string",
@@ -1911,12 +1911,12 @@
               }
             ]
           },
-          "markdownDescription": "Issue IDs to link, such as Jira keys. For example `[{ \"prefix\": \"PROJ-\", \"url\": \"https://mycorp.atlassian.net/browse/PROJ-<num>\" }]`. They come before the hosting service's `#123` links, so a `#` rule here replaces those."
+          "markdownDescription": "Issue IDs to link, such as Jira keys. For example `[{ \"prefix\": \"PROJ-\", \"url\": \"https://mycorp.atlassian.net/browse/PROJ-<num>\" }]`. They come before the hosting service’s `#123` links, so a `#` rule here replaces those."
         },
         "lineage.staging.enabled": {
           "type": "boolean",
           "default": true,
-          "markdownDescription": "Show **Open Unstaged Changes** and **Open Staged Changes** (diffs that stage, unstage, and discard lines) in the editor's “…” menu, the Source Control view, and the Command Palette."
+          "markdownDescription": "Show **Open Unstaged Changes** and **Open Staged Changes** (diffs that stage, unstage, and discard lines) in the editor’s “…” menu, the Source Control view, and the Command Palette."
         },
         "lineage.diff.layout": {
           "type": "string",
@@ -1946,7 +1946,7 @@
         "lineage.diff.showFormatting": {
           "type": "boolean",
           "default": false,
-          "markdownDescription": "Highlight changes that don't affect the code, such as quote style, trailing commas, optional semicolons, and the order of imports."
+          "markdownDescription": "Highlight changes that don’t affect the code, such as quote style, trailing commas, optional semicolons, and the order of imports."
         },
         "lineage.diff.ignoreWhitespace": {
           "type": "string",
@@ -1957,7 +1957,7 @@
           ],
           "enumDescriptions": [
             "Changes in spaces and tabs count.",
-            "Spaces and tabs at the end of a line don't count.",
+            "Spaces and tabs at the end of a line don’t count.",
             "No changes in spaces and tabs count, such as indentation or `a+b` → `a + b`."
           ],
           "default": "none",
@@ -1966,17 +1966,17 @@
         "lineage.diff.ignoreBlankLines": {
           "type": "boolean",
           "default": false,
-          "markdownDescription": "Don't count blank lines that were added or removed."
+          "markdownDescription": "Don’t count blank lines that were added or removed."
         },
         "lineage.diff.ignoreCase": {
           "type": "boolean",
           "default": false,
-          "markdownDescription": "Don't count changes between uppercase and lowercase letters."
+          "markdownDescription": "Don’t count changes between uppercase and lowercase letters."
         },
         "lineage.diff.ignoreLineEndings": {
           "type": "boolean",
           "default": true,
-          "markdownDescription": "Don't count changes between line endings (LF, CRLF) or a missing newline at the end of the file. When off, lines whose line ending changed are marked."
+          "markdownDescription": "Don’t count changes between line endings (LF, CRLF) or a missing newline at the end of the file. When off, lines whose line ending changed are marked."
         },
         "lineage.diff.continueToNextFile": {
           "type": "boolean",
@@ -1986,7 +1986,7 @@
         "lineage.diff.alignChanges": {
           "type": "boolean",
           "default": false,
-          "markdownDescription": "In the side by side diff of one file and in the merge tool, pad the panes with blank lines so changed blocks sit side by side. When off, as in PyCharm, the panes aren't padded: they scroll together, and shapes between them join each block's lines. Commit and comparison pages always pad."
+          "markdownDescription": "In the side by side diff of one file, on commit and comparison pages, and in the merge tool, pad the panes with blank lines so changed blocks sit side by side. When off, as in PyCharm, the panes aren’t padded: they scroll together, and shapes between them join each block’s lines."
         },
         "lineage.diff.showOutline": {
           "type": "boolean",
@@ -2011,12 +2011,12 @@
         "lineage.graph.enabled": {
           "type": "boolean",
           "default": true,
-          "markdownDescription": "The Commit Graph view in the panel: every branch's commits with the lines between them, filters, and the selected commit's files."
+          "markdownDescription": "The Commit Graph view in the panel: every branch’s commits with the lines between them, filters, and the selected commit’s files."
         },
         "lineage.fileHistoryChart.enabled": {
           "type": "boolean",
           "default": true,
-          "markdownDescription": "The File History Chart view in the panel: the active file's commits on a time axis, one row per author, with the lines each commit added and deleted."
+          "markdownDescription": "The File History Chart view in the panel: the active file’s commits on a time axis, one row per author, with the lines each commit added and deleted."
         }
       }
     },

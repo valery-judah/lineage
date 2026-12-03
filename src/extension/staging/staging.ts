@@ -278,7 +278,7 @@ function stagingHandler(deps: RevisionDeps, file: StagingFile, kind: StagingKind
           }
           return;
         default:
-          throw new Error(`can't ${action} in the ${kind} changes`);
+          throw new Error(`can’t ${action} in the ${kind} changes`);
       }
     },
   };
@@ -296,7 +296,7 @@ async function discard(
   const name = path.posix.basename(file.path);
   if (selection === 'file') {
     if (!inIndex) {
-      throw new Error(`${name} isn't in the index, so there's no version to go back to.`);
+      throw new Error(`${name} isn’t in the index, so there’s no version to go back to.`);
     }
     const choice = await vscode.window.showWarningMessage(
       `Discard all unstaged changes in ${name}?`,

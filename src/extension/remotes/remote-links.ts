@@ -89,13 +89,13 @@ async function pushedCommit(
     if (base) {
       return {
         sha: base,
-        note: `Your latest commits aren't on ${remote.name} yet, so the link points to ${shortSha(base)}, the newest commit it has. Lines may differ.`,
+        note: `Your latest commits aren’t on ${remote.name} yet, so the link points to ${shortSha(base)}, the newest commit it has. Lines may differ.`,
       };
     }
   }
   return {
     sha,
-    note: `${shortSha(sha)} isn't on ${remote.name} yet: the link works after you push it.`,
+    note: `The commit ${shortSha(sha)} isn’t on ${remote.name} yet: the link works after you push it.`,
   };
 }
 
@@ -113,7 +113,7 @@ async function deliver(
   } else {
     await vscode.env.clipboard.writeText(url);
     vscode.window.setStatusBarMessage(
-      `Copied link to ${what} on ${PROVIDER_NAMES[remote.repository.provider]}`,
+      `Copied the link to ${what} on ${PROVIDER_NAMES[remote.repository.provider]}`,
       3000,
     );
   }
@@ -186,9 +186,9 @@ export async function commitLink(
   const pushed = await isOnRemote(deps.git, commit.root, commit.sha, remote.name);
   const note = pushed
     ? undefined
-    : `${shortSha(commit.sha)} isn't on ${remote.name} yet: the link works after you push it.`;
+    : `The commit ${shortSha(commit.sha)} isn’t on ${remote.name} yet: the link works after you push it.`;
   const url = buildUrl(remote.repository, { kind: 'commit', sha: commit.sha });
-  await deliver(url, action, `commit ${shortSha(commit.sha)}`, remote, note);
+  await deliver(url, action, `the commit ${shortSha(commit.sha)}`, remote, note);
 }
 
 export async function branchLink(deps: RemoteLinkDeps, action: LinkAction): Promise<void> {
@@ -201,13 +201,13 @@ export async function branchLink(deps: RemoteLinkDeps, action: LinkAction): Prom
       : await deps.git.run(['rev-parse', 'HEAD'], { cwd: root }).catch(() => '');
     void vscode.window.showInformationMessage(
       remote.branch
-        ? `${remote.branch} isn't on ${remote.name}: publish it first.`
+        ? `The branch ${remote.branch} isn’t on ${remote.name}: publish it first.`
         : detachedSentence(head.trim() || undefined),
     );
     return;
   }
   const url = buildUrl(remote.repository, { kind: 'branch', name: remote.remoteBranch });
-  await deliver(url, action, `branch ${remote.remoteBranch}`, remote);
+  await deliver(url, action, `the branch ${remote.remoteBranch}`, remote);
 }
 
 export async function repositoryLink(deps: RemoteLinkDeps, action: LinkAction): Promise<void> {
@@ -230,7 +230,7 @@ export async function comparisonLink(deps: RemoteLinkDeps, action: LinkAction): 
   if (!root || !remote) return;
   if (!remote.remoteBranch) {
     void vscode.window.showInformationMessage(
-      `The current branch isn't on ${remote.name}: publish it first.`,
+      `The current branch isn’t on ${remote.name}: publish it first.`,
     );
     return;
   }

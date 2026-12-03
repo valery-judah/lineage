@@ -52,12 +52,12 @@ export async function loadActiveTheme(log: (message: string) => void): Promise<S
         tokenColors: withCustomizations(file.tokenColors, customizations, label),
       };
     } catch (error) {
-      log(`Couldn't read the color theme "${themeName}": ${String(error)}`);
+      log(`Couldn’t read the color theme ${themeName}: ${String(error)}`);
       return null;
     }
   }
 
-  log(`Couldn't find the color theme "${themeName}" among installed extensions.`);
+  log(`Couldn’t find the color theme ${themeName} among installed extensions.`);
   return null;
 }
 

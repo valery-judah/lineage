@@ -179,7 +179,7 @@ export class DiffPanel {
       await savePaneSizes(message.sizes);
     } else if (message.type === 'navigate') {
       await this.options.navigate?.(message.direction).catch((error: unknown) => {
-        void vscode.window.showErrorMessage(`Couldn't open that change: ${errorText(error)}`);
+        void vscode.window.showErrorMessage(`Couldn’t open that change: ${errorText(error)}`);
       });
     } else if (message.type === 'staging') {
       await this.applyStaging(message.action, message.selection, message.version);
@@ -188,7 +188,7 @@ export class DiffPanel {
       const index = list ? list.index + message.direction : -1;
       if (!list || index < 0 || index >= list.paths.length) return;
       await list.open(index, message.start).catch((error: unknown) => {
-        void vscode.window.showErrorMessage(`Couldn't open that file: ${errorText(error)}`);
+        void vscode.window.showErrorMessage(`Couldn’t open that file: ${errorText(error)}`);
       });
     }
   }
@@ -218,7 +218,7 @@ export class DiffPanel {
       }
       await staging.apply(action, selection, current);
     } catch (error) {
-      void vscode.window.showErrorMessage(`Couldn't ${action}: ${errorText(error)}`);
+      void vscode.window.showErrorMessage(`Couldn’t ${action}: ${errorText(error)}`);
     }
     this.recompute();
   }
@@ -247,7 +247,7 @@ export class DiffPanel {
       const data = await computeDiff(this.deps.engine, input, this.settings);
       if (version === this.version) this.update(data, version, false);
     })().catch((error: unknown) => {
-      void vscode.window.showErrorMessage(`Couldn't update the diff: ${errorText(error)}`);
+      void vscode.window.showErrorMessage(`Couldn’t update the diff: ${errorText(error)}`);
     });
   }
 

@@ -223,7 +223,7 @@ export async function openLineCommit(deps: RevisionDeps, blame: BlameService): P
   if (!editor || !file) return;
   if (file.revision) {
     void vscode.window.showInformationMessage(
-      'Open the working copy of the file to see line history.',
+      'Open the file in the working tree to see line history.',
     );
     return;
   }

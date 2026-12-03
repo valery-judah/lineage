@@ -9,7 +9,7 @@ export function modeLabel(result: DiffResult): string {
 
 export function modeTooltip(result: DiffResult): string {
   const timing = `Computed in ${result.durationMs.toFixed(0)} ms.`;
-  if (result.mode === 'structure') return `Compared the code's syntax trees. ${timing}`;
+  if (result.mode === 'structure') return `Compared the code’s syntax trees. ${timing}`;
   const reasons = {
     'unsupported-language': 'There is no grammar for this language yet.',
     'syntax-errors': 'One of the versions has syntax errors.',
