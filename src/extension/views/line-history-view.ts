@@ -171,7 +171,7 @@ export class LineHistoryView
       },
       'HEAD',
       file.workingPath,
-      'HEAD',
+      { kind: 'head' },
       undefined,
       { ...(range && { before: range }), after: selected },
     );

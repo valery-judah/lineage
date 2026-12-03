@@ -10,6 +10,7 @@ import type {
   SyntaxTheme,
 } from '../../protocol/messages';
 import { fileListWidth } from '../../protocol/pane-sizes';
+import { changesTitle, versionName } from '../../protocol/text';
 import { OutlineList } from '../diff/OutlineList';
 import { visibleOutline } from '../diff/outline-items';
 import {
@@ -216,7 +217,7 @@ export function ChangesApp() {
   const deleted = page.files.reduce((sum, file) => sum + (file.deleted ?? 0), 0);
   // A merge's resolved files are listed once per parent: count each file once, and leave out
   // line totals, which would add up changes against different parents.
-  const perParent = page.files.some((file) => file.against !== undefined);
+  const perParent = page.files.some((file) => file.parentIndex !== undefined);
   const fileCount = perParent
     ? new Set(page.files.map((file) => file.path)).size
     : page.files.length;
@@ -299,10 +300,12 @@ export function ChangesApp() {
             <ToolSeparator />
             <CollapseToggle settings={settings} onChange={changeSettings} />
           </ToolGroup>
-          <span className="path">{page.title}</span>
-          <span className="muted">
-            {page.labels.before} → {page.labels.after}
-          </span>
+          <span className="path">{changesTitle(page)}</span>
+          {page.commit && (
+            <span className="muted">
+              {versionName(page.versions.before)} → {versionName(page.versions.after)}
+            </span>
+          )}
           {ready < page.files.length && (
             <span className="muted">
               Comparing {ready + 1} of {page.files.length}…
@@ -325,7 +328,8 @@ export function ChangesApp() {
           {page.commitLists && <CommitLists lists={page.commitLists} />}
           {page.files.length === 0 && (
             <p className="status muted">
-              No files differ between {page.labels.before} and {page.labels.after}.
+              No files differ between {versionName(page.versions.before)} and{' '}
+              {versionName(page.versions.after)}.
             </p>
           )}
           {page.files.map((file, index) => (

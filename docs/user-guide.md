@@ -41,7 +41,7 @@ The **Line History** view lists the commits that changed the selected lines, new
 
 Click a commit to open its change in the diff viewer at the followed lines. A bar next to the line numbers marks those lines on each side, and they stay visible when unchanged code is collapsed. **Older** and **Newer** step through the commits that changed the lines. The inline button opens the file as it was at that commit, with the lines selected, so the view then follows them from that commit back.
 
-When the selected lines have changes that aren't committed, the view lists **Uncommitted changes** first, which compares the working copy with HEAD. The history follows the committed version of the lines: a changed line follows the line it replaced, and a new line has no history. In a file at a commit (from the File History view or the ← button), the history starts at that commit.
+When the selected lines have changes that aren't committed, the view lists **Uncommitted changes** first, which compares the working tree with HEAD. The history follows the committed version of the lines: a changed line follows the line it replaced, and a new line has no history. In a file at a commit (from the File History view or the ← button), the history starts at that commit.
 
 ## Function history
 
@@ -100,7 +100,7 @@ For a merge commit, **Compare with** switches between the merge's changes agains
 
 The **Changes** view in the Lineage sidebar lists the files with staged changes under **Staged** and the files with unstaged changes (untracked ones too) under **Unstaged**. A file with staged and unstaged changes is in both. Each file shows its status letter and folder. Click a file to open its staged or unstaged diff; **+** stages a file and **−** unstages it, and the same buttons on a group stage or unstage all its files. The view follows the repository of the active editor's file, and updates when VS Code's Git extension sees a change. **+** stages the file as it's saved.
 
-**Lineage: Open Unstaged Changes** (index → working copy) and **Open Staged Changes** (HEAD → index) open the diff viewer for the active file; they're also in the editor's "…" menu and in the right-click menu of files in the Source Control view. The index side is labeled **Staged**, as in PyCharm.
+**Lineage: Open Unstaged Changes** (Staged → Working Tree) and **Open Staged Changes** (HEAD → Staged) open the diff viewer for the active file; they're also in the editor's "…" menu and in the right-click menu of files in the Source Control view. **Staged** is the index, as PyCharm names it, and **Working Tree** is the files on disk.
 
 Each changed block has buttons between the two sides, as in PyCharm with its staging area on. Each one copies the block from one side to the other: in unstaged changes, **«** next to the new side's line numbers stages the block, and **»** next to the old side's numbers discards it (puts the staged version back in the file). In staged changes, **»** unstages it (puts HEAD's version back in the index). The inline view has **↶** (discard or unstage) on the block's first line and **✓** (stage) on its first new line. Moved code is staged, unstaged, or discarded at both places at once. Select lines in the diff and use **Stage Lines**, **Discard Lines**, or **Unstage Lines** to act on those lines only; picking a changed line in the side-by-side view picks its old and new version together. **Stage File**, **Discard File** (asks first), and **Unstage File** act on the whole file.
 
@@ -221,13 +221,15 @@ Add your own IDs, such as Jira keys, in `lineage.autolinks.rules`: `[{ "prefix":
 
 ## Revisions
 
-The ← button in the editor title (**Lineage: Open Previous Revision**) opens the file as it was at the last commit that changed it, keeping the cursor line; on a file at a commit, ← and → step through its history and another button opens the working copy. Tabs read like `strings.py (b84f157)`.
+The ← button in the editor title (**Lineage: Open Previous Revision**) opens the file as it was at the last commit that changed it, keeping the cursor line; on a file at a commit, ← and → step through its history and another button opens the file in the working tree. Tabs read like `strings.py (b84f157)`.
 
 **Lineage: Compare with HEAD / Previous Revision / Branch or Tag… / Commit…** open the diff viewer against those versions; **Lineage: Open Changes of the Line's Commit** opens the commit that last changed the cursor line, and **Lineage: Open File at Commit…** picks any commit from the file's history. When the diff viewer shows one commit's change (also from blame), **Older** and **Newer** step through the commits that changed the file, following renames.
 
 ## Diff viewer
 
 The comparison with HEAD uses the active file's current text (including unsaved edits) and updates as you type. The viewer highlights added, removed, changed, and moved code, keeps both sides scrolling together, hides formatting-only changes unless you turn them on, and moves between changes with F7 / Shift+F7. Clicking moved code jumps to its other location.
+
+Above each side, the viewer names its version: HEAD, Staged, Working Tree ("Working Tree · unsaved" with unsaved edits), a branch or tag, or a commit's hash and subject. The newer side of a commit's change also has the author and age, such as `142711e · Add docstrings · Alice Ng, 4 days ago`, and the older side is the parent's own hash and subject. A renamed file adds its old path to the older side, and a side whose version doesn't have the file says "no file in this version".
 
 In side by side mode, the two line number columns sit next to each other in the middle, as in PyCharm: the old side's numbers are after its text. Between them, a shape joins each changed block's lines on the old side to its lines on the new side. When the diff scrolls on its own, the old side has no scrollbar; the wheel scrolls both sides from either one. When the new side can't scroll, such as the empty new side of a deleted file, the wheel over the old side scrolls the old side. Scrolling sideways also moves both sides, on commit pages too; a side with shorter lines stops at its end.
 

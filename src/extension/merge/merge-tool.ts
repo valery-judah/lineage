@@ -9,10 +9,11 @@ import type {
   ConflictsViewData,
   ExtensionToWebview,
   MergeViewData,
+  OperationInfo,
   SyntaxTheme,
   WebviewToExtension,
 } from '../../protocol/messages';
-import { plural } from '../../protocol/text';
+import { operationHeading, plural, sideName } from '../../protocol/text';
 import type { EngineClient } from '../engine-client';
 import type { GitRunner } from '../git/runner';
 import type { GitApi } from '../git/vscode-git';
@@ -32,6 +33,7 @@ import {
   type ConflictedFile,
   continueOperation,
   looseConflicts,
+  type OperationState,
   readConflictedFiles,
   readConflictVersions,
   readOperation,
@@ -111,6 +113,16 @@ export async function openMergeTool(deps: MergeToolDeps, arg?: unknown): Promise
   await MergePanel.open(deps, root, file);
 }
 
+/** The operation without its sides, which the pages get on their own. */
+function operationInfo(operation: OperationState): OperationInfo {
+  return {
+    kind: operation.kind,
+    current: operation.current,
+    other: operation.other,
+    ...(operation.progress && { progress: operation.progress }),
+  };
+}
+
 /** Reads the operation and the conflicted files, with conflict counts. */
 async function readConflicts(deps: MergeToolDeps, root: string): Promise<ConflictsViewData> {
   const [operation, files] = await Promise.all([
@@ -138,15 +150,7 @@ async function readConflicts(deps: MergeToolDeps, root: string): Promise<Conflic
     repository: path.basename(root),
     files: infos,
     ...(operation
-      ? {
-          operation: {
-            kind: operation.kind,
-            title: operation.title,
-            ...(operation.progress && { progress: operation.progress }),
-          },
-          ours: operation.ours,
-          theirs: operation.theirs,
-        }
+      ? { operation: operationInfo(operation), ours: operation.ours, theirs: operation.theirs }
       : files.length > 0 && (await looseConflicts(deps.git, root, files))),
   };
 }
@@ -367,7 +371,7 @@ export class ConflictsPanel extends Page {
       return;
     }
     const choice = await vscode.window.showWarningMessage(
-      `Skip ${operation.theirs.name}?`,
+      `Skip ${sideName(operation.theirs)}?`,
       {
         modal: true,
         detail: `${operation.theirs.detail}. Its changes are left out, along with the conflicts you resolved in it, and the ${operation.kind} goes on with the next commit.`,
@@ -395,7 +399,7 @@ export class ConflictsPanel extends Page {
       `Abort the ${name}?`,
       {
         modal: true,
-        detail: `${operation.title}. Aborting puts the branch back as it was before the ${name} started; the conflicts you resolved are lost.`,
+        detail: `${operationHeading(operation)}. Aborting puts the branch back as it was before the ${name} started; the conflicts you resolved are lost.`,
       },
       `Abort ${operationTitle(operation.kind)}`,
     );
@@ -428,9 +432,8 @@ export class MergePanel extends Page {
     if (isBinary(raw)) {
       throw new Error(`${file.path} is a binary file. Use Accept Yours or Accept Theirs.`);
     }
-    const sides =
-      (await readOperation(deps.git, root)) ??
-      (await looseConflicts(deps.git, root, [file], 'Conflicted file'));
+    const operation = await readOperation(deps.git, root);
+    const sides = operation ?? (await looseConflicts(deps.git, root, [file]));
     const { versions, crlf } = withUnixEndings(raw);
     const languageId = languageIdForPath(file.path);
     const chunks = await mergeViewChunks(
@@ -444,7 +447,9 @@ export class MergePanel extends Page {
     panel.data = {
       path: file.path,
       languageId,
-      title: sides.title,
+      ...(operation
+        ? { operation: operationInfo(operation) }
+        : 'applied' in sides && { applied: sides.applied }),
       ours: sides.ours,
       theirs: sides.theirs,
       base: versions.base,

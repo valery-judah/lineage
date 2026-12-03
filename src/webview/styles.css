@@ -214,6 +214,13 @@ body {
 
 .side-headers > div {
   padding: 2px 8px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.side-headers .missing-file {
+  font-style: italic;
 }
 
 .side-headers.single {

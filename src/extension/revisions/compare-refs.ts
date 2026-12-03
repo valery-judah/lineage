@@ -3,8 +3,8 @@
 import { readFile } from 'node:fs/promises';
 import * as path from 'node:path';
 import * as vscode from 'vscode';
-import type { CommitList, StagedCount } from '../../protocol/messages';
-import { refLabel } from '../../protocol/text';
+import type { CommitList, StagedCount, Version } from '../../protocol/messages';
+import { changesTitle, refLabel, versionName } from '../../protocol/text';
 import { dateFormat, dateSource } from '../blame/settings';
 import {
   branchStatus,
@@ -25,6 +25,7 @@ import { showCommitDetails, textFiles } from './commit-changes';
 import { compareWithRevision } from './compare';
 import { currentRepositoryRoot, type RevisionDeps } from './context';
 import { pickRef, pickRefOrCompareWithCurrent, WORKING_TREE } from './pick';
+import { refVersion } from './versions';
 
 /** Commits shown in each commit list; the rest are counted. */
 const COMMIT_LIST_LIMIT = 200;
@@ -121,26 +122,29 @@ export async function showComparison(
   base: string,
   target: string,
 ): Promise<void> {
-  const baseLabel = refLabel(base);
-  const targetLabel = target === WORKING_TREE ? 'Working Tree' : refLabel(target);
-
   // Two versions compared directly (two dots), like `git diff base target`. Without a target,
   // git compares with the working tree.
   const args = ['diff', '-M', '-z', base, ...(target === WORKING_TREE ? [] : [target])];
   const withWorkingTree = target === WORKING_TREE;
-  const [nameStatus, numstat, lists, counts] = await Promise.all([
+  const [nameStatus, numstat, lists, counts, baseVersion, targetVersion] = await Promise.all([
     deps.git.run([...args, '--name-status'], { cwd: root }),
     deps.git.run([...args, '--numstat'], { cwd: root }),
     commitLists(deps.git, root, base, target),
     withWorkingTree ? readStagedCounts(deps.git, root) : undefined,
+    refVersion(deps.git, root, base),
+    withWorkingTree
+      ? ({ kind: 'workingTree' } satisfies Version)
+      : refVersion(deps.git, root, target),
   ]);
   const files = parseChangedFiles(nameStatus, numstat);
   const stagedOf = (byPath: Map<string, StagedCount>) =>
     files.map((file) => byPath.get(file.path) ?? null);
   const repository = withWorkingTree ? deps.gitApi.getRepository(vscode.Uri.file(root)) : null;
   if (files.length === 0 && !lists) {
-    const other = target === WORKING_TREE ? 'the working tree' : targetLabel;
-    void vscode.window.showInformationMessage(`No differences between ${baseLabel} and ${other}.`);
+    const other = withWorkingTree ? 'the working tree' : versionName(targetVersion);
+    void vscode.window.showInformationMessage(
+      `No differences between ${versionName(baseVersion)} and ${other}.`,
+    );
     return;
   }
 
@@ -158,7 +162,7 @@ export async function showComparison(
       const workingUri = vscode.Uri.file(path.join(root, file.path));
       const document = await vscode.workspace.openTextDocument(workingUri);
       const context = { root, workingPath: file.path, workingUri, document };
-      await compareWithRevision(deps, context, base, basePath, baseLabel, placement);
+      await compareWithRevision(deps, context, base, basePath, baseVersion, placement);
       return;
     }
     const [before, after] = await Promise.all([
@@ -171,18 +175,22 @@ export async function showComparison(
         path: file.path,
         languageId: languageIdForPath(file.path),
         before: {
-          label: before === undefined ? `${baseLabel} (file not there)` : baseLabel,
+          version: baseVersion,
+          ...(basePath !== file.path && { path: basePath }),
+          ...(before === undefined && { missing: true }),
           text: before ?? '',
         },
         after: {
-          label: after === undefined ? `${targetLabel} (file not there)` : targetLabel,
+          version: targetVersion,
+          ...(after === undefined && { missing: true }),
           text: after ?? '',
         },
       },
       placement,
     );
   };
-  const title = `${baseLabel} → ${targetLabel}`;
+  const versions = { before: baseVersion, after: targetVersion };
+  const title = changesTitle({ versions });
   const listed = textFiles(files);
   const openListed = openFromList(
     title,
@@ -192,8 +200,7 @@ export async function showComparison(
 
   ChangesPanel.show(deps, {
     data: {
-      title,
-      labels: { before: baseLabel, after: targetLabel },
+      versions,
       files,
       ...(lists && { commitLists: lists }),
       ...(counts && { staged: stagedOf(counts) }),

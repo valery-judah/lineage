@@ -5,6 +5,7 @@ import type {
   ConflictsViewData,
   OperationKind,
 } from '../../protocol/messages';
+import { conflictsHeading, sideName } from '../../protocol/text';
 import { onMessage, postMessage } from '../shared/vscode-api';
 
 const CONTINUE_LABELS: Record<OperationKind, string> = {
@@ -68,7 +69,7 @@ export function ConflictsApp() {
   return (
     <div className="conflicts-page">
       <header className="conflicts-header">
-        <h1>{operation?.title ?? data.title ?? 'Nothing to merge'}</h1>
+        <h1>{conflictsHeading(data, files.length) ?? 'Nothing to merge'}</h1>
         <p className="muted">
           {files.length > 0
             ? `${plural(files.length, 'file')} with conflicts. Open a file to merge it block by block, or take one side’s version of the whole file.`
@@ -82,8 +83,8 @@ export function ConflictsApp() {
           <thead>
             <tr>
               <th>File</th>
-              <th title={ours.detail}>Yours ({ours.name})</th>
-              <th title={theirs.detail}>Theirs ({theirs.name})</th>
+              <th title={ours.detail}>Yours ({sideName(ours)})</th>
+              <th title={theirs.detail}>Theirs ({sideName(theirs)})</th>
               <th>Blocks</th>
               <th />
             </tr>

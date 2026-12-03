@@ -1,4 +1,5 @@
 import type { CommitFile, StagedCount } from '../../protocol/messages';
+import { parentName, versionLabel } from '../../protocol/text';
 import { stagedTag } from './staged';
 
 const STATUS_NAMES: Record<string, string> = {
@@ -16,7 +17,7 @@ const STATUS_NAMES: Record<string, string> = {
  * stash has a tracked change and an untracked file at the same path.
  */
 export function fileKey(file: CommitFile): string {
-  return `${file.status}:${file.previousPath ?? ''}:${file.path}:${file.against ?? ''}`;
+  return `${file.status}:${file.previousPath ?? ''}:${file.path}:${file.parentIndex ?? ''}`;
 }
 
 const RESOLVED_TITLE =
@@ -49,9 +50,12 @@ export function FileLabel({
         {renamed ? `${file.previousPath} → ` : ''}
         {directory}
       </span>
-      {file.against && (
-        <span className="file-tag" title={file.againstDetail}>
-          vs {file.against}
+      {file.parentIndex !== undefined && (
+        <span
+          className="file-tag"
+          title={`Compared with the ${parentName(file.parentIndex)}${file.before ? `, ${versionLabel(file.before)}` : ''}`}
+        >
+          vs {parentName(file.parentIndex)}
         </span>
       )}
       {tag && (

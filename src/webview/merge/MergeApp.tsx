@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { MergeViewData, SyntaxTheme } from '../../protocol/messages';
+import { conflictsHeading, sideName } from '../../protocol/text';
 import { useDiffSettings } from '../diff/settings';
 import { MenuCheck, PopupMenu } from '../shared/PopupMenu';
 import { Icon, IconButton, ToolGroup, ToolSeparator } from '../shared/toolbar';
@@ -110,7 +111,7 @@ export function MergeApp() {
             <span className="muted">Apply non-conflicting changes:</span>
             <button
               type="button"
-              title={`Apply every change only ${data.ours.name} made`}
+              title={`Apply every change only ${sideName(data.ours)} made`}
               onClick={() => editor.current?.applyNonConflicting('ours')}
             >
               Left
@@ -124,7 +125,7 @@ export function MergeApp() {
             </button>
             <button
               type="button"
-              title={`Apply every change only ${data.theirs.name} made`}
+              title={`Apply every change only ${sideName(data.theirs)} made`}
               onClick={() => editor.current?.applyNonConflicting('theirs')}
             >
               Right
@@ -141,7 +142,7 @@ export function MergeApp() {
           </button>
           <span className="grow" />
           <span className="muted" title={data.path}>
-            {data.title}
+            {conflictsHeading(data, 1)}
           </span>
           {progress && <span>{progressText(progress)}</span>}
           <PopupMenu
@@ -163,7 +164,7 @@ export function MergeApp() {
       {data && (
         <div className="merge-headers">
           <div className="merge-header" title={data.ours.detail}>
-            Changes from <strong>{data.ours.name}</strong>
+            Changes from <strong>{sideName(data.ours)}</strong>
             <span className="muted"> · {data.ours.detail}</span>
           </div>
           <div />
@@ -172,7 +173,7 @@ export function MergeApp() {
           </div>
           <div />
           <div className="merge-header" title={data.theirs.detail}>
-            Changes from <strong>{data.theirs.name}</strong>
+            Changes from <strong>{sideName(data.theirs)}</strong>
             <span className="muted"> · {data.theirs.detail}</span>
           </div>
         </div>
