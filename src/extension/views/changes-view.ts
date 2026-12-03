@@ -4,6 +4,7 @@
 import * as path from 'node:path';
 import * as vscode from 'vscode';
 import type { StagingKind } from '../../protocol/messages';
+import { plural, splitPath } from '../../protocol/text';
 import type { Repository } from '../git/vscode-git';
 import type { RevisionDeps } from '../revisions/context';
 import { type ChangedFile, changedFiles } from '../staging/changed-files';
@@ -181,7 +182,7 @@ function groupItem(node: ChangesNode & { kind: 'group' }): vscode.TreeItem {
   // VS Code keeps an item's collapsed state by id: a group that was empty would stay collapsed
   // when files come in, so an empty group has an id of its own.
   item.id = `group:${node.group}${count > 0 ? '' : ':empty'}`;
-  item.description = count > 0 ? `${count} file${count === 1 ? '' : 's'}` : '';
+  item.description = count > 0 ? plural(count, 'file') : '';
   item.tooltip =
     node.group === 'staged'
       ? 'Changes in the index: what the next commit takes'
@@ -198,8 +199,7 @@ function fileItem(node: ChangesNode & { kind: 'file' }): vscode.TreeItem {
     vscode.TreeItemCollapsibleState.None,
   );
   item.id = `${file.kind}:${file.path}`;
-  const directory = path.posix.dirname(file.path);
-  item.description = directory === '.' ? '' : directory;
+  item.description = splitPath(file.path).folder;
   const status = STATUS_NAMES[file.status] ?? file.status;
   const renamed = file.previousPath ? `${file.previousPath} → ` : '';
   item.tooltip = `${status}, ${file.kind}: ${renamed}${file.path}`;

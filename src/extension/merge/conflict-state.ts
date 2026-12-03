@@ -9,6 +9,7 @@ import type {
   OperationInfo,
   OperationKind,
 } from '../../protocol/messages';
+import { shortSha } from '../../protocol/text';
 import type { GitRunner } from '../git/runner';
 
 /** A file Git couldn't merge, and what each side did to it. */
@@ -80,7 +81,7 @@ export async function looseConflicts(
 ): Promise<LooseConflicts> {
   const run = (args: string[]) => git.run(args, { cwd: root }).then((output) => output.trim());
   const branch = await run(['symbolic-ref', '--short', '-q', 'HEAD']).catch(() => '');
-  const head = branch || (await run(['rev-parse', '--short', 'HEAD']).catch(() => 'HEAD'));
+  const head = branch || shortSha(await run(['rev-parse', 'HEAD']).catch(() => 'HEAD'));
   const ours = {
     name: head,
     detail: branch ? `${branch}, your branch` : `${head}, the current commit`,
@@ -124,15 +125,14 @@ export async function readOperation(
   const run = (args: string[]) => git.run(args, { cwd: root }).then((output) => output.trim());
   const gitDir = await run(['rev-parse', '--absolute-git-dir']);
   const at = (name: string) => join(gitDir, name);
-  const short = (sha: string) => sha.slice(0, 7);
   const summary = (sha: string) => run(['log', '-1', '--format=%s', sha]).catch(() => '');
   const branch = await run(['symbolic-ref', '--short', '-q', 'HEAD']).catch(() => '');
-  const current = branch || `${short(await run(['rev-parse', 'HEAD']).catch(() => ''))}`;
+  const current = branch || shortSha(await run(['rev-parse', 'HEAD']).catch(() => ''));
 
   const mergeHead = await readText(at('MERGE_HEAD'));
   if (mergeHead) {
     const sha = mergeHead.split('\n')[0] ?? '';
-    const name = mergedName((await readText(at('MERGE_MSG'))) ?? '') ?? short(sha);
+    const name = mergedName((await readText(at('MERGE_MSG'))) ?? '') ?? shortSha(sha);
     return {
       kind: 'merge',
       title: `Merging ${name} into ${current}`,
@@ -151,7 +151,7 @@ export async function readOperation(
     const ontoName =
       (await run(['name-rev', '--name-only', '--no-undefined', '--refs=refs/heads/*', onto])
         .then((name) => name.replace(/^refs\/heads\//, ''))
-        .catch(() => '')) || short(onto);
+        .catch(() => '')) || shortSha(onto);
     const stopped = (await readText(at('REBASE_HEAD'))) ?? '';
     const done = Number(
       (await readText(at(`${folder}/${folder === 'rebase-merge' ? 'msgnum' : 'next'}`))) ?? '',
@@ -161,7 +161,7 @@ export async function readOperation(
     );
     const progress =
       Number.isInteger(done) && Number.isInteger(total) && total > 0 ? { done, total } : undefined;
-    const commit = stopped ? `${short(stopped)} ${await summary(stopped)}`.trim() : 'a commit';
+    const commit = stopped ? `${shortSha(stopped)} ${await summary(stopped)}`.trim() : 'a commit';
     const branchName = headName || 'the branch';
     return {
       kind: 'rebase',
@@ -171,7 +171,7 @@ export async function readOperation(
         detail: `${ontoName}, with the commits of ${branchName} rebased so far`,
       },
       theirs: {
-        name: stopped ? short(stopped) : branchName,
+        name: stopped ? shortSha(stopped) : branchName,
         detail: `${commit}, from ${branchName}`,
       },
       ...(progress && { progress }),
@@ -184,15 +184,15 @@ export async function readOperation(
   ] as const) {
     const sha = await readText(at(file));
     if (!sha) continue;
-    const commit = `${short(sha)} ${await summary(sha)}`.trim();
+    const commit = `${shortSha(sha)} ${await summary(sha)}`.trim();
     const picking = kind === 'cherry-pick';
     return {
       kind,
       title: picking ? `Cherry-picking ${commit} onto ${current}` : `Reverting ${commit}`,
       ours: { name: current, detail: `${current}, your branch` },
       theirs: picking
-        ? { name: short(sha), detail: `${commit}, the commit being cherry-picked` }
-        : { name: `revert of ${short(sha)}`, detail: `The changes that undo ${commit}` },
+        ? { name: shortSha(sha), detail: `${commit}, the commit being cherry-picked` }
+        : { name: `revert of ${shortSha(sha)}`, detail: `The changes that undo ${commit}` },
     };
   }
   return undefined;

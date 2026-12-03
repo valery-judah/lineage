@@ -3,6 +3,7 @@
 import * as path from 'node:path';
 import * as vscode from 'vscode';
 import type { DiffInput, HistoryPosition, MergeInfo, MergeView } from '../../protocol/messages';
+import { shortSha } from '../../protocol/text';
 import type { BlameService } from '../blame/blame-service';
 import { type OpenChangesArgs, openChangesArgs } from '../blame/hover';
 import { isOn } from '../features';
@@ -18,7 +19,7 @@ import { autolinksFor } from '../remotes/issue-links';
 import { ChangesPanel, commitInfo } from '../webviews/changes-panel';
 import { DiffPanel, type ListPlacement, openFromList } from '../webviews/diff-panel';
 import { compareWithRevision } from './compare';
-import { activeFileContext, type FileContext, type RevisionDeps, shortSha } from './context';
+import { activeFileContext, type FileContext, type RevisionDeps } from './context';
 import { type MergeEntry, mergeEntries, mergeLabels, parentName, validView } from './merge-view';
 import { revisionUri } from './revision-documents';
 

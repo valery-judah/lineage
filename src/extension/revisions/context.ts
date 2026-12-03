@@ -105,7 +105,3 @@ export async function previousRevision(
   const newestText = await fileAtRevision(git, file.root, newest.sha, newest.path);
   return newestText === file.document.getText() ? older : newest;
 }
-
-export function shortSha(sha: string): string {
-  return sha.slice(0, 7);
-}

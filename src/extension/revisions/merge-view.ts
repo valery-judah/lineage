@@ -1,6 +1,7 @@
 // A merge commit's page: the files compared with one parent, or the files the merge resolved,
 // each compared with every parent. No VS Code imports, so it can be tested on its own.
 import type { CommitFile, MergeView } from '../../protocol/messages';
+import { shortSha } from '../../protocol/text';
 import type { ChangedFile } from '../git/commits';
 
 const ORDINALS = ['first', 'second', 'third', 'fourth', 'fifth'];
@@ -25,7 +26,7 @@ export interface MergeEntry {
 
 /** The page's "before" and "after" labels: "39e989e^2" and "39e989e". */
 export function mergeLabels(sha: string, view: MergeView): { before: string; after: string } {
-  const short = sha.slice(0, 7);
+  const short = shortSha(sha);
   return { before: view === 'resolutions' ? 'each parent' : `${short}^${view + 1}`, after: short };
 }
 
@@ -41,7 +42,7 @@ export function mergeEntries(
   filesByParent: readonly (readonly ChangedFile[] | undefined)[],
   resolved: readonly string[],
 ): MergeEntry[] {
-  const short = sha.slice(0, 7);
+  const short = shortSha(sha);
   if (view === 'resolutions') {
     const entries: MergeEntry[] = [];
     for (const path of resolved) {
@@ -53,7 +54,7 @@ export function mergeEntries(
             ...file,
             resolved: true,
             against: parentName(parentIndex),
-            againstDetail: `Compared with the ${parentName(parentIndex)}, ${(parents[parentIndex] ?? '').slice(0, 7)}`,
+            againstDetail: `Compared with the ${parentName(parentIndex)}, ${shortSha(parents[parentIndex] ?? '')}`,
             beforeLabel: `${short}^${parentIndex + 1}`,
           },
           parentIndex,

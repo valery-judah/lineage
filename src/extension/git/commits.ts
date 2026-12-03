@@ -86,8 +86,10 @@ export interface BranchStatus {
   branch?: string;
   /** Undefined in a repository without commits. */
   head?: string;
-  /** Such as "origin/main"; undefined when the branch has none. */
+  /** Such as "origin/main"; undefined when the branch has none, or when it's gone. */
   upstream?: string;
+  /** The upstream branch that is set but missing: deleted on the remote, or not fetched. */
+  goneUpstream?: string;
   /** Commits on the branch that the upstream doesn't have. */
   ahead: number;
   /** Commits on the upstream that the branch doesn't have. */
@@ -114,6 +116,14 @@ export async function branchStatus(git: GitRunner, root: string): Promise<Branch
     const [ahead = '0', behind = '0'] = (counts ?? '').split(/\s+/);
     status.ahead = Number(ahead) || 0;
     status.behind = Number(behind) || 0;
+  } else if (status.branch) {
+    // Git can't resolve @{upstream} when the upstream branch is gone, but still names it.
+    const gone = await optional([
+      'for-each-ref',
+      '--format=%(upstream:short)',
+      `refs/heads/${status.branch}`,
+    ]);
+    if (gone) status.goneUpstream = gone;
   }
   return status;
 }

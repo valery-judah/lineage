@@ -83,6 +83,7 @@ One package, with each part in its own folder and its own `tsconfig.json`. The e
 │   │   ├── graph/            commit graph view and its right-click commands
 │   │   ├── merge/            conflicts page, three-way merge, merge tool
 │   │   ├── remotes/          links for GitHub, GitLab, Bitbucket, Azure DevOps, Gitea; issue links
+│   │   ├── text/             text that several views share: dates, people, a detached HEAD, upstream status, operations in progress
 │   │   ├── theme/            reads the current color theme for the webviews
 │   │   └── webviews/         opens the diff viewer, commit page, and other webview panels
 │   ├── engine/               diff engine; no VS Code imports
@@ -98,7 +99,7 @@ One package, with each part in its own folder and its own `tsconfig.json`. The e
 │   │   ├── history-chart/    File History Chart: rows by author, time axis, zoom
 │   │   ├── merge/            conflicts page and three-pane merge tool
 │   │   └── shared/           theme colors, message client, popup menu, toolbar buttons, lines to drag between columns
-│   └── protocol/             message types, and the limits of the sizes set by dragging, shared by the extension host and the webview
+│   └── protocol/             message types, the limits of the sizes set by dragging, and text helpers (short hashes, plurals, paths), shared by the extension host and the webview
 ├── grammars/                 tree-sitter .wasm files, copied from npm packages or GitHub releases by scripts/build-grammars.mjs and committed
 ├── test/
 │   ├── unit/                 Vitest: engine, git output parsers, templates, remote links, merge, graph

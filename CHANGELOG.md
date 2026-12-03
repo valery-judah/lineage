@@ -15,6 +15,14 @@ All notable changes to Lineage are listed here.
 ### Changed
 
 - The conflicts page lists conflicts that Git leaves without a merge, rebase, cherry-pick, or revert, such as when a stash doesn't apply cleanly. Before, it said there was nothing to merge.
+- The current branch in the Commits view says "origin/main is gone" when its upstream branch was deleted on the remote, as the Branches view does. Its tooltip uses the Branches view's words: "Tracking origin/main: 2 commits to push, 1 to pull."
+- A stash made on a detached HEAD shows the commit it was made on, such as `detached at 8c4fc0a`.
+- Hashes in messages, titles, and conflict names are always 7 characters long.
+
+### Fixed
+
+- **Check Out** on a tag in the commit graph asked to switch to a commit and cut the tag's name to 7 characters. It now asks "Switch to the tag v1.1.0?".
+- A comparison opened from a commit in the commit graph showed the commit's full hash in its title, labels, and commit lists. It now shows 7 characters.
 
 ## 0.3.0 (2026-12-02)
 

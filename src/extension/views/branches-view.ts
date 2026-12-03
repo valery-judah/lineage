@@ -5,7 +5,7 @@
 import { existsSync } from 'node:fs';
 import * as path from 'node:path';
 import * as vscode from 'vscode';
-import { absoluteDate, relativeTime, shownTime } from '../blame/format';
+import { joinFacts, shortSha } from '../../protocol/text';
 import { dateFormat, dateSource } from '../blame/settings';
 import {
   type Branch,
@@ -28,6 +28,8 @@ import { autolinksFor } from '../remotes/issue-links';
 import { showComparison } from '../revisions/compare-refs';
 import type { RevisionDeps } from '../revisions/context';
 import { WORKING_TREE } from '../revisions/pick';
+import { absoluteDate, relativeTime, shownTime } from '../text/dates';
+import { trackingDescription, trackingSentence } from '../text/tracking';
 import { newWorktree } from '../worktrees/worktree-commands';
 import { changedFileItem, commitItem } from './items';
 
@@ -510,13 +512,11 @@ function branchItem(branch: Branch): vscode.TreeItem {
   const time = shownTime(branch, dateSource());
   item.id = `branch:${branch.name}`;
   item.iconPath = new vscode.ThemeIcon(branch.current ? 'check' : 'git-branch');
-  item.description = [
+  item.description = joinFacts(
     trackingDescription(branch),
     branch.worktree && `in ${path.basename(branch.worktree)}`,
     relativeTime(time, Date.now(), locale),
-  ]
-    .filter(Boolean)
-    .join(' · ');
+  );
 
   const tooltip = new vscode.MarkdownString('', true);
   tooltip.appendMarkdown(`$(${branch.current ? 'check' : 'git-branch'}) **`);
@@ -524,7 +524,7 @@ function branchItem(branch: Branch): vscode.TreeItem {
   tooltip.appendMarkdown('**');
   if (branch.current) tooltip.appendMarkdown(', the current branch');
   tooltip.appendMarkdown('\n\n');
-  tooltip.appendText(trackingText(branch));
+  tooltip.appendText(trackingSentence(branch));
   if (branch.worktree) {
     tooltip.appendMarkdown('\n\n$(folder) Checked out in the worktree at ');
     tooltip.appendText(branch.worktree);
@@ -533,7 +533,7 @@ function branchItem(branch: Branch): vscode.TreeItem {
   tooltip.appendText(branch.summary || '(no message)');
   tooltip.appendMarkdown('  \n$(person) ');
   tooltip.appendText(`${branch.author}, ${absoluteDate(time, locale, dateFormat())}`);
-  tooltip.appendMarkdown(` · $(git-commit) \`${branch.sha.slice(0, 7)}\``);
+  tooltip.appendMarkdown(` · $(git-commit) \`${shortSha(branch.sha)}\``);
   item.tooltip = tooltip;
 
   item.contextValue = branch.current
@@ -542,31 +542,4 @@ function branchItem(branch: Branch): vscode.TreeItem {
       ? 'worktreeBranch'
       : 'branch';
   return item;
-}
-
-/** "↑2 ↓1 · origin/main", as the Commits view shows the current branch. */
-function trackingDescription(branch: Branch): string {
-  if (!branch.upstream) return 'not published';
-  if (branch.upstreamGone) return `${branch.upstream} is gone`;
-  const counts = [branch.ahead > 0 && `↑${branch.ahead}`, branch.behind > 0 && `↓${branch.behind}`]
-    .filter(Boolean)
-    .join(' ');
-  return counts ? `${counts} · ${branch.upstream}` : branch.upstream;
-}
-
-export function trackingText(branch: Branch): string {
-  if (!branch.upstream) return 'No upstream branch.';
-  if (branch.upstreamGone) {
-    return `Its upstream branch, ${branch.upstream}, is gone: deleted on the remote, or not fetched.`;
-  }
-  if (branch.ahead === 0 && branch.behind === 0) return `Up to date with ${branch.upstream}.`;
-  const counts = [
-    branch.ahead > 0 && `${commits(branch.ahead)} to push`,
-    branch.behind > 0 && `${commits(branch.behind)} to pull`,
-  ].filter(Boolean);
-  return `Tracking ${branch.upstream}: ${counts.join(', ')}.`;
-}
-
-function commits(count: number): string {
-  return count === 1 ? '1 commit' : `${count} commits`;
 }

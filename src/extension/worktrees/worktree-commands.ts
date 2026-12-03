@@ -3,7 +3,7 @@
 import { existsSync } from 'node:fs';
 import * as path from 'node:path';
 import * as vscode from 'vscode';
-import { relativeTime, shownTime } from '../blame/format';
+import { plural, shortSha } from '../../protocol/text';
 import { dateSource } from '../blame/settings';
 import { branchExists, listBranches } from '../git/branches';
 import { fileAtRevision, listRefs } from '../git/log';
@@ -27,12 +27,12 @@ import { validBranchName } from '../graph/graph-commands';
 import { languageIdForPath } from '../languages';
 import { compareWithRevision } from '../revisions/compare';
 import type { RevisionDeps } from '../revisions/context';
+import { relativeTime, shownTime } from '../text/dates';
 import { DiffPanel } from '../webviews/diff-panel';
 import type { OpenWindows } from './open-windows';
 import { windowsWith } from './window-records';
 import {
   loadWorktrees,
-  plural,
   sortWorktrees,
   type WorktreeInfo,
   worktreeDescription,
@@ -236,7 +236,7 @@ export async function newBranchWorktree(deps: RevisionDeps, root: string): Promi
   const valid = validBranchName(deps, root);
   const input = await vscode.window.showInputBox({
     title: 'New Branch in New Worktree',
-    prompt: `The branch starts at ${current || head.slice(0, 7)}, in a folder of its own.`,
+    prompt: `The branch starts at ${current || shortSha(head)}, in a folder of its own.`,
     placeHolder: 'Branch name',
     validateInput: async (value) =>
       (await valid(value)) ??
