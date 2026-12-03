@@ -341,7 +341,7 @@ export function GraphApp() {
           <ViewMenu options={options} onChange={setOptions} />
         </header>
         {data.error ? (
-          <div className="graph-error">
+          <div className="notice-frame">
             <Notice kind="error">Couldn’t read the commits: {data.error}</Notice>
           </div>
         ) : data.commits.length === 0 ? (

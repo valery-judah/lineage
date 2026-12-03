@@ -320,6 +320,11 @@ button.hash:hover {
   color: var(--file-deleted);
 }
 
+/* A notice in place of a page's content, such as the graph's commits, with room around it. */
+.notice-frame {
+  padding: var(--space-4);
+}
+
 /* A message in a page: info, a warning, or an error. */
 .notice {
   display: flex;
@@ -2023,10 +2028,6 @@ button.hash:hover {
   font-size: var(--text-s);
 }
 
-.graph-error {
-  padding: var(--space-4);
-}
-
 .graph-note {
   margin: 0;
   padding: 2px 8px;
@@ -2165,14 +2166,9 @@ button.hash:hover {
 }
 
 .hc-file {
-  overflow: hidden;
+  display: flex;
+  min-width: 0;
   max-width: 40%;
-  font-weight: 600;
-  text-overflow: ellipsis;
-}
-
-.hc-file .muted {
-  font-weight: normal;
 }
 
 .hc-added {
@@ -2190,11 +2186,6 @@ button.hash:hover {
   padding-left: 8px;
   color: var(--vscode-descriptionForeground);
   text-overflow: ellipsis;
-}
-
-.hc-sha {
-  font-family: var(--vscode-editor-font-family);
-  font-size: 0.95em;
 }
 
 .hc-button {
