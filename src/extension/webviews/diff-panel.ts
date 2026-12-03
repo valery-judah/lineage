@@ -18,6 +18,7 @@ import type { EngineClient } from '../engine-client';
 import { type GitRunner, gitErrorText } from '../git/runner';
 import { log, showError } from '../log';
 import { loadActiveTheme, onThemeChange } from '../theme/active-theme';
+import { applyViewerEdits, indentation, saveDocument } from './diff-edits';
 import {
   engineOptions,
   onDiffSettingsChange,
@@ -25,7 +26,7 @@ import {
   sameEngineOptions,
   updateDiffSettings,
 } from './diff-settings';
-import { editorTargets } from './editor-targets';
+import { canEditNewSide, editorTargets } from './editor-targets';
 import { type DiffStart, type FileList, fileListPosition } from './file-list';
 import { getWebviewHtml, webviewResourceRoots } from './html';
 import { type DiffFiles, openInEditor } from './open-in-editor';
@@ -111,6 +112,10 @@ export class DiffPanel {
   private version = 0;
   /** The texts of recently shown diffs, by version: staging requests name the diff they saw. */
   private readonly shown = new Map<number, { before: string; after: string }>();
+  /** The last edit from the viewer that was applied (or failed); see `EditableInfo.seq`. */
+  private editSeq = 0;
+  /** The viewer's edits, applied one at a time, in order. */
+  private edits: Promise<void> = Promise.resolve();
 
   /** Computes the diff and shows it. Throws when the engine fails. */
   static async show(
@@ -141,6 +146,16 @@ export class DiffPanel {
     if (!panel?.panel.active) return;
     const message: ExtensionToWebview = { type: 'requestOpenInEditor', target };
     void panel.panel.webview.postMessage(message);
+  }
+
+  /** Saves the file the viewer edits (Ctrl+S or Cmd+S while the viewer is the active tab). */
+  static async save(): Promise<void> {
+    const panel = DiffPanel.current;
+    const uri = panel?.options.source?.uri;
+    if (!panel?.panel.active || !uri) return;
+    await saveDocument(uri).catch((error: unknown) => {
+      showError(`Couldn’t save ${panel.input?.path}: ${gitErrorText(error)}`, error);
+    });
   }
 
   private constructor(private readonly deps: DiffPanelDeps) {
@@ -207,6 +222,21 @@ export class DiffPanel {
       await list.open(index, message.start).catch((error: unknown) => {
         showError(`Couldn’t open that file: ${gitErrorText(error)}`, error);
       });
+    } else if (message.type === 'edit') {
+      // The file the edit is for, before another diff can replace it.
+      const uri = this.options.source?.uri;
+      const path = this.input?.path;
+      this.edits = this.edits.then(async () => {
+        try {
+          if (uri) await applyViewerEdits(uri, message.changes);
+          this.editSeq = Math.max(this.editSeq, message.seq);
+        } catch (error) {
+          showError(`Couldn’t change ${path}: ${gitErrorText(error)}`, error);
+          // Shows the text as it is, so the viewer drops the edit.
+          this.editSeq = Math.max(this.editSeq, message.seq);
+          this.recompute(true);
+        }
+      });
     } else if (message.type === 'openInEditor') {
       const { files } = this.options;
       if (!files || !this.input) return;
@@ -261,30 +291,37 @@ export class DiffPanel {
     clearTimeout(this.refreshTimer);
     const version = ++this.version;
     const source = this.options.source;
+    // Read first: the text then includes at least these edits.
+    const seq = this.editSeq;
     void (async () => {
       const input = source ? await source.read() : this.input;
       if (!input || version !== this.version) return;
       const previous = this.input;
       const unchanged =
         previous?.before.text === input.before.text && previous.after.text === input.after.text;
-      if (unchanged && !force) return;
+      if (unchanged && !force && seq === this.shownSeq) return;
       this.input = input;
       const data = await computeDiff(this.deps.engine, input, this.settings);
-      if (version === this.version) this.update(data, version, false);
+      if (version === this.version) this.update(data, version, false, seq);
     })().catch((error: unknown) => {
       showError(`Couldn’t update the diff: ${gitErrorText(error)}`, error);
     });
   }
 
-  private update(data: DiffViewData, version: number, reveal: boolean): void {
+  /** The `editSeq` of the shown diff. */
+  private shownSeq = 0;
+
+  private update(data: DiffViewData, version: number, reveal: boolean, seq = this.editSeq): void {
     this.shown.set(version, { before: data.before.text, after: data.after.text });
     for (const old of this.shown.keys()) if (old < version - 10) this.shown.delete(old);
-    const { staging, fileList, start, files } = this.options;
+    const { staging, fileList, start, files, source } = this.options;
+    this.shownSeq = seq;
     this.data = {
       ...data,
       ...(staging && { staging: { kind: staging.kind, version } }),
       ...(fileList && { fileList: fileListPosition(fileList) }),
       ...(start && { start }),
+      ...(source?.uri && canEditNewSide(data) && { editable: { seq, ...indentation(source.uri) } }),
       ...(files && {
         editorTargets: editorTargets(
           data,

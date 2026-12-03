@@ -87,6 +87,33 @@ export interface DiffViewData extends DiffInput {
   start?: 'first' | 'last';
   /** The versions the viewer can open in the editor; missing when it can open none. */
   editorTargets?: EditorTargets;
+  /** Set when the new side is the working tree's open file, which the viewer can edit. */
+  editable?: EditableInfo;
+}
+
+/** The viewer can edit the new side; its edits go to the file's document in VS Code. */
+export interface EditableInfo {
+  /**
+   * The last edit (see the `edit` message) the text includes. The viewer ignores a diff of an
+   * older text while it has edits on the way, so they don't disappear.
+   */
+  seq: number;
+  /** The file's indentation, as its editor has it: Tab adds `tabSize` spaces, or a tab. */
+  tabSize: number;
+  insertSpaces: boolean;
+}
+
+/** A position in a text: 0-based line, and character in the line (UTF-16 code units). */
+export interface TextPosition {
+  line: number;
+  character: number;
+}
+
+/** Replaces the text from `from` to `to` (positions in the text before the edit) with `text`. */
+export interface TextEdit {
+  from: TextPosition;
+  to: TextPosition;
+  text: string;
 }
 
 /** Which versions the diff viewer can open in an editor tab, at the line it shows. */
@@ -628,6 +655,11 @@ export type WebviewToExtension =
    * line (0-based) of each side at the cursor, or in the middle of the view.
    */
   | { type: 'openInEditor'; target: EditorTarget; lines: { before: number; after: number } }
+  /**
+   * Diff viewer: the user edited the new side. `seq` counts up with each edit; the changes are in
+   * the text as it was before the edit, in order.
+   */
+  | { type: 'edit'; seq: number; changes: TextEdit[] }
   /** Changes page: open one file's change in the diff viewer. */
   | { type: 'openFile'; index: number }
   | { type: 'copySha' }

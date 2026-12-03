@@ -40,6 +40,14 @@ export function workingTreeSide(input: DiffInput): 'before' | 'after' | undefine
 }
 
 /**
+ * True when the new side is the working tree's file, so the viewer can edit it, when the panel
+ * also follows the file's document.
+ */
+export function canEditNewSide(input: DiffInput): boolean {
+  return input.after.version.kind === 'workingTree' && !input.after.missing;
+}
+
+/**
  * The versions the viewer can open. `onDisk`: the file is in the working tree, which a diff of two
  * commits can't tell.
  */

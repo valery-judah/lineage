@@ -651,6 +651,11 @@
         "command": "lineage.diff.openWorkingFile",
         "title": "Open File in Working Tree",
         "category": "Lineage"
+      },
+      {
+        "command": "lineage.diff.save",
+        "title": "Save Edited File",
+        "category": "Lineage"
       }
     ],
     "keybindings": [
@@ -658,12 +663,22 @@
         "command": "lineage.diff.openWorkingFile",
         "key": "f4",
         "when": "activeWebviewPanelId == 'lineage.diff' && !sideBarFocus && !panelFocus && !auxiliaryBarFocus"
+      },
+      {
+        "command": "lineage.diff.save",
+        "key": "ctrl+s",
+        "mac": "cmd+s",
+        "when": "activeWebviewPanelId == 'lineage.diff'"
       }
     ],
     "menus": {
       "commandPalette": [
         {
           "command": "lineage.diff.openWorkingFile",
+          "when": "activeWebviewPanelId == 'lineage.diff'"
+        },
+        {
+          "command": "lineage.diff.save",
           "when": "activeWebviewPanelId == 'lineage.diff'"
         },
         {

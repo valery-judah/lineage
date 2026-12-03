@@ -21,7 +21,8 @@ export interface NavigationState {
 function stopsOf(targets: readonly Target[]): Stop[] {
   const stops = targets.map((target) => ({
     ...target,
-    top: target.view.lineBlockAt(target.position).top,
+    // After an edit, until the diff is computed again, a target may be past the end.
+    top: target.view.lineBlockAt(Math.min(target.position, target.view.state.doc.length)).top,
   }));
   stops.sort((x, y) => x.top - y.top);
   const lineHeight = targets[0]?.view.defaultLineHeight ?? 18;
@@ -52,7 +53,9 @@ export function centerStop(targets: readonly Target[], index: number): void {
 export function centerPosition(view: EditorView, position: number): void {
   const scroller = view.scrollDOM;
   scroller.scrollTop =
-    view.documentPadding.top + view.lineBlockAt(position).top - scroller.clientHeight / 2;
+    view.documentPadding.top +
+    view.lineBlockAt(Math.min(position, view.state.doc.length)).top -
+    scroller.clientHeight / 2;
 }
 
 /**

@@ -184,6 +184,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     registerCommand('lineage.diff.openWorkingFile', async () =>
       DiffPanel.requestOpenInEditor('workingTree'),
     ),
+    registerCommand('lineage.diff.save', () => DiffPanel.save()),
     registerCommand(OPEN_CHANGES_COMMAND, (args) =>
       showCommitChanges(revisions, args as OpenChangesArgs),
     ),

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type {
   DiffSide,
   DiffViewData,
@@ -9,6 +9,7 @@ import type {
   StagingAction,
   StagingInfo,
   SyntaxTheme,
+  TextEdit,
 } from '../../protocol/messages';
 import { joinFacts, plural, shortSha, versionLabel, versionName } from '../../protocol/text';
 import { PathLabel } from '../shared/files';
@@ -34,6 +35,14 @@ import { lineEndingNote, modeLabel, modeTooltip, summarize } from './summary';
 /** The diff viewer for one file. */
 export function DiffApp() {
   const [data, setData] = useState<DiffViewData>();
+  const dataRef = useRef(data);
+  dataRef.current = data;
+  /** The last edit of the new side sent to the extension (see `EditableInfo.seq`). */
+  const editSeq = useRef(0);
+  const sendEdit = useCallback((changes: TextEdit[]) => {
+    editSeq.current += 1;
+    postMessage({ type: 'edit', seq: editSeq.current, changes });
+  }, []);
   const [theme, setTheme] = useState<SyntaxTheme | null>();
   const [settings, changeSettings] = useDiffSettings();
   usePaneSizes();
@@ -93,8 +102,18 @@ export function DiffApp() {
 
   useEffect(() => {
     const stop = onMessage((message) => {
-      if (message.type === 'showDiff') setData(message.data);
-      else if (message.type === 'theme') setTheme(message.theme);
+      if (message.type === 'showDiff') {
+        const next = message.data;
+        // A diff of the text before the latest edits would undo them on screen; the diff with
+        // them comes next.
+        const outdated =
+          next.editable &&
+          next.path === dataRef.current?.path &&
+          next.editable.seq < editSeq.current;
+        if (outdated) return;
+        if (next.editable) editSeq.current = Math.max(editSeq.current, next.editable.seq);
+        setData(next);
+      } else if (message.type === 'theme') setTheme(message.theme);
       // F4, a VS Code keybinding, so it wins over F4's other uses only here.
       else if (message.type === 'requestOpenInEditor') openRef.current(message.target);
     });
@@ -225,6 +244,7 @@ export function DiffApp() {
         theme={theme}
         fill
         staging={staging}
+        onEdit={sendEdit}
       />
     </div>
   );

@@ -17,6 +17,18 @@ import {
   type LineKind,
 } from './lines';
 
+/**
+ * Decorations that move with the text when the user edits it, until the diff is computed again.
+ * For a side that can't be edited, the same as `EditorView.decorations.of(set)`.
+ */
+export function movingDecorations(set: DecorationSet): Extension {
+  return StateField.define<DecorationSet>({
+    create: () => set,
+    update: (value, transaction) => value.map(transaction.changes),
+    provide: (field) => EditorView.decorations.from(field),
+  });
+}
+
 /** Line height in em; the theme uses the same value, so spacer heights match real lines. */
 export const LINE_HEIGHT = 1.5;
 
