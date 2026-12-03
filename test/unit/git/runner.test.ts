@@ -32,6 +32,23 @@ describe('gitErrorText', () => {
     );
   });
 
+  it('names the files of every group when Git repeats the line', () => {
+    // What `git switch` prints when one blocking file is staged and another isn't.
+    const block = (file: string) => [
+      'error: Your local changes to the following files would be overwritten by checkout:',
+      `\t${file}`,
+      'Please commit your changes or stash them before you switch branches.',
+    ];
+    const stderr = [
+      ...block('src/textkit/__init__.py'),
+      ...block('src/textkit/strings.py'),
+      'Aborting',
+    ].join('\n');
+    expect(gitErrorText(new GitError(['switch', 'old/experiment'], 1, stderr))).toBe(
+      'Your local changes to the following files would be overwritten by checkout: src/textkit/__init__.py, src/textkit/strings.py',
+    );
+  });
+
   it('reads the stderr of errors from VS Code’s Git extension', () => {
     const error = Object.assign(new Error('Failed to execute git'), {
       stderr: 'fatal: invalid reference: nope\n',
