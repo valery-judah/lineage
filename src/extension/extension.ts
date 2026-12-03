@@ -50,6 +50,7 @@ import {
 } from './revisions/navigate';
 import { REVISION_SCHEME, RevisionDocumentProvider } from './revisions/revision-documents';
 import { showStagedChanges, showUnstagedChanges } from './staging/staging';
+import { type BranchesNode, BranchesView } from './views/branches-view';
 import { type ChangesNode, ChangesView, OPEN_CHANGED_FILE_COMMAND } from './views/changes-view';
 import { CommitsView } from './views/commits-view';
 import { FILE_HISTORY_CHART_VIEW_ID, FileHistoryChartView } from './views/file-history-chart';
@@ -81,6 +82,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   const toggleFileBlame = () => fileBlame.toggle(vscode.window.activeTextEditor);
   const authorLens = new AuthorCodeLens(blame, engine);
   const commitsView = new CommitsView(git, gitApi);
+  const branchesView = new BranchesView(revisions);
   const changesView = new ChangesView(revisions);
   const links = { git, gitApi, blame };
   const fileHistoryView = new FileHistoryView(revisions);
@@ -159,6 +161,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
       showCommitChanges(revisions, args as OpenChangesArgs),
     ),
     commitsView,
+    branchesView,
     changesView,
     fileHistoryView,
     lineHistoryView,
@@ -168,10 +171,36 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     vscode.workspace.onDidChangeConfiguration((event) => {
       if (!affectsDates(event)) return;
       commitsView.refresh();
+      branchesView.refresh();
       fileHistoryView.refresh();
       lineHistoryView.refresh();
     }),
     registerCommand('lineage.commits.loadMore', async () => commitsView.loadMore()),
+    registerCommand('lineage.branches.refresh', async () => branchesView.refresh()),
+    registerCommand('lineage.branches.loadMore', async (node) =>
+      branchesView.loadMore(node as BranchesNode),
+    ),
+    registerCommand('lineage.branches.checkOut', (node) =>
+      branchesView.checkOut(node as BranchesNode),
+    ),
+    // The view's title bar passes the selected branch too, so its button has a command of its own.
+    registerCommand('lineage.branches.newBranch', () => branchesView.newBranch()),
+    registerCommand('lineage.branches.newBranchHere', (node) =>
+      branchesView.newBranch(node as BranchesNode),
+    ),
+    registerCommand('lineage.branches.merge', (node) => branchesView.merge(node as BranchesNode)),
+    registerCommand('lineage.branches.rebase', (node) => branchesView.rebase(node as BranchesNode)),
+    registerCommand('lineage.branches.compareWithCurrent', (node) =>
+      branchesView.compareWithCurrent(node as BranchesNode),
+    ),
+    registerCommand('lineage.branches.compareWithWorkingTree', (node) =>
+      branchesView.compareWithWorkingTree(node as BranchesNode),
+    ),
+    registerCommand('lineage.branches.showInGraph', (node) =>
+      branchesView.showInGraph(node as BranchesNode),
+    ),
+    registerCommand('lineage.branches.rename', (node) => branchesView.rename(node as BranchesNode)),
+    registerCommand('lineage.branches.delete', (node) => branchesView.delete(node as BranchesNode)),
     registerCommand('lineage.changes.refresh', () => changesView.refresh()),
     registerCommand(OPEN_CHANGED_FILE_COMMAND, (node) => changesView.open(node as ChangesNode)),
     registerCommand('lineage.changes.openFile', (node) =>

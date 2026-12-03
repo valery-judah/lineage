@@ -6,6 +6,7 @@ All notable changes to Lineage are listed here.
 
 ### Added
 
+- A Branches view in the Lineage sidebar: the local branches, the current one first and the others by their last commit, with how far each is from its upstream branch and the other worktree that has it checked out. Expand a branch to list its commits, with unpushed and incoming ones marked as in the Commits view. Its inline buttons check out a branch and compare it with the current one; its right-click menu also makes, merges, rebases onto, renames, and deletes branches. After a branch is deleted, **Restore** brings it back with its upstream branch. `lineage.views.branches.enabled` turns the view off.
 - A Line History view in the Lineage sidebar: the commits that changed the selected lines, newest first. Git follows the lines back through older versions of the file and across renames. Click a commit to open its change in the diff viewer at those lines, which are marked and kept visible, with Older / Newer through the same commits. Uncommitted changes to the lines are listed first. **Lineage: Show Line History** is in the editor's right-click menu, and `lineage.views.lineHistory.enabled` turns the view off.
 
 ## 0.3.0 (2026-12-02)
