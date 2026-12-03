@@ -7,7 +7,7 @@ import { Sash } from '../shared/Sash';
 import { syncSideways } from '../shared/scroll-sideways';
 import { vscodeTheme } from '../shared/theme';
 import { ConnectorStrip, forwardWheel, syncByLines } from './connectors';
-import { cursorLine, middleLine } from './current-line';
+import { cursorLine, middleLine, scrollToPlace, type TopPlace, topPlace } from './current-line';
 import {
   changeDecorations,
   flashExtension,
@@ -66,6 +66,7 @@ import {
 } from './staging-ui';
 import { applySyntax, syntaxExtension } from './syntax';
 import type { SyntaxRuns } from './use-syntax';
+import { setWrap, wrapExtension } from './wrap';
 
 const SIDES = ['before', 'after'] as const;
 
@@ -95,7 +96,8 @@ interface Panes {
  * changed block's two sides. As in PyCharm, the sides aren't padded and scroll together through
  * the lines that match; on a page of several diffs, they scroll in a box no taller than the page.
  * When the "align changes" setting is on, blank lines keep unchanged code side by side instead,
- * and on a page the diff is as tall as its content.
+ * and on a page the diff is as tall as its content. While long lines wrap, the sides aren't
+ * padded: the blank lines are counted in lines, and a wrapped line is taller than one.
  */
 export const SideBySideDiff = forwardRef<FileDiffHandle, DiffViewProps>(function SideBySideDiff(
   { data, settings, runs, fill, staging, onEdit },
@@ -116,10 +118,17 @@ export const SideBySideDiff = forwardRef<FileDiffHandle, DiffViewProps>(function
   const panes = useRef<Panes | null>(null);
   const runsRef = useRef(runs);
   runsRef.current = runs;
-  /** Scroll position to keep when the same file's diff is refreshed or its settings change. */
-  const lastScroll = useRef<{ path: string; top: number } | null>(null);
-  const { collapseUnchanged, contextLines, showFormatting, ignoreLineEndings } = settings;
-  const aligned = settings.alignChanges;
+  /**
+   * Where the new side's view started, to start there again when the same file's diff is
+   * refreshed or its settings change. Kept as a line, since settings such as word wrap change
+   * the lines' heights.
+   */
+  const lastScroll = useRef<{ path: string; top: TopPlace } | null>(null);
+  const { collapseUnchanged, contextLines, showFormatting, ignoreLineEndings, wordWrap } = settings;
+  const aligned = settings.alignChanges && !wordWrap;
+  /** Read when the editors are made; turning wrapping on or off changes the open editors. */
+  const wordWrapRef = useRef(wordWrap);
+  wordWrapRef.current = wordWrap;
   /** On a page: the sides aren't padded, so they scroll on their own in a box. */
   const boxed = !fill && !aligned;
   /** The editors fill their panes and scroll inside them. */
@@ -211,6 +220,7 @@ export const SideBySideDiff = forwardRef<FileDiffHandle, DiffViewProps>(function
         jump,
         expand,
         scrolls,
+        wrap: wordWrapRef.current,
         editing:
           side === 'after' && editable
             ? {
@@ -284,7 +294,7 @@ export const SideBySideDiff = forwardRef<FileDiffHandle, DiffViewProps>(function
     // The viewer starts at the first change; a box on a page starts at the top of the file.
     const frame = scrolls
       ? requestAnimationFrame(() => {
-          if (previous?.path === data.path) views.after.scrollDOM.scrollTop = previous.top;
+          if (previous?.path === data.path) scrollToPlace(views.after, previous.top);
           else if (fill && !showFollowed(created, data.followedLines))
             goToChange(
               created.navigation,
@@ -297,7 +307,7 @@ export const SideBySideDiff = forwardRef<FileDiffHandle, DiffViewProps>(function
 
     return () => {
       cancelAnimationFrame(frame);
-      lastScroll.current = { path: data.path, top: views.after.scrollDOM.scrollTop };
+      lastScroll.current = { path: data.path, top: topPlace(views.after) };
       stopSync?.();
       stopSideways();
       for (const side of SIDES) {
@@ -327,6 +337,17 @@ export const SideBySideDiff = forwardRef<FileDiffHandle, DiffViewProps>(function
   useEffect(() => {
     if (panes.current) applyRuns(panes.current, data, runs);
   }, [data, runs]);
+
+  useEffect(() => {
+    const current = panes.current;
+    if (!current) return;
+    const { views } = current;
+    const top = topPlace(views.after);
+    const changed = SIDES.map((side) => setWrap(views[side], wordWrap));
+    // Each side keeps its own top line, but the old side follows the new one, so the new side
+    // says where both go.
+    if (changed.some(Boolean)) scrollToPlace(views.after, top);
+  }, [wordWrap]);
 
   return (
     <div className={`panes${fill ? '' : ' page'}${boxed ? ' boxed' : ''}`}>
@@ -530,6 +551,8 @@ interface ViewOptions {
   expand: (id: number) => void;
   /** True: the editor fills its pane and scrolls inside it. False: as tall as its content. */
   scrolls: boolean;
+  /** Long lines wrap (see `setWrap`). */
+  wrap: boolean;
   /** The block controls' gutter and the selection listener, for diffs that can stage. */
   staging: { gutter: Extension; listener: Extension } | undefined;
   /** For the new side when the user can edit it: what makes it editable, and its kept state. */
@@ -550,6 +573,7 @@ function createView({
   jump,
   expand,
   scrolls,
+  wrap,
   staging,
   editing,
 }: ViewOptions): EditorView {
@@ -582,6 +606,7 @@ function createView({
         editing?.extension ?? readOnly,
         vscodeTheme,
         scrolls ? [] : pageTheme,
+        wrapExtension(wrap),
         movingDecorations(
           changeDecorations(
             side,

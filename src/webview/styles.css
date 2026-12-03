@@ -1027,6 +1027,26 @@ button.hash:hover {
   background: repeating-linear-gradient(-45deg, transparent 0 6px, var(--diff-fill) 6px 7px);
 }
 
+/* Word wrap (wrap.ts): a wrapped line's next rows start below its text, after its indentation of
+   --hang-columns characters, but no further than the middle of the pane. The padding moves every
+   row right, and the negative indent moves the first row back. The content is a container, so
+   50cqw is half its width. 6px is CodeMirror's own padding before a line. */
+.cm-content.cm-lineWrapping {
+  container-type: inline-size;
+}
+
+/* More specific than CodeMirror's own rule for a line's padding, which comes later. */
+.cm-content.cm-lineWrapping > .cm-line.cm-diff-hang {
+  --hang: min(calc(var(--hang-columns) * 1ch), 50cqw);
+  padding-left: calc(6px + var(--hang));
+  text-indent: calc(-1 * var(--hang));
+}
+
+/* A line's indentation doesn't wrap, so a line breaks after some of its text. */
+.cm-lineWrapping .cm-diff-indent {
+  white-space: pre;
+}
+
 .commit-summary {
   margin: 0 0 var(--space-4);
   font-size: var(--text-xl);
@@ -1922,6 +1942,16 @@ button.hash:hover {
 .popup-menu-item:hover {
   background: var(--vscode-menu-selectionBackground, var(--vscode-list-hoverBackground));
   color: var(--vscode-menu-selectionForeground, var(--vscode-foreground));
+}
+
+.popup-menu-item.disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+
+.popup-menu-item.disabled:hover {
+  background: none;
+  color: inherit;
 }
 
 .graph-list {

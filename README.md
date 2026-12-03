@@ -30,7 +30,7 @@ The [user guide](docs/user-guide.md) describes each feature in full.
 
 - For TypeScript, JavaScript, Python, and Scala, the diff compares code by its structure: it finds moved code and links both places, and hides formatting-only changes (quote style, trailing commas, the order of imports) unless you turn them on. A toolbar button lists the functions, classes, and methods with changes. Other languages, and files with syntax errors, get a line diff.
 - As in PyCharm, the two sides of a file's diff aren't padded: they scroll together, and shapes between them join each block's two sides. On a commit page, each file's diff scrolls in its own box. **Align changes** in the gear menu pads them with blank lines instead. **F7** / **Shift+F7** move between changes, and when the diff was opened from a list of files (a commit, a comparison, or your staged or unstaged changes), F7 at the last change moves on to the next file.
-- The toolbar uses VS Code's icons, laid out as in PyCharm: ↑ ↓ for changes, ← → for files, a button that opens the file in the editor, a button that collapses unchanged code, side by side or inline (also **Alt+I**), and a gear menu for what the comparison ignores (whitespace, blank lines, letter case, line endings). Drag the line between the two sides to change their widths.
+- The toolbar uses VS Code's icons, laid out as in PyCharm: ↑ ↓ for changes, ← → for files, a button that opens the file in the editor, a button that collapses unchanged code, side by side or inline (also **Alt+I**), and a gear menu for what the comparison ignores (whitespace, blank lines, letter case, line endings) and for word wrap (also **Alt+Z**). Drag the line between the two sides to change their widths.
 - Changes are colored as in PyCharm: changed lines blue on both sides, added lines green, removed lines gray, moved code purple. Marks on the scrollbars show where the changes are.
 - Code is colored with your current VS Code theme, using the same grammars as the editor.
 - **Lineage: Compare with HEAD / Previous Revision / Branch or Tag… / Commit…** open the viewer for the active file against those versions. The comparison with HEAD includes unsaved edits and updates as you type.
@@ -88,15 +88,15 @@ The [user guide](docs/user-guide.md) describes each feature in full.
 
 Every setting is under **Lineage** in the Settings editor. **Lineage Settings…** in the gear menu of the editor title has checkboxes for the ones about the editor: blame at the end of the line, in the status bar, and on hover, authors above functions, file blame's initials, age colors, and clicks, buttons for file blame and the previous revision next to the gear, and which date to show. The main groups:
 
-| Settings              | What they control                                                                                                    |
-| --------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| `lineage.blame.*`     | Current line, status bar, and file blame: on/off switches, text templates, width, compact style, age colors          |
-| `lineage.dates.*`     | Date format (such as `YYYY-MM-DD HH:mm`), and whether to show the authored or the committed date                     |
-| `lineage.diff.*`      | Diff layout, aligning changes, collapsing unchanged code, what the comparison ignores, F7 moving on to the next file |
-| `lineage.graph.*`     | Commit Graph: the side panels, columns, tag names, and highlights                                                    |
-| `lineage.merge.*`     | What the merge tool applies when it opens                                                                            |
-| `lineage.remotes.*`   | Whether file links point to a commit or a branch, and self-hosted servers                                            |
-| `lineage.autolinks.*` | Issue links in commit messages                                                                                       |
+| Settings              | What they control                                                                                                               |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `lineage.blame.*`     | Current line, status bar, and file blame: on/off switches, text templates, width, compact style, age colors                     |
+| `lineage.dates.*`     | Date format (such as `YYYY-MM-DD HH:mm`), and whether to show the authored or the committed date                                |
+| `lineage.diff.*`      | Diff layout, word wrap, aligning changes, collapsing unchanged code, what the comparison ignores, F7 moving on to the next file |
+| `lineage.graph.*`     | Commit Graph: the side panels, columns, tag names, and highlights                                                               |
+| `lineage.merge.*`     | What the merge tool applies when it opens                                                                                       |
+| `lineage.remotes.*`   | Whether file links point to a commit or a branch, and self-hosted servers                                                       |
+| `lineage.autolinks.*` | Issue links in commit messages                                                                                                  |
 
 ### Turning features off
 

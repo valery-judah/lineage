@@ -336,6 +336,7 @@ const defaults = {
   ignoreLineEndings: true,
   continueToNextFile: true,
   alignChanges: false,
+  wordWrap: false,
   showOutline: true,
 };
 let settings = { ...defaults, ...JSON.parse(localStorage.getItem('lineage.diff') ?? '{}') };

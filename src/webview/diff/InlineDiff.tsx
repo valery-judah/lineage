@@ -47,6 +47,7 @@ import {
 } from './staging-ui';
 import { applySyntax, syntaxExtension, type TokenRun } from './syntax';
 import type { SyntaxRuns } from './use-syntax';
+import { setWrap, wrapExtension } from './wrap';
 
 interface Inline {
   view: EditorView;
@@ -78,7 +79,10 @@ export const InlineDiff = forwardRef<FileDiffHandle, DiffViewProps>(function Inl
   const runsRef = useRef(runs);
   runsRef.current = runs;
   const lastScroll = useRef<{ path: string; top: number } | null>(null);
-  const { collapseUnchanged, contextLines, showFormatting, ignoreLineEndings } = settings;
+  const { collapseUnchanged, contextLines, showFormatting, ignoreLineEndings, wordWrap } = settings;
+  /** Read when the editor is made; turning wrapping on or off changes the open editor. */
+  const wordWrapRef = useRef(wordWrap);
+  wordWrapRef.current = wordWrap;
 
   useImperativeHandle(
     ref,
@@ -154,6 +158,7 @@ export const InlineDiff = forwardRef<FileDiffHandle, DiffViewProps>(function Inl
           EditorView.editable.of(false),
           vscodeTheme,
           fill ? [] : pageTheme,
+          wrapExtension(wordWrapRef.current),
           EditorView.decorations.of(decorations),
           kindGutterClasses(inline.doc, kinds),
           fill ? changeOverview(kindSpans(kinds)) : [],
@@ -218,6 +223,10 @@ export const InlineDiff = forwardRef<FileDiffHandle, DiffViewProps>(function Inl
   useEffect(() => {
     if (current.current) applyRuns(current.current, data, runs);
   }, [data, runs]);
+
+  useEffect(() => {
+    if (current.current) setWrap(current.current.view, wordWrap);
+  }, [wordWrap]);
 
   return <div className={`inline-pane${fill ? '' : ' page'}`} ref={parent} />;
 });

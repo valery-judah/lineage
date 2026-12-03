@@ -73,18 +73,22 @@ export function MenuCheck({
   label,
   checked,
   title,
+  disabled,
   onChange,
 }: {
   label: string;
   checked: boolean;
   title?: string;
+  /** Shown dimmed, and clicks don't change it; `title` should say why. */
+  disabled?: boolean;
   onChange(checked: boolean): void;
 }) {
   return (
-    <label className="popup-menu-item" title={title}>
+    <label className={`popup-menu-item${disabled ? ' disabled' : ''}`} title={title}>
       <input
         type="checkbox"
         checked={checked}
+        disabled={disabled}
         onChange={(event) => onChange(event.target.checked)}
       />
       {label}
