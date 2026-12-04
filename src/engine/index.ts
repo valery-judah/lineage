@@ -1,7 +1,7 @@
 import { Parser } from 'web-tree-sitter';
 import type { DiffOptions, DiffResult, EngineOptions, OutlineItem, ParseSummary } from './api';
 import { diffTexts } from './diff';
-import { languageForId } from './languages';
+import { isProse, languageForId } from './languages';
 import { GrammarLoader, initTreeSitter } from './parse/grammars';
 import { outlineOf } from './parse/outline';
 
@@ -65,7 +65,8 @@ export async function createEngine(options: EngineOptions): Promise<Engine> {
       const grammar = config && (await grammars.load(config));
       const start = performance.now();
       if (grammar) parser.setLanguage(grammar);
-      const result = diffTexts(before, after, config && { parser, language: config }, options);
+      const syntax = config && { parser, language: config };
+      const result = diffTexts(before, after, syntax, options, isProse(languageId));
       return { ...result, durationMs: performance.now() - start };
     },
 

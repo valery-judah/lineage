@@ -4,6 +4,10 @@ All notable changes to Lineage are listed here.
 
 ## Unreleased
 
+### Changed
+
+- In Markdown, plain text, reStructuredText, AsciiDoc, and LaTeX files, word changes on one line that are only a few short words apart are joined into one, so a rewritten sentence shows as one colored piece. Before, words both versions share, such as "the" and "a", split it into many small pieces, each with a thin bar on the other side.
+
 ### Fixed
 
 - In a wrapped line, the thin bars for words added or removed on the other side, and the color past the end of a changed line, cover only their own row. They spanned all the line's rows. A bar where a line wraps is at the start of the next row, before the word it goes with. Before, it was at the end of the row above.
