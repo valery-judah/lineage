@@ -269,6 +269,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     ),
     registerCommand('lineage.changes.stage', (node) => changesView.stage(node as ChangesNode)),
     registerCommand('lineage.changes.unstage', (node) => changesView.unstage(node as ChangesNode)),
+    registerCommand('lineage.changes.discard', (node) => changesView.discard(node as ChangesNode)),
     registerCommand('lineage.fileHistory.refresh', async () => fileHistoryView.refresh()),
     registerCommand('lineage.fileHistory.openChanges', (node) =>
       fileHistoryView.openChanges(node as FileHistoryNode),

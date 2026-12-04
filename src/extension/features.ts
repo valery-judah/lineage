@@ -46,7 +46,8 @@ export const FEATURE_SWITCHES: readonly FeatureSwitch[] = [
   {
     setting: 'lineage.views.changes.enabled',
     label: 'Changes view',
-    detail: 'Staged and unstaged files in the Lineage sidebar, to open their diffs and stage them',
+    detail:
+      'Staged and unstaged files in the Lineage sidebar, to open their diffs, stage them, and discard changes',
   },
   {
     setting: 'lineage.views.commits.enabled',

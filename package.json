@@ -396,6 +396,12 @@
         "icon": "$(remove)"
       },
       {
+        "command": "lineage.changes.discard",
+        "title": "Discard Changes",
+        "category": "Lineage",
+        "icon": "$(discard)"
+      },
+      {
         "command": "lineage.fileHistory.refresh",
         "title": "Refresh",
         "category": "Lineage",
@@ -910,6 +916,10 @@
           "when": "false"
         },
         {
+          "command": "lineage.changes.discard",
+          "when": "false"
+        },
+        {
           "command": "lineage.fileHistory.openChanges",
           "when": "false"
         },
@@ -1274,9 +1284,14 @@
       ],
       "view/item/context": [
         {
+          "command": "lineage.changes.discard",
+          "when": "view == lineage.changes && viewItem =~ /^unstaged(File|Group)$/",
+          "group": "inline@1"
+        },
+        {
           "command": "lineage.changes.stage",
           "when": "view == lineage.changes && viewItem =~ /^unstaged(File|Group)$/",
-          "group": "inline"
+          "group": "inline@2"
         },
         {
           "command": "lineage.changes.unstage",
@@ -1302,6 +1317,11 @@
           "command": "lineage.changes.unstage",
           "when": "view == lineage.changes && viewItem =~ /^staged(File|Group)$/",
           "group": "2_stage@1"
+        },
+        {
+          "command": "lineage.changes.discard",
+          "when": "view == lineage.changes && viewItem =~ /^unstaged(File|Group)$/",
+          "group": "2_stage@2"
         },
         {
           "command": "lineage.fileHistory.openFile",

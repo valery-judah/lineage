@@ -2,7 +2,9 @@ import * as path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { Change, RepositoryState } from '../../../src/extension/git/vscode-git';
 import {
+  type ChangedFile,
   changedFiles,
+  discardQuestion,
   stagingFiles,
   stagingLabel,
 } from '../../../src/extension/staging/changed-files';
@@ -82,5 +84,31 @@ describe('stagingFiles', () => {
       'app.py (unstaged)',
       'report.py (unstaged)',
     ]);
+  });
+});
+
+describe('discardQuestion', () => {
+  const file = (path: string, status: string): ChangedFile => ({ kind: 'unstaged', path, status });
+
+  it('names one tracked file and says it can’t be undone', () => {
+    const question = discardQuestion([file('src/a.py', 'M')]);
+    expect(question.message).toBe('Discard the unstaged changes in src/a.py?');
+    expect(question.detail).toContain('can’t be undone');
+    expect(question.button).toBe('Discard Changes');
+  });
+
+  it('asks to delete one untracked file', () => {
+    expect(discardQuestion([file('notes.txt', 'U')])).toEqual({
+      message: 'Delete the untracked file notes.txt?',
+      detail: 'The file moves to the trash.',
+      button: 'Delete',
+    });
+  });
+
+  it('counts the tracked and untracked files of a group', () => {
+    const question = discardQuestion([file('a.py', 'M'), file('b.py', 'D'), file('c.txt', 'U')]);
+    expect(question.message).toBe('Discard the unstaged changes in 3 files?');
+    expect(question.detail).toMatch(/^2 files go back to their staged versions/);
+    expect(question.detail).toMatch(/1 untracked file moves to the trash\.$/);
   });
 });

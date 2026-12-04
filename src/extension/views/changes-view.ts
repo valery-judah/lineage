@@ -1,14 +1,16 @@
 // The Changes view: the files with staged and unstaged changes, in two groups, as in PyCharm's
 // Commit window with its staging area on. A partly staged file is in both. Clicking a file opens
-// its staged or unstaged diff; + and − stage or unstage a file or a whole group.
+// its staged or unstaged diff; + and − stage or unstage a file or a whole group, and ↶ discards
+// the unstaged changes of a file or of the Unstaged group.
 import * as path from 'node:path';
 import * as vscode from 'vscode';
 import type { StagingKind } from '../../protocol/messages';
 import { plural } from '../../protocol/text';
 import type { Repository } from '../git/vscode-git';
 import type { RevisionDeps } from '../revisions/context';
-import { type ChangedFile, changedFiles } from '../staging/changed-files';
+import { type ChangedFile, changedFiles, discardQuestion } from '../staging/changed-files';
 import {
+  discardFiles,
   showStagedChanges,
   showUnstagedChanges,
   stageFiles,
@@ -85,6 +87,26 @@ export class ChangesView implements vscode.TreeDataProvider<ChangesNode>, vscode
       this.deps,
       node.root,
       nodeFiles(node).map((file) => file.path),
+    );
+    await this.refresh();
+  }
+
+  /** Discards the unstaged changes of a file, or of every file of the Unstaged group, after asking. */
+  async discard(node: ChangesNode): Promise<void> {
+    const files = nodeFiles(node);
+    if (files.length === 0) return;
+    const question = discardQuestion(files);
+    const choice = await vscode.window.showWarningMessage(
+      question.message,
+      { modal: true, detail: question.detail },
+      question.button,
+    );
+    if (choice !== question.button) return;
+    await discardFiles(
+      this.deps,
+      node.root,
+      files.filter((file) => file.status !== 'U').map((file) => file.path),
+      files.filter((file) => file.status === 'U').map((file) => file.path),
     );
     await this.refresh();
   }
