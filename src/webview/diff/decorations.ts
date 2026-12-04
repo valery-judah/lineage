@@ -1,6 +1,13 @@
 // CodeMirror decorations for the diff: change highlights, line backgrounds, spacer lines,
 // changed line endings, and a short highlight ("flash") on a moved block's other end after a jump.
-import { type Extension, type Range, StateEffect, StateField, type Text } from '@codemirror/state';
+import {
+  type Extension,
+  findClusterBreak,
+  type Range,
+  StateEffect,
+  StateField,
+  type Text,
+} from '@codemirror/state';
 import { Decoration, type DecorationSet, EditorView, WidgetType } from '@codemirror/view';
 import type { ChangeKind } from '../../protocol/messages';
 import { otherSide, type PaneLayout, type PaneRange, type Side } from './layout';
@@ -147,7 +154,12 @@ class EdgeWidget extends WidgetType {
   }
 }
 
-/** A thin bar where code added or removed on the other side would be, as in PyCharm. */
+const BAR_TITLES = {
+  added: 'Code was added here on the other side',
+  removed: 'Code was removed here',
+};
+
+/** A thin bar where code added or removed on the other side would be, on an empty line. */
 class BarWidget extends WidgetType {
   constructor(readonly kind: 'added' | 'removed') {
     super();
@@ -161,11 +173,37 @@ class BarWidget extends WidgetType {
     const element = document.createElement('span');
     element.className = `cm-diff-bar cm-diff-bar-${this.kind}`;
     element.setAttribute('aria-hidden', 'true');
-    element.title =
-      this.kind === 'added' ? 'Code was added here on the other side' : 'Code was removed here';
+    element.title = BAR_TITLES[this.kind];
     return element;
   }
 }
+
+/**
+ * The same bar, drawn by the character after the place, or at the end of a line by the character
+ * before it. A wrapped line can break at the place, and the bar stays on that character's row.
+ */
+const barMarks = {
+  before: {
+    added: Decoration.mark({
+      class: 'cm-diff-bar-before cm-diff-bar-added',
+      attributes: { title: BAR_TITLES.added },
+    }),
+    removed: Decoration.mark({
+      class: 'cm-diff-bar-before cm-diff-bar-removed',
+      attributes: { title: BAR_TITLES.removed },
+    }),
+  },
+  after: {
+    added: Decoration.mark({
+      class: 'cm-diff-bar-after cm-diff-bar-added',
+      attributes: { title: BAR_TITLES.added },
+    }),
+    removed: Decoration.mark({
+      class: 'cm-diff-bar-after cm-diff-bar-removed',
+      attributes: { title: BAR_TITLES.removed },
+    }),
+  },
+};
 
 /** Lines that hold an edge fill or a bar, which are drawn positioned against the line. */
 const anchorLine = Decoration.line({ class: 'cm-diff-anchor-line' });
@@ -192,11 +230,17 @@ function pieceDecorations(
   return ranges;
 }
 
+/** A thin bar at `at` where code added or removed on the other side would be, as in PyCharm. */
 function barRanges(doc: Text, at: number, kind: 'added' | 'removed'): Range<Decoration>[] {
-  return [
-    anchorLine.range(doc.lineAt(at).from),
-    Decoration.widget({ widget: new BarWidget(kind), side: -1 }).range(at),
-  ];
+  const line = doc.lineAt(at);
+  const offset = at - line.from;
+  const bar =
+    at < line.to
+      ? barMarks.before[kind].range(at, line.from + findClusterBreak(line.text, offset))
+      : at > line.from
+        ? barMarks.after[kind].range(line.from + findClusterBreak(line.text, offset, false), at)
+        : Decoration.widget({ widget: new BarWidget(kind), side: -1 }).range(at);
+  return [anchorLine.range(line.from), bar];
 }
 
 /** The color of a change's words in the side by side view. */

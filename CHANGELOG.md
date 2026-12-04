@@ -2,6 +2,13 @@
 
 All notable changes to Lineage are listed here.
 
+## Unreleased
+
+### Fixed
+
+- In a wrapped line, the thin bars for words added or removed on the other side, and the color past the end of a changed line, cover only their own row. They spanned all the line's rows. A bar where a line wraps is at the start of the next row, before the word it goes with. Before, it was at the end of the row above.
+- With word wrap off, the color past the end of a changed line reaches the right edge also when the view is scrolled to the right.
+
 ## 0.7.0 (2026-12-03)
 
 ### Added
