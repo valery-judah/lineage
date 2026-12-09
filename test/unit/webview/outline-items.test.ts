@@ -43,11 +43,15 @@ describe('visibleOutline', () => {
 });
 
 describe('outline labels', () => {
-  it('tags what happened when it is more than edits inside', () => {
-    expect(outlineTag(item({ name: 'f' }))).toBeUndefined();
+  it('tags what happened', () => {
+    expect(outlineTag(item({ name: 'f' }))).toBe('modified');
     expect(outlineTag(item({ name: 'f', status: 'removed' }))).toBe('removed');
     expect(outlineTag(item({ name: 'g', previousName: 'f' }))).toBe('renamed');
     expect(outlineTag(item({ name: 'f', changes: 0, formatting: 2 }))).toBe('formatting');
+  });
+
+  it('has no tag for a class listed only for its methods', () => {
+    expect(outlineTag(item({ name: 'Shape', kind: 'class', changes: 0 }))).toBeUndefined();
   });
 
   it('describes the item in its tooltip', () => {

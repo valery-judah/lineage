@@ -62,7 +62,8 @@ body {
 /*
  * The webviews' scale: spacing, type, corners, and heights, and the colors of names and file
  * states. Colors come from the theme; the fallbacks are VS Code's defaults, for themes (and the
- * preview) that don't set them.
+ * preview) that don't set them. Sizes VS Code names come from its own size variables, which it
+ * gives every webview from version 1.149; the fallbacks are the same sizes, for older versions.
  */
 :root {
   --space-1: 2px;
@@ -73,11 +74,11 @@ body {
   --space-6: 16px;
   --space-7: 24px;
 
-  --text-xs: 11px;
-  --text-s: 12px;
+  --text-xs: var(--vscode-fontSize-label2, 11px);
+  --text-s: var(--vscode-fontSize-label1, 12px);
   --text-m: var(--vscode-font-size, 13px);
   --text-l: 16px;
-  --text-xl: 18px;
+  --text-xl: var(--vscode-fontSize-heading2, 18px);
   --font-ui: var(--vscode-font-family);
   --font-code: var(--vscode-editor-font-family);
 
@@ -85,7 +86,9 @@ body {
   --radius-box: 4px;
   --radius-tool: 5px;
   --radius-pill: 9px;
+  --radius-tag: var(--vscode-cornerRadius-xSmall, 2px);
   --height-pill: 18px;
+  --height-tag: 16px;
   --height-row: 22px;
   --height-bar: 28px;
 
@@ -143,7 +146,35 @@ code {
   text-align: center;
 }
 
-/* Shared parts (src/webview/shared): pills, hashes, files, notices, and buttons. */
+/*
+ * Shared parts (src/webview/shared): links, pills, tags, hashes, counts, files, notices, and
+ * buttons. Each kind of thing in a line has one shape, so its shape says what it is:
+ * docs/ui-conventions.md lists them.
+ */
+
+/*
+ * Something that opens: an issue ID in a message, a commit's hash, "Show all". VS Code's link
+ * colors, brighter and underlined on hover, and underlined always when the user turns on
+ * accessibility.underlineLinks, which VS Code gives webviews as --text-link-decoration.
+ */
+.link {
+  color: var(--vscode-textLink-foreground, #3794ff);
+  text-decoration: var(--text-link-decoration, none);
+  cursor: pointer;
+}
+
+.link:hover {
+  color: var(--vscode-textLink-activeForeground, #3794ff);
+  text-decoration: underline;
+}
+
+/* A link that runs an action is a button without a button's look, in the text's own font. */
+button.link {
+  padding: 0;
+  border: none;
+  background: none;
+  font: inherit;
+}
 
 /* A branch, remote branch, or tag, and the versions named like them: HEAD, Staged, a stash. */
 .ref-pill {
@@ -209,7 +240,72 @@ code {
   font-weight: 600;
 }
 
-/* A commit hash, in the editor's font and gray, as VS Code's Source Control Graph shows it. */
+/*
+ * A state in a list row (StateMark): one character after the name, in its color, as VS Code's
+ * Explorer shows a file's letter. Letters look like a file's status letter; ⇅, ●, and ◐ are in VS
+ * Code's font, since the editor's font draws them too small. The diff's colors for what happened to a definition; green for staged, in the color of
+ * added files in Source Control.
+ */
+.state-mark {
+  flex: none;
+  min-width: 1.2em;
+  font-weight: 600;
+  text-align: center;
+}
+
+.state-mark.letter {
+  font-family: var(--font-code);
+}
+
+.state-mark.added {
+  color: var(--diff-added-color);
+}
+
+.state-mark.removed {
+  color: var(--diff-removed-color);
+}
+
+.state-mark.changed {
+  color: var(--diff-changed-color);
+}
+
+.state-mark.moved {
+  color: var(--diff-moved);
+}
+
+.state-mark.staged {
+  color: var(--file-added);
+}
+
+/*
+ * A state of the whole page, such as the diff's mode (StateTag): a square box, where a name's pill
+ * is round, and smaller. 11px text and 2px corners, as VS Code's count badge with a long text.
+ */
+.state-tag {
+  --tag-color: var(--vscode-descriptionForeground);
+  display: inline-block;
+  flex: none;
+  box-sizing: border-box;
+  max-width: 100%;
+  height: var(--height-tag);
+  padding: 0 var(--space-2);
+  overflow: hidden;
+  border: 1px solid color-mix(in srgb, var(--tag-color) 55%, transparent);
+  border-radius: var(--radius-tag);
+  background: color-mix(in srgb, var(--tag-color) 14%, transparent);
+  color: var(--vscode-foreground);
+  font-size: var(--text-xs);
+  font-weight: normal;
+  line-height: calc(var(--height-tag) - 2px);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: middle;
+}
+
+/*
+ * A commit hash, in the editor's font and gray, as VS Code's Source Control Graph shows it; in
+ * the link colors when it opens the commit.
+ */
 .hash {
   color: var(--vscode-descriptionForeground);
   font-family: var(--font-code);
@@ -217,16 +313,24 @@ code {
   white-space: nowrap;
 }
 
+/* After button.link, whose font it overrides. */
 button.hash {
-  padding: 0;
-  border: none;
-  background: none;
-  color: var(--vscode-textLink-foreground);
-  cursor: pointer;
+  font-family: var(--font-code);
+  font-size: var(--text-s);
 }
 
-button.hash:hover {
-  text-decoration: underline;
+.hash.link {
+  color: var(--vscode-textLink-foreground, #3794ff);
+}
+
+.hash.link:hover {
+  color: var(--vscode-textLink-activeForeground, #3794ff);
+}
+
+/* A count or a place in a list, such as "2/5 files": gray, with digits of one width. */
+.count {
+  color: var(--vscode-descriptionForeground);
+  font-variant-numeric: tabular-nums;
 }
 
 .hash-group {
@@ -405,19 +509,6 @@ button.hash:hover {
   background: var(--vscode-button-hoverBackground);
 }
 
-.link-button {
-  padding: 0;
-  border: none;
-  background: none;
-  color: var(--vscode-textLink-foreground);
-  font: inherit;
-  cursor: pointer;
-}
-
-.link-button:hover {
-  text-decoration: underline;
-}
-
 .diff-app {
   display: flex;
   flex-direction: column;
@@ -437,14 +528,6 @@ button.hash:hover {
 
 .toolbar .grow {
   flex: 1;
-}
-
-.toolbar .badge {
-  padding: var(--space-1) var(--space-3);
-  border-radius: var(--radius-box);
-  background: var(--vscode-badge-background);
-  color: var(--vscode-badge-foreground);
-  font-size: var(--text-xs);
 }
 
 .toolbar .toggle {
@@ -544,8 +627,6 @@ button.hash:hover {
 /* "2/5 files" between the ← and → buttons. */
 .tool-count {
   padding: 0 4px;
-  color: var(--vscode-descriptionForeground);
-  font-variant-numeric: tabular-nums;
 }
 
 /* What a second F7 does, under the change buttons. Floats, so the toolbar doesn't move. */
@@ -1079,17 +1160,6 @@ button.hash:hover {
   font-weight: 600;
 }
 
-/* Issue IDs in the commit message. */
-.commit-header a {
-  color: var(--vscode-textLink-foreground, #3794ff);
-  text-decoration: none;
-}
-
-.commit-header a:hover {
-  color: var(--vscode-textLink-activeForeground, #3794ff);
-  text-decoration: underline;
-}
-
 /* 4px between the lines under the subject. */
 .commit-meta {
   margin: var(--space-2) 0;
@@ -1153,25 +1223,15 @@ button.hash:hover {
   margin: 4px 0 0;
 }
 
-/* "vs first parent" and "resolved", after a file's name. */
-.file-tag {
+/* "vs first parent" and "resolved" after a merge commit's files: words, gray, or yellow for resolved. */
+.file-state {
   flex: none;
-  padding: 0 5px;
-  border-radius: 3px;
-  background: var(--vscode-badge-background);
-  color: var(--vscode-badge-foreground);
-  font-size: 0.85em;
+  color: var(--vscode-descriptionForeground);
   white-space: nowrap;
 }
 
-.file-tag.staged {
-  background: var(--vscode-gitDecoration-addedResourceForeground, #81b88b);
-  color: var(--vscode-editor-background, #1e1e1e);
-}
-
-.file-tag.resolved {
-  background: var(--vscode-editorWarning-foreground, #cca700);
-  color: var(--vscode-editor-background, #1e1e1e);
+.file-state.resolved {
+  color: var(--notice-warning-icon);
 }
 
 /* 16px below the lines above it. */
@@ -1282,11 +1342,14 @@ button.hash:hover {
   color: var(--vscode-descriptionForeground);
 }
 
-.outline-tag {
-  flex: none;
+/* A, D, M, R, or ⇅ at the row's right end. */
+.outline-row .state-mark {
   margin-left: auto;
+}
+
+/* A definition whose only changes are formatting: the least of the changes, so gray. */
+.outline-formatting .outline-name {
   color: var(--vscode-descriptionForeground);
-  font-size: 0.9em;
 }
 
 .toolbar .tool-button.outline-button {
@@ -2088,11 +2151,6 @@ button.hash:hover {
   font-size: 12px;
 }
 
-.graph-hash {
-  font-family: var(--font-code);
-  font-size: var(--text-s);
-}
-
 .graph-note {
   margin: 0;
   padding: 2px 8px;
@@ -2165,10 +2223,6 @@ button.hash:hover {
 .graph-commit-body {
   font-family: var(--vscode-editor-font-family);
   white-space: pre-wrap;
-}
-
-.graph-link {
-  color: var(--vscode-textLink-foreground);
 }
 
 .icon-button {
@@ -2307,11 +2361,6 @@ button.hash:hover {
   overflow: hidden;
   flex: 1;
   text-overflow: ellipsis;
-}
-
-.hc-count {
-  color: var(--vscode-descriptionForeground);
-  font-variant-numeric: tabular-nums;
 }
 
 .hc-plot {

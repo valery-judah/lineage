@@ -3,7 +3,7 @@ import type { GraphCommitDetails, GraphRef } from '../../protocol/messages';
 import { graphDetailsSplit } from '../../protocol/pane-sizes';
 import { plural } from '../../protocol/text';
 import { linkedPieces, messageRanges, type TextRange } from '../changes/message';
-import { LinkButton } from '../shared/buttons';
+import { Link, LinkButton } from '../shared/buttons';
 import { PathLabel, StatusLetter, statusWord } from '../shared/files';
 import { Hash, Person, RefPill, When } from '../shared/names';
 import { Sash } from '../shared/Sash';
@@ -17,9 +17,9 @@ function LinkedText({ details, range }: { details: GraphCommitDetails; range: Te
     const key = at;
     at += piece.text.length;
     return piece.url ? (
-      <a key={key} className="graph-link" href={piece.url} title={piece.url}>
+      <Link key={key} href={piece.url} title={piece.url}>
         {piece.text}
-      </a>
+      </Link>
     ) : (
       <span key={key}>{piece.text}</span>
     );

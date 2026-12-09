@@ -42,12 +42,41 @@ Each row is one kind of thing; each column is a surface. Webview pages can style
 
 ## Webview pages
 
-- Spacing, type, corners, and heights come from the variables at the top of `src/webview/styles.css`: `--space-1` to `--space-7`, `--text-xs` to `--text-xl`, `--radius-*`, and `--height-*`. Colors come from the theme's `--vscode-*` variables.
-- The shared parts are in `src/webview/shared/`: `RefPill` and `VersionLabel` (`names.tsx`) for branches, tags, and versions; `Hash`, `Person`, and `When` for a commit's hash, author, and date; `PathLabel`, `StatusLetter`, and `LineCounts` (`files.tsx`) for file rows; `Notice` for info, warnings, and errors; and `Button` and `LinkButton` (`buttons.tsx`).
+- Spacing, type, corners, and heights come from the variables at the top of `src/webview/styles.css`: `--space-1` to `--space-7`, `--text-xs` to `--text-xl`, `--radius-*`, and `--height-*`. Colors come from the theme's `--vscode-*` variables. Where VS Code names a size, the variable takes VS Code's own, such as `--vscode-fontSize-label2` for `--text-xs`, with the same size as the fallback: VS Code gives webviews its sizes from version 1.149.
+- The shared parts are in `src/webview/shared/`: `RefPill` and `VersionLabel` (`names.tsx`) for branches, tags, and versions; `StateMark` and `StateTag` (`states.tsx`) for states, such as ● for staged; `Hash`, `Person`, and `When` for a commit's hash, author, and date; `PathLabel`, `StatusLetter`, and `LineCounts` (`files.tsx`) for file rows; `Notice` for info, warnings, and errors; and `Button`, `Link`, and `LinkButton` (`buttons.tsx`).
 - Branch and tag names inside sentences and headings are pills, such as the conflicts page's "Rebasing [feature/priority] onto [main]".
 - Pages get versions as data: `Version` in `src/protocol/messages.ts`. `versionName`, `versionLabel`, `changesTitle`, and `operationParts` in `src/protocol/text.ts` name them.
 - An error on a page is an error `Notice` that says what failed, gives Git's first error line, and has **Show Output**.
 - The preview's **Shared parts** page shows every shared part in each of its states. Check a change to them there in a light, a dark, and a high contrast theme.
+
+## Objects in a line
+
+Each kind of thing in a line of a webview page has one shape, so its shape says what it is:
+
+- Rounded is a name: a branch, a tag, or another version.
+- In a list row, a state is one mark after the name, in its color, with its word on hover, as VS Code's Explorer shows a file's letter: A, D, M, R, ⇅, ●, ◐.
+- Square is a state of the whole page: the diff's mode.
+- Filled is the one current thing: the current branch.
+- The editor's font is for Git's own identifiers: hashes, status letters, and line counts.
+- The link colors mean it opens something.
+
+The shapes follow VS Code's own, from its stylesheet (version 1.149), and GitHub's Primer (`BranchName`, `Label`, `CounterLabel`) for Git objects VS Code doesn't draw.
+
+| Object             | What it marks                                                                                                                                          | Look                                                                                                                                                                                                                                          | Part                                              | As in VS Code                                  |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------- | ---------------------------------------------- |
+| Name pill          | A branch, remote branch, tag, HEAD, Staged, Working Tree, stash, or worktree                                                                           | 18px tall and rounded, an icon and the name, a light fill and border in the ref's color. The current branch is filled; a remote is dashed.                                                                                                    | `RefPill`                                         | The Source Control Graph's branch labels       |
+| State mark         | A state in a list row: A added, D removed, M modified, R renamed, and ⇅ moved for a definition in the outline; ● staged and ◐ partly staged for a file | One character after the name, semi-bold: letters in the editor's font, as a file's status letter, and ⇅, ●, and ◐ in VS Code's font. The diff's colors for a definition, Source Control's green for staged. Its word or sentence is on hover. | `StateMark`                                       | The letters of the Explorer and Source Control |
+| State tag          | A state of the whole page: Structure diff, Line diff                                                                                                   | 16px tall and square, 2px corners, 11px text, a light gray fill and border                                                                                                                                                                    | `StateTag`                                        | The count badge with a long text               |
+| Hash               | A commit                                                                                                                                               | 7 characters in the editor's font, 12px, gray; in the link colors when it opens the commit; a copy button after it on a commit's page                                                                                                         | `Hash`                                            | The Source Control Graph's hashes              |
+| Link               | Something that opens: an issue ID, a hash, **Show all**                                                                                                | The link colors, brighter and underlined on hover, and underlined always when the user turns on `accessibility.underlineLinks`                                                                                                                | `Link` for a web page, `LinkButton` for an action | VS Code's links                                |
+| Count              | A number or a place in a list: 2/5 files, an author's commits                                                                                          | Gray, with digits of one width                                                                                                                                                                                                                | The `count` class                                 | —                                              |
+| File status        | A M D R C T U !                                                                                                                                        | The editor's font, semi-bold, in Source Control's colors                                                                                                                                                                                      | `StatusLetter`                                    | Source Control's letters                       |
+| Person, date, path | Who, when, where                                                                                                                                       | Text: the name in the text color, and the email, exact date, or folder in gray                                                                                                                                                                | `Person`, `When`, `PathLabel`                     | A list row's name and its gray description     |
+
+- A mark's meaning in a sentence goes in its tooltip: "2 of 5 changed blocks are staged."
+- A definition whose only changes are formatting has no mark; its name is gray.
+- A state that needs words to make sense, such as "vs first parent" and "resolved" on a merge commit's files, is gray text after the name, yellow for resolved.
+- A keyboard key and inline code have no part yet. When a page needs one, use VS Code's: `keybindingLabel` colors in a box with a thicker bottom edge, and `textPreformat` colors in the editor's font.
 
 ## Sidebar rows, tooltips, and quick picks
 

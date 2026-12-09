@@ -35,12 +35,27 @@ const KIND_NAMES: Record<OutlineChange['kind'], string> = {
   class: 'Class',
 };
 
-/** A short word after the name: what happened to it, when it's more than edits inside. */
+/**
+ * The mark at the end of a definition's row, for its tag: A, D, M, R, or ⇅ for moved, which Git has
+ * no letter for. A definition with only formatting changes has none; its name is gray.
+ */
+export const OUTLINE_MARKS: Readonly<Record<string, string>> = {
+  added: 'A',
+  removed: 'D',
+  modified: 'M',
+  renamed: 'R',
+  moved: '⇅',
+};
+
+/**
+ * A short word for what happened to it. None for a class that's listed only because one of its
+ * methods is.
+ */
 export function outlineTag(item: OutlineChange): string | undefined {
   if (item.status !== 'changed') return item.status;
   if (item.previousName !== undefined) return 'renamed';
   if (item.changes === 0 && item.formatting > 0) return 'formatting';
-  return undefined;
+  return item.changes > 0 ? 'modified' : undefined;
 }
 
 /** Such as "Method total: 2 changes, lines 12–20 (were 10–18)". */

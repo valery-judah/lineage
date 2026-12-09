@@ -26,6 +26,7 @@ import {
 } from '../diff/settings';
 import { ChangeSteps, FileSteps } from '../diff/step-buttons';
 import { wrapsLines } from '../diff/wrap';
+import { Link } from '../shared/buttons';
 import { LineCounts } from '../shared/files';
 import { Hash, Person, RefPill, VersionLabel, When } from '../shared/names';
 import { Sash, usePaneSizes } from '../shared/Sash';
@@ -549,9 +550,9 @@ function LinkedMessage({ commit, range }: { commit: CommitInfo; range: TextRange
     const key = at;
     at += piece.text.length;
     return piece.url ? (
-      <a key={key} href={piece.url} title={piece.url}>
+      <Link key={key} href={piece.url} title={piece.url}>
         {piece.text}
-      </a>
+      </Link>
     ) : (
       <span key={key}>{piece.text}</span>
     );

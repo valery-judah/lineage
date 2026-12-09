@@ -15,6 +15,7 @@ import { joinFacts, plural, shortSha, versionLabel, versionName } from '../../pr
 import { PathLabel } from '../shared/files';
 import { VersionLabel } from '../shared/names';
 import { usePaneSizes } from '../shared/Sash';
+import { StateTag } from '../shared/states';
 import { IconButton, TextButton, ToolGroup, ToolSeparator } from '../shared/toolbar';
 import { onMessage, postMessage } from '../shared/vscode-api';
 import { FileDiff, type FileDiffHandle } from './FileDiff';
@@ -195,9 +196,7 @@ export function DiffApp() {
           )}
         </ToolGroup>
         <PathLabel path={data.path} />
-        <span className="badge" title={modeTooltip(result)}>
-          {modeLabel(result)}
-        </span>
+        <StateTag title={modeTooltip(result)}>{modeLabel(result)}</StateTag>
         <span className="grow" />
         <span className="muted">{summarize(data, settings)}</span>
         {endingNote && <span className="muted">{endingNote}</span>}
@@ -397,7 +396,7 @@ function HistoryControls({ history }: { history: HistoryPosition }) {
         Older
       </TextButton>
       <span
-        className="tool-count"
+        className="count tool-count"
         title={joinFacts(shortSha(history.sha), history.summary, history.author)}
       >
         {history.count - history.index + 1}/{plural(history.count, 'commit')}

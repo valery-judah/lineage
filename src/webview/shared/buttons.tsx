@@ -1,4 +1,4 @@
-// The buttons of pages, footers, and notices. Toolbars use IconButton and TextButton
+// The buttons and links of pages, footers, and notices. Toolbars use IconButton and TextButton
 // (toolbar.tsx), which also make the copy button after a hash.
 import type { ReactNode } from 'react';
 
@@ -29,6 +29,23 @@ export function Button({
   );
 }
 
+/** A link to a web page, such as an issue ID in a commit message. */
+export function Link({
+  href,
+  title,
+  children,
+}: {
+  href: string;
+  title?: string;
+  children: ReactNode;
+}) {
+  return (
+    <a className="link" href={href} title={title}>
+      {children}
+    </a>
+  );
+}
+
 /** A button that looks like a link, for an action inside a sentence, such as "Show all". */
 export function LinkButton({
   title,
@@ -40,7 +57,7 @@ export function LinkButton({
   children: ReactNode;
 }) {
   return (
-    <button type="button" className="link-button" title={title} onClick={onClick}>
+    <button type="button" className="link" title={title} onClick={onClick}>
       {children}
     </button>
   );
