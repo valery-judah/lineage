@@ -21,6 +21,7 @@ pnpm run build
 | `pnpm run test:integration`                           | Build everything, then run tests inside VS Code. The first run downloads VS Code.         |
 | `pnpm run grammars`                                   | Copy the tree-sitter grammars from their npm packages or GitHub releases into `grammars/` |
 | `pnpm run package`                                    | Build a production `.vsix` (see [publishing](docs/publishing.md))                         |
+| `pnpm run install-local`                              | Build a production `.vsix` and install it into VS Code; then reload VS Code windows       |
 | `docker build --output type=local,dest=. .`           | Run every check and build the `.vsix` in Docker, the way CI does                          |
 | `pnpm run test-repos`                                 | Rebuild the test Git repos in `test/repos/` (see below)                                   |
 | `pnpm run test-repos:pack`                            | Pack the test repos into `lineage-test-repos-<version>.tar.gz` (see below)                |
