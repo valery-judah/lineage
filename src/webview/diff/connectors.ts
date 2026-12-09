@@ -4,6 +4,7 @@
 // then have different heights, so a position in one is found in the others through the lines
 // that match (`mapLine`).
 import type { EditorView } from '@codemirror/view';
+import type { PaneSync } from '../shared/scroll-together';
 import type { Side } from './layout';
 import { type LineRange, mapLine } from './lines';
 
@@ -32,12 +33,12 @@ export function lineAtHeight(view: EditorView, height: number): number {
  * Keeps the two sides at matching places while either scrolls (see `syncPanesByLines`), through
  * `points`: where the sides line up (see `syncPoints`). When lines change height, such as when
  * long lines wrap at a new width, the side the user scrolled last stays where it is and the other
- * side moves; until the user scrolls, the new side stays. Returns a function that stops it.
+ * side moves; until the user scrolls, the new side stays.
  */
 export function syncByLines(
   views: Record<Side, EditorView>,
   points: readonly [number, number][],
-): () => void {
+): PaneSync {
   return syncPanesByLines(
     [views.before, views.after],
     (pane, line) => (pane === 0 ? mapLine(points, 'before', line) : line),
@@ -53,14 +54,16 @@ export function syncByLines(
  * Positions are matched through one of the panes: `toShared` turns a position in lines in pane
  * `pane` into a position in that one, and `fromShared` turns it back. With `leader`, the panes
  * are also matched when their lines change height without scrolling: the others move to match
- * the pane that scrolled last, at first pane `leader`. Returns a function that stops it.
+ * the pane that scrolled last, at first pane `leader`. A pane's shift (see `PaneSync`) moves it
+ * that far from the place that matches.
  */
 export function syncPanesByLines(
   views: readonly EditorView[],
   toShared: (pane: number, line: number) => number,
   fromShared: (pane: number, line: number) => number,
   leader?: number,
-): () => void {
+): PaneSync {
+  const shifts = views.map(() => 0);
   /** Where this code scrolled each pane last, so the scroll event that follows is ignored. */
   const setTo = views.map(() => Number.NaN);
   /** One check per pane after it's drawn (see `match`): a newer request replaces an older one. */
@@ -71,14 +74,20 @@ export function syncPanesByLines(
     const source = views[from] as EditorView;
     const target = views[to] as EditorView;
     const scroller = source.scrollDOM;
+    // Where the source would be without its shift.
+    const top = scroller.scrollTop - (shifts[from] as number);
     const range = scroller.scrollHeight - scroller.clientHeight;
-    const share = range > 0 ? Math.min(1, Math.max(0, scroller.scrollTop / range)) : 0;
-    const place = scroller.scrollTop + scroller.clientHeight * share - source.documentPadding.top;
+    const share = range > 0 ? Math.min(1, Math.max(0, top / range)) : 0;
+    // The space above the first line and below the last counts in the same share, so the top of
+    // one pane matches the top of the other, and the bottom the bottom. Otherwise a pane stops a
+    // few pixels short of its end, and the wheel moves the panes back and forth there.
+    const padding = (view: EditorView) => view.documentPadding.top + view.documentPadding.bottom;
+    const place = top + (scroller.clientHeight - padding(source)) * share;
     const shared = toShared(from, lineAtHeight(source, place));
     return (
-      heightAtLine(target, fromShared(to, shared)) +
-      target.documentPadding.top -
-      target.scrollDOM.clientHeight * share
+      heightAtLine(target, fromShared(to, shared)) -
+      (target.scrollDOM.clientHeight - padding(target)) * share +
+      (shifts[to] as number)
     );
   };
   /** Scrolls pane `to`; false when it's there already. */
@@ -126,12 +135,20 @@ export function syncPanesByLines(
   views.forEach((view, index) => {
     view.scrollDOM.addEventListener('scroll', listeners[index] as () => void);
   });
-  return () => {
-    stopped = true;
-    resized?.disconnect();
-    views.forEach((view, index) => {
-      view.scrollDOM.removeEventListener('scroll', listeners[index] as () => void);
-    });
+  return {
+    shifts,
+    realign: (from) => {
+      shifts.fill(0);
+      last = from;
+      match(from);
+    },
+    stop: () => {
+      stopped = true;
+      resized?.disconnect();
+      views.forEach((view, index) => {
+        view.scrollDOM.removeEventListener('scroll', listeners[index] as () => void);
+      });
+    },
   };
 }
 
@@ -169,7 +186,8 @@ export function forwardWheel(
 
 /** True when `element` can scroll up (`deltaY` < 0) or down. */
 function canScroll(element: HTMLElement, deltaY: number): boolean {
-  if (deltaY < 0) return element.scrollTop > 0;
+  // Scroll positions can be fractions of a pixel.
+  if (deltaY < 0) return element.scrollTop >= 1;
   return deltaY > 0 && element.scrollTop + element.clientHeight < element.scrollHeight - 1;
 }
 

@@ -7,6 +7,7 @@ All notable changes to Lineage are listed here.
 ### Added
 
 - **Discard Changes** (↶) on unstaged files and on the **Unstaged** group in the Changes view. It asks first, then puts tracked files back to their staged versions and moves untracked files to the trash.
+- In a side by side diff, dragging a side up or down with the right mouse button scrolls that side on its own, so you can line up code that isn't level. The sides keep that distance while they scroll together, until a right-click without dragging, F7, or Shift+F7 lines them up again. On macOS, the right-click menu no longer opens over the code of a diff.
 
 ### Changed
 
@@ -14,6 +15,7 @@ All notable changes to Lineage are listed here.
 
 ### Fixed
 
+- At the top or bottom of a side by side diff, and of the merge tool's panes, turning the wheel no longer makes the sides bounce in opposite directions. One side stopped a few pixels short of its end, so each turn of the wheel moved it there and the other side back. With **Align changes**, a side that can't scroll as far as the other, such as one with a sideways scrollbar, no longer pulls the other side back.
 - In a wrapped line, the thin bars for words added or removed on the other side, and the color past the end of a changed line, cover only their own row. They spanned all the line's rows. A bar where a line wraps is at the start of the next row, before the word it goes with. Before, it was at the end of the row above.
 - With word wrap off, the color past the end of a changed line reaches the right edge also when the view is scrolled to the right.
 

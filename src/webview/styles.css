@@ -722,6 +722,12 @@ button.hash:hover {
   cursor: row-resize;
 }
 
+/* While the right mouse button drags a side of a diff on its own (see pane-drag.ts). */
+:root:has(.pane-dragging),
+:root:has(.pane-dragging) * {
+  cursor: grabbing;
+}
+
 /* While dragging, the pointer keeps its shape and text isn't selected. */
 :root:has(.sash.dragging),
 :root:has(.sash.dragging) * {
