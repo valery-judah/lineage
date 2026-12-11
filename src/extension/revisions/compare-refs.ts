@@ -115,53 +115,44 @@ async function commitsOnlyIn(
   }
 }
 
-/** Opens the page that compares two versions. */
-export async function showComparison(
+/** The two versions as pages name them. */
+async function comparedVersions(
+  git: GitRunner,
+  root: string,
+  base: string,
+  target: string,
+): Promise<{ before: Version; after: Version }> {
+  const [before, after] = await Promise.all([
+    refVersion(git, root, base),
+    target === WORKING_TREE
+      ? ({ kind: 'workingTree' } satisfies Version)
+      : refVersion(git, root, target),
+  ]);
+  return { before, after };
+}
+
+/** Reads the files that differ between two versions, and opens their diffs in the viewer. */
+function comparedFiles(
   deps: RevisionDeps,
   root: string,
   base: string,
   target: string,
-): Promise<void> {
-  // Two versions compared directly (two dots), like `git diff base target`. Without a target,
-  // git compares with the working tree.
-  const args = ['diff', '-M', '-z', base, ...(target === WORKING_TREE ? [] : [target])];
-  const withWorkingTree = target === WORKING_TREE;
-  const [nameStatus, numstat, onlyIn, counts, baseVersion, targetVersion, head] = await Promise.all(
-    [
-      deps.git.run([...args, '--name-status'], { cwd: root }),
-      deps.git.run([...args, '--numstat'], { cwd: root }),
-      commitsOnlyIn(deps.git, root, base, target),
-      withWorkingTree ? readStagedCounts(deps.git, root) : undefined,
-      refVersion(deps.git, root, base),
-      withWorkingTree
-        ? ({ kind: 'workingTree' } satisfies Version)
-        : refVersion(deps.git, root, target),
-      withWorkingTree ? headVersion(deps.git, root) : undefined,
-    ],
-  );
-  // The commits of the working tree are HEAD's.
-  const listVersion = head ?? targetVersion;
-  const lists: [CommitList, CommitList] | undefined = onlyIn && [
-    commitList(baseVersion, listVersion, onlyIn[0]),
-    commitList(listVersion, baseVersion, onlyIn[1]),
-  ];
-  const files = parseChangedFiles(nameStatus, numstat);
-  const stagedOf = (byPath: Map<string, StagedCount>) =>
-    files.map((file) => byPath.get(file.path) ?? null);
-  const repository = withWorkingTree ? deps.gitApi.getRepository(vscode.Uri.file(root)) : null;
-  if (files.length === 0 && !lists) {
-    const other = withWorkingTree ? 'the working tree' : versionName(targetVersion);
-    void vscode.window.showInformationMessage(
-      `No differences between ${versionName(baseVersion)} and ${other}.`,
-    );
-    return;
-  }
-
+  versions: { before: Version; after: Version },
+  files: readonly ChangedFile[],
+  title: string,
+) {
   const readTarget = (filePath: string): Promise<string | undefined> =>
     target === WORKING_TREE
       ? readFile(path.join(root, filePath), 'utf8').catch(() => undefined)
       : fileAtRevision(deps.git, root, target, filePath);
-  const readBase = (filePath: string) => fileAtRevision(deps.git, root, base, filePath);
+  const read = async (file: ChangedFile) => {
+    const basePath = file.previousPath ?? file.path;
+    const [before, after] = await Promise.all([
+      file.status === 'A' ? undefined : fileAtRevision(deps.git, root, base, basePath),
+      file.status === 'D' ? undefined : readTarget(file.path),
+    ]);
+    return { before, after };
+  };
 
   /** Opens one file's diff in the viewer. */
   const showFile = async (file: ChangedFile, placement?: ListPlacement): Promise<void> => {
@@ -171,26 +162,23 @@ export async function showComparison(
       const workingUri = vscode.Uri.file(path.join(root, file.path));
       const document = await vscode.workspace.openTextDocument(workingUri);
       const context = { root, workingPath: file.path, workingUri, document };
-      await compareWithRevision(deps, context, base, basePath, baseVersion, placement);
+      await compareWithRevision(deps, context, base, basePath, versions.before, placement);
       return;
     }
-    const [before, after] = await Promise.all([
-      file.status === 'A' ? Promise.resolve(undefined) : readBase(basePath),
-      file.status === 'D' ? Promise.resolve(undefined) : readTarget(file.path),
-    ]);
+    const { before, after } = await read(file);
     await DiffPanel.show(
       deps,
       {
         path: file.path,
         languageId: languageIdForPath(file.path),
         before: {
-          version: baseVersion,
+          version: versions.before,
           ...(basePath !== file.path && { path: basePath }),
           ...(before === undefined && { missing: true }),
           text: before ?? '',
         },
         after: {
-          version: targetVersion,
+          version: versions.after,
           ...(after === undefined && { missing: true }),
           text: after ?? '',
         },
@@ -198,8 +186,6 @@ export async function showComparison(
       { ...placement, files: { root } },
     );
   };
-  const versions = { before: baseVersion, after: targetVersion };
-  const title = changesTitle({ versions });
   const listed = textFiles(files);
   const openListed = openFromList(
     title,
@@ -207,21 +193,9 @@ export async function showComparison(
     (index, placement) => showFile(listed[index] as ChangedFile, placement),
   );
 
-  ChangesPanel.show(deps, {
-    data: {
-      versions,
-      files,
-      ...(lists && { commitLists: lists }),
-      ...(counts && { staged: stagedOf(counts) }),
-    },
-    readFile: async (file) => {
-      const [before, after] = await Promise.all([
-        file.status === 'A' ? Promise.resolve(undefined) : readBase(file.previousPath ?? file.path),
-        file.status === 'D' ? Promise.resolve(undefined) : readTarget(file.path),
-      ]);
-      return { before, after };
-    },
-    openFile: async (index) => {
+  return {
+    read,
+    open: async (index: number): Promise<void> => {
       const file = files[index];
       if (!file) return;
       // Binary files aren't in the list the viewer steps through.
@@ -229,6 +203,91 @@ export async function showComparison(
       if (listedIndex >= 0) await openListed(listedIndex);
       else await showFile(file);
     },
+  };
+}
+
+/**
+ * Opens the diff of one file of a comparison, the one at `index` in `files`: all the files that
+ * differ, which the viewer steps through. `title` names them.
+ */
+export async function showComparedFile(
+  deps: RevisionDeps,
+  root: string,
+  base: string,
+  target: string,
+  list: { title: string; files: readonly ChangedFile[]; index: number },
+): Promise<void> {
+  const versions = await comparedVersions(deps.git, root, base, target);
+  const { title, files, index } = list;
+  await comparedFiles(deps, root, base, target, versions, files, title).open(index);
+}
+
+export interface ComparisonOptions {
+  /** The page's title, instead of the two versions' names. */
+  title?: string;
+  /**
+   * The branch to list the commits of, when `base` is only the commit where the target left it:
+   * the page then also shows what's new on the branch.
+   */
+  baseBranch?: string;
+  /** Files to list with the working tree's: untracked ones, which Git leaves out. */
+  untracked?: readonly ChangedFile[];
+}
+
+/** Opens the page that compares two versions. */
+export async function showComparison(
+  deps: RevisionDeps,
+  root: string,
+  base: string,
+  target: string,
+  { title, baseBranch = base, untracked = [] }: ComparisonOptions = {},
+): Promise<void> {
+  // Two versions compared directly (two dots), like `git diff base target`. Without a target,
+  // git compares with the working tree.
+  const args = ['diff', '-M', '-z', base, ...(target === WORKING_TREE ? [] : [target])];
+  const withWorkingTree = target === WORKING_TREE;
+  const [nameStatus, numstat, onlyIn, counts, versions, branch, head] = await Promise.all([
+    deps.git.run([...args, '--name-status'], { cwd: root }),
+    deps.git.run([...args, '--numstat'], { cwd: root }),
+    commitsOnlyIn(deps.git, root, baseBranch, target),
+    withWorkingTree ? readStagedCounts(deps.git, root) : undefined,
+    comparedVersions(deps.git, root, base, target),
+    baseBranch === base ? undefined : refVersion(deps.git, root, baseBranch),
+    withWorkingTree ? headVersion(deps.git, root) : undefined,
+  ]);
+  const listedBase = branch ?? versions.before;
+  // The commits of the working tree are HEAD's.
+  const listedTarget = head ?? versions.after;
+  const lists: [CommitList, CommitList] | undefined = onlyIn && [
+    commitList(listedBase, listedTarget, onlyIn[0]),
+    commitList(listedTarget, listedBase, onlyIn[1]),
+  ];
+  const files = [...parseChangedFiles(nameStatus, numstat), ...untracked];
+  // Git lists its own by path.
+  if (untracked.length > 0) files.sort((a, b) => (a.path < b.path ? -1 : 1));
+  const stagedOf = (byPath: Map<string, StagedCount>) =>
+    files.map((file) => byPath.get(file.path) ?? null);
+  const repository = withWorkingTree ? deps.gitApi.getRepository(vscode.Uri.file(root)) : null;
+  if (files.length === 0 && !lists) {
+    const other = withWorkingTree ? 'the working tree' : versionName(versions.after);
+    void vscode.window.showInformationMessage(
+      `No differences between ${versionName(versions.before)} and ${other}.`,
+    );
+    return;
+  }
+
+  const pageTitle = title ?? changesTitle({ versions });
+  const compared = comparedFiles(deps, root, base, target, versions, files, pageTitle);
+  ChangesPanel.show(deps, {
+    title: pageTitle,
+    data: {
+      versions,
+      files,
+      ...(lists && { commitLists: lists }),
+      ...(counts && { staged: stagedOf(counts) }),
+    },
+    readFile: compared.read,
+    openFile: compared.open,
     openCommit: (sha) => showCommitDetails(deps, root, sha),
     ...(repository && {
       staged: {

@@ -38,6 +38,8 @@ import { onPaneSizesChange, readPaneSizes, savePaneSizes } from './pane-sizes';
 const MAX_PAGE_FILE_CHARS = 5_000_000;
 
 export interface ChangesSource {
+  /** The tab's title; by default, what the page compares. */
+  title?: string;
   data: ChangesViewData;
   /** The file's two versions; undefined when the file doesn't exist in that version. */
   readFile(file: CommitFile): Promise<{ before: string | undefined; after: string | undefined }>;
@@ -92,7 +94,7 @@ export class ChangesPanel {
     current.source = source;
     current.inputs = [];
     current.diffs = source.data.files.map(() => ({ status: 'loading' }));
-    current.panel.title = changesTitle(source.data);
+    current.panel.title = source.title ?? changesTitle(source.data);
     current.panel.reveal();
     current.watchStaged(source);
     current.postPage();

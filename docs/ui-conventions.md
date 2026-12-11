@@ -29,6 +29,7 @@ Each row is one kind of thing; each column is a surface. Webview pages can style
 - A short hash has 7 characters, from `shortSha` (`SHORT_SHA_LENGTH`). Never use Git's `--short`, whose length varies, and never show the full hash except on a commit's own page.
 - A commit's ID is its "hash", never "SHA": **Copy Hash**.
 - The files on disk are the Working Tree, as a name in a label or a pill, and "the working tree" in a sentence. Never "working copy".
+- What a branch has that the default branch doesn't is called "since" and the default branch's name. **Changes since main** names the row in the Commits view, the page it opens, and the diff viewer's list of files.
 - "You" stays where Lineage answers who changed a line: the blame text, the blame hover, and the authors CodeLens. Lists and pages show names.
 - `*` after an author means someone else committed the change, such as a cherry-pick. The authors CodeLens marks uncommitted edits with `· edited`.
 
@@ -88,9 +89,10 @@ Each kind of row puts the same facts in the same order. Counts go in the descrip
 | Branch   | Name, ✓ when current                    | ↑2 ↓1 · upstream (or "not published", "origin/x is gone") · in history-worktree · date  |
 | Worktree | Folder name, ✓ when open in this window | branch (or "detached at 142711e") · 3 changed · ↑2 ↓1 · rebasing · locked · this window |
 | Stash    | Message                                 | branch · date                                                                           |
-| File     | File name, with its status letter       | folder · +12 −3 (or "binary") · staged, partly staged, or conflict                      |
-| Group    | Staged, Unstaged, Incoming              | 2 files, 3 commits                                                                      |
+| File     | File name, with its status letter       | folder · +12 −3 (or "binary") · uncommitted, staged, partly staged, or conflict         |
+| Group    | Staged, Incoming, Changes since main    | 2 files · 1 uncommitted, or 3 commits                                                   |
 
+- A view that can show more than one worktree names the worktree's folder after its title, then what its list is limited to: `history-worktree · since main`.
 - `fileRow` in `src/extension/views/items.ts` builds every file row.
 - `rowTooltip` in `src/extension/views/tooltip.ts` builds every tooltip, in one order: what the row is, the commit as hash, author, age, and date, the commit's message, facts as sentences, then **Open Changes** and **Copy Hash** for a row with a commit.
 - `pickRef` in `src/extension/revisions/pick.ts` lists branches and tags: icon and name, facts in the description, the subject in the detail. The current branch has a check mark and says "current"; HEAD's description never calls a detached HEAD the current branch.

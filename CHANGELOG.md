@@ -9,11 +9,14 @@ All notable changes to Lineage are listed here.
 - **Discard Changes** (↶) on unstaged files and on the **Unstaged** group in the Changes view. It asks first, then puts tracked files back to their staged versions and moves untracked files to the trash.
 - In a side by side diff, dragging a side up or down with the right mouse button scrolls that side on its own, so you can line up code that isn't level. It moves past the top and bottom of the file too, so the diff of a short file can be dragged as well. The sides keep that distance while they scroll together, until a right-click without dragging, F7, or Shift+F7 lines them up again. On macOS, the right-click menu no longer opens over the code of a diff.
 - In the Commit Graph, drag the lines between the columns to change the widths of the graph, the message, the author, the date, and the hash. Double-click a line for the default width. Lineage remembers the widths between sessions.
+- Click a worktree in the Worktrees view to see in the Commits view how it differs from the default branch, such as `main`: the commits that `main` doesn't have, and every file that differs, with uncommitted changes and untracked files too. **Changes since main** opens all of them on one page or lists them one by one, and **New on main** lists the commits that the branch doesn't have yet. A filter button in the Commits view's title bar switches between the branch's own commits and all of them, also for this window's branch, and a home button goes back from another worktree to this window's. To compare with another branch, set `lineage.views.commits.baseBranch`.
+- The Commit Graph highlights the branch of the worktree you click in the Worktrees view, and selects its last commit. `lineage.graph.followWorktree` turns this off.
 
 ### Changed
 
 - Added code in diffs is a clean green and changed code a brighter blue. They're now Lineage's own colors, the same in every dark theme, with darker ones in light themes. Before, they came from the VS Code theme, and in most themes the green looked brown on a dark background.
 - In file lists, a file whose change is all staged has a green **●** after its name, and one that's partly staged **◐**; hover the mark for how much. In the list of changed functions, classes, and methods, **A**, **D**, **M**, **R**, and **⇅** at the end of a row say added, removed, modified, renamed, and moved, and a definition with only formatting changes has its name in gray. The marks take the place of words, which took more room. Links follow VS Code's **Underline Links** setting.
+- A click on a worktree in the Worktrees view shows its commits. It expanded the worktree before; now its arrow does, to list the changed files.
 - In Markdown, plain text, reStructuredText, AsciiDoc, and LaTeX files, word changes on one line that are only a few short words apart are joined into one, so a rewritten sentence shows as one colored piece. Before, words both versions share, such as "the" and "a", split it into many small pieces, each with a thin bar on the other side.
 
 ### Fixed
@@ -22,6 +25,7 @@ All notable changes to Lineage are listed here.
 - In a wrapped line, the thin bars for words added or removed on the other side, and the color past the end of a changed line, cover only their own row. They spanned all the line's rows. A bar where a line wraps is at the start of the next row, before the word it goes with. Before, it was at the end of the row above.
 - With word wrap off, the color past the end of a changed line reaches the right edge also when the view is scrolled to the right.
 - In a tall panel, such as a maximized one, the Commit Graph's list fills the panel. It drew about 39 rows and left the rest empty until you scrolled. The list is also no longer empty when you scroll down, filter to no commits, and clear the filter.
+- The Commits view stays on the last file's repository while no file is active, such as on a commit's page, as the other views do. Before, it went to the first repository of the window, which could be a worktree that only had a file open.
 
 ## 0.7.0 (2026-12-03)
 
