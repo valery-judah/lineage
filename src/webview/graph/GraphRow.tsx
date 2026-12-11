@@ -26,22 +26,12 @@ export function laneColor(index: number): string {
 const laneX = (lane: number) => lane * LANE_WIDTH + LANE_WIDTH / 2;
 
 /** The lines and the dot of one row. Without `row` (a filtered list), just a dot. */
-function Lanes({
-  row,
-  width,
-  head,
-  merge,
-}: {
-  row: LaneRow | undefined;
-  width: number;
-  head: boolean;
-  merge: boolean;
-}) {
+function Lanes({ row, head, merge }: { row: LaneRow | undefined; head: boolean; merge: boolean }) {
   const middle = ROW_HEIGHT / 2;
   const lane = row?.lane ?? 0;
   const color = laneColor(row?.color ?? 0);
   return (
-    <svg className="graph-lanes" width={width} height={ROW_HEIGHT} aria-hidden="true">
+    <svg className="graph-lanes" height={ROW_HEIGHT} aria-hidden="true">
       {row?.top.map((segment) => (
         <line
           key={`t${segment.from}-${segment.to}`}
@@ -130,7 +120,6 @@ export interface RowProps {
   commit: GraphCommit;
   index: number;
   row: LaneRow | undefined;
-  graphWidth: number;
   refs: readonly GraphRef[];
   root: string;
   selected: boolean;
@@ -146,7 +135,6 @@ export function CommitRow({
   commit,
   index,
   row,
-  graphWidth,
   refs,
   root,
   selected,
@@ -185,7 +173,7 @@ export function CommitRow({
         preventDefaultContextMenuItems: true,
       })}
     >
-      <Lanes row={row} width={graphWidth} head={head} merge={merge} />
+      <Lanes row={row} head={head} merge={merge} />
       <div className="graph-subject" title={commit.summary}>
         {settings.referencesOnLeft && labels}
         <span className="graph-summary">{commit.summary || '(no message)'}</span>

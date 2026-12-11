@@ -30,7 +30,8 @@ export function usePaneSizes(): void {
 /**
  * A line to drag, placed by the stylesheet (`className`): a vertical line between columns, or a
  * horizontal one between rows. `measure` turns the pointer's position (its x for a vertical line,
- * its y for a horizontal one) into the new size. A double-click puts back the default size.
+ * its y for a horizontal one) into the new size, or into several sizes when the drag changes more
+ * than one. A double-click puts back the default size.
  */
 export function Sash({
   className,
@@ -43,11 +44,12 @@ export function Sash({
   size: keyof PaneSizes;
   label: string;
   orientation?: 'vertical' | 'horizontal';
-  measure(position: number, sash: HTMLElement): number;
+  measure(position: number, sash: HTMLElement): number | PaneSizes;
 }) {
   const [dragging, setDragging] = useState(false);
   const moved = useRef(false);
-  const change = (value: number | undefined) => applySizes({ ...sizes, [size]: value });
+  const change = (value: number | undefined | PaneSizes) =>
+    applySizes({ ...sizes, ...(typeof value === 'object' ? value : { [size]: value }) });
   const save = () => postMessage({ type: 'savePaneSizes', sizes });
 
   return (

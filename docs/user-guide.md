@@ -222,6 +222,8 @@ The view options are saved in the `lineage.graph.*` settings, so you can also se
 
 Drag the line next to a side panel to make it wider or narrower, or the line between the changed files and the message to share the height differently; double-click a line to go back to the default size. Lineage remembers the sizes between sessions.
 
+The columns of the list can be dragged too. The lines between them show when you point at them: after the graph, and before the author, the date, and the hash. The message takes the room the other columns leave, so dragging the line before the author also makes the message wider or narrower. The message keeps at least 160 pixels; to give a column more room than that allows, make another one narrower first. The graph is only as wide as its lines need. Past 16 lines side by side it's cut, unless you drag it wider. Double-click a line to go back to the column's default width.
+
 Double-click or Enter opens the commit's page; ↑ and ↓ move the selection; 500 more commits load when you scroll to the end.
 
 Right-click a commit to open it, compare it with HEAD or the working tree, switch to it, create a branch or tag there, cherry-pick or revert it, reset the current branch to it (soft, mixed, hard, or keep), copy its hash, or open it on the remote. Right-click a branch label or a branch in the panel to check it out, branch from it, merge it into the current branch, rebase the current branch onto it, compare it with the current branch, or delete it. A cherry-pick, revert, merge, or rebase that stops on conflicts offers the conflicts page.
