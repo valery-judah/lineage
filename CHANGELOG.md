@@ -20,6 +20,7 @@ All notable changes to Lineage are listed here.
 - At the top or bottom of a side by side diff, and of the merge tool's panes, turning the wheel no longer makes the sides bounce in opposite directions. One side stopped a few pixels short of its end, so each turn of the wheel moved it there and the other side back. With **Align changes**, a side that can't scroll as far as the other, such as one with a sideways scrollbar, no longer pulls the other side back.
 - In a wrapped line, the thin bars for words added or removed on the other side, and the color past the end of a changed line, cover only their own row. They spanned all the line's rows. A bar where a line wraps is at the start of the next row, before the word it goes with. Before, it was at the end of the row above.
 - With word wrap off, the color past the end of a changed line reaches the right edge also when the view is scrolled to the right.
+- In a tall panel, such as a maximized one, the Commit Graph's list fills the panel. It drew about 39 rows and left the rest empty until you scrolled. The list is also no longer empty when you scroll down, filter to no commits, and clear the filter.
 
 ## 0.7.0 (2026-12-03)
 
