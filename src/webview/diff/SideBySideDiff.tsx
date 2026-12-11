@@ -7,7 +7,7 @@ import { Sash } from '../shared/Sash';
 import { syncSideways } from '../shared/scroll-sideways';
 import { type PaneSync, syncScrollTops } from '../shared/scroll-together';
 import { vscodeTheme } from '../shared/theme';
-import { ConnectorStrip, forwardWheel, syncByLines } from './connectors';
+import { ConnectorStrip, editorPane, forwardWheel, syncByLines } from './connectors';
 import { cursorLine, middleLine, scrollToPlace, type TopPlace, topPlace } from './current-line';
 import {
   changeDecorations,
@@ -297,7 +297,7 @@ export const SideBySideDiff = forwardRef<FileDiffHandle, DiffViewProps>(function
     const sync = !scrolls
       ? undefined
       : aligned
-        ? syncScrollTops([views.before.scrollDOM, views.after.scrollDOM])
+        ? syncScrollTops([editorPane(views.before), editorPane(views.after)])
         : syncByLines(views, syncPoints(data.result.alignment, lineCounts));
     created.sync = sync;
     const stopDrag = sync

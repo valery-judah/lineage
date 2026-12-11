@@ -1,12 +1,12 @@
-// Dragging a pane up or down with the right mouse button scrolls that pane on its own, so the user
+// Dragging a pane up or down with the right mouse button moves that pane on its own, so the user
 // can line up code that the panes scroll past at different speeds, such as a block next to a
-// long hidden block on the other side. The panes keep the new distance while they scroll
-// together (see `PaneSync`). A right-click without dragging lines them up again.
+// long hidden block on the other side. It also moves past the top and bottom of its text, so a
+// short file can be dragged as far as a long one. The panes keep the new distance while they
+// scroll together (see `PaneSync`). A right-click without dragging lines them up again.
 import type { PaneSync } from '../shared/scroll-together';
 
 /** What `dragPanes` needs of a pane's scroll element. */
 export interface DragScroller extends EventTarget {
-  scrollTop: number;
   classList: { toggle(token: string, force?: boolean): boolean };
   setPointerCapture?(pointerId: number): void;
 }
@@ -26,14 +26,13 @@ interface Pointer {
 
 /**
  * Lets the user drag each of `scrollers` (in the order of `sync`'s panes) with the right mouse
- * button. While a pane moves on its own, its shift in `sync` grows by as much, so the other panes
- * stay where they are. Returns a function that stops it.
+ * button. The other panes stay where they are. Returns a function that stops it.
  */
 export function dragPanes(
   scrollers: readonly DragScroller[],
-  sync: Pick<PaneSync, 'shifts' | 'realign'>,
+  sync: Pick<PaneSync, 'shifts' | 'drag' | 'realign'>,
 ): () => void {
-  let drag: { pane: number; y: number; top: number; moved: boolean } | undefined;
+  let drag: { pane: number; y: number; shift: number; moved: boolean } | undefined;
   /**
    * Set after a drag. On macOS the right-click menu opens when the button goes down, during the
    * drag; on Windows and Linux it opens after the button goes up, so it's stopped then.
@@ -54,7 +53,7 @@ export function dragPanes(
       const pointer = event as Event & Pointer;
       if (pointer.button !== RIGHT_BUTTON || pointer.pointerType === 'touch') return;
       draggedLast = false;
-      drag = { pane, y: pointer.clientY, top: scroller.scrollTop, moved: false };
+      drag = { pane, y: pointer.clientY, shift: sync.shifts[pane] ?? 0, moved: false };
       // Moves outside the pane still drag it.
       scroller.setPointerCapture?.(pointer.pointerId);
     };
@@ -65,9 +64,7 @@ export function dragPanes(
       if (!drag.moved) scroller.classList.toggle('pane-dragging', true);
       drag.moved = true;
       // The text moves with the pointer, as when dragging a page.
-      const before = scroller.scrollTop;
-      scroller.scrollTop = drag.top - distance;
-      sync.shifts[pane] = (sync.shifts[pane] ?? 0) + scroller.scrollTop - before;
+      sync.drag(pane, drag.shift - distance);
     };
     const up = (event: Event) => {
       if ((event as Event & Pointer).button === RIGHT_BUTTON && drag?.pane === pane) end();

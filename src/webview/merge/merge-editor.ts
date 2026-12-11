@@ -29,6 +29,7 @@ import type { MergeViewChunk, MergeViewData, SyntaxTheme } from '../../protocol/
 import {
   type ConnectorBlock,
   ConnectorStrip,
+  editorPane,
   forwardWheel,
   syncPanesByLines,
 } from '../diff/connectors';
@@ -618,7 +619,7 @@ export class MergeEditor {
   private startVertical(): void {
     const views = PANES.map((pane) => this.views[pane]);
     if (this.aligned) {
-      this.stopVertical = syncScrollTops(views.map((view) => view.scrollDOM)).stop;
+      this.stopVertical = syncScrollTops(views.map(editorPane)).stop;
       return;
     }
     // Panes 0 and 2 (yours and theirs) are matched through the result (1).
